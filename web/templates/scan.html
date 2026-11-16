@@ -2,6 +2,7 @@
 {% block title %}Scanner - DroidGuard AI{% endblock %}
 
 {% block content %}
+<script src="{{ url_for('static', filename='js/process_flow.js') }}"></script>
 <header class="page-head">
     <div>
         <h1>Quét mẫu</h1>
@@ -165,41 +166,22 @@ document.addEventListener('DOMContentLoaded', function() {
         const resultDiv = document.getElementById('resultContainer');
         const isApk = type === 'apk';
 
-        const journeySteps = [
-            ['fa-folder-open', 'Tệp APK', 'Sẵn sàng'],
-            ['fa-computer', 'Máy phân tích', 'Tiếp nhận tệp'],
-            ['fa-box-open', 'Kiểm tra gói', 'Cấu trúc APK'],
-            ['fa-brain', 'Tầng 1 · AI', 'Đặc trưng và mô hình'],
-            ['fa-magnifying-glass-chart', 'Tầng 2 · Kỹ thuật', 'Mã và tài nguyên'],
-            ['fa-code-branch', 'Tầng 3 · API', 'API trong cùng hàm'],
-            ['fa-file-circle-check', 'Báo cáo', 'Kết quả và bằng chứng']
-        ];
+        // Mã lượt quét do trình duyệt sinh; máy chủ dùng nó để trả mốc tiến trình có cấu trúc.
+        const scanId = 'scan-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID()
+            : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+        let flow = null;
 
         if (isApk) {
             resultDiv.innerHTML = `
-                <div class="scan-journey" id="scanJourney" data-stage="1" aria-live="polite">
-                    <div class="scan-journey-head">
-                        <div><span class="scan-kicker"><i class="fas fa-wave-square"></i> Tiến trình phân tích thật</span>
-                            <h2>Hành trình của tệp APK</h2></div>
-                        <span class="scan-elapsed" id="scanElapsed">0 giây</span>
-                    </div>
-                    <div class="scan-file"><i class="fas fa-file-zipper"></i><span>${escapeHtml(file.name)}</span><strong id="scanStageCount">Bước 2 / 7</strong></div>
-                    <div class="scan-flow" id="scanFlow">
-                        <svg class="scan-flow-lines" id="scanFlowLines" aria-hidden="true"></svg>
-                        <div class="scan-flow-grid">
-                            ${journeySteps.map((step, index) => `
-                                <div class="scan-node${index === 0 ? ' is-done' : index === 1 ? ' is-active' : ''}" data-step="${index}">
-                                    <span class="scan-node-icon"><i class="fas ${step[0]}"></i><b>${index + 1}</b></span>
-                                    <strong>${step[1]}</strong><small>${step[2]}</small>
-                                </div>`).join('')}
-                        </div>
-                        <div class="scan-packet" id="scanPacket" aria-hidden="true"><i class="fas fa-file"></i><span>APK</span></div>
-                    </div>
-                    <div class="scan-live"><span class="scan-live-icon"><i class="fas fa-circle-notch fa-spin"></i></span>
-                        <div><strong id="scanLiveTitle">Đang chuyển tệp vào máy phân tích</strong><p id="scanLiveMessage">Tệp được lưu cục bộ để bắt đầu phân tích tĩnh; hệ thống không thực thi APK.</p></div>
-                    </div>
-                    <div class="scan-trust"><i class="fas fa-shield-halved"></i> Chỉ chuyển bước khi worker phát mốc xử lý thật.</div>
+                <div class="d-flex flex-column gap-3" aria-live="polite">
+                    <div class="scan-file" style="margin:0;"><i class="fas fa-file-zipper"></i><span>${escapeHtml(file.name)}</span>
+                        <strong id="scanElapsed">0 giây</strong></div>
+                    ${ProcessFlow.renderShell('liveFlow', 'Quá trình xử lý — bấm vào từng bước để xem bên trong')}
+                    <div class="scan-trust" style="margin:0;padding:0;"><i class="fas fa-shield-halved"></i>
+                        Mỗi bước chỉ đổi trạng thái khi worker phát mốc thật. Phân tích tĩnh: APK không được cài hay chạy.</div>
                 </div>`;
+            flow = ProcessFlow.mount(document.getElementById('liveFlow'));
+            flow.update([{ stage: 'upload_started', message: 'Đang tải tệp lên máy chủ', t: 0, node: 'file', state: 'started', data: { size_mb: Math.round(file.size / 10485.76) / 100 } }], false);
         } else {
             resultDiv.innerHTML = `
                 <div class="terminal w-100 p-4 d-flex flex-column" style="min-height: 440px;">
@@ -212,10 +194,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const log = document.getElementById('scanLog');
         const elapsedEl = document.getElementById('scanElapsed');
-        const nodeStates = Array(7).fill('waiting');
-        let journeyStage = 1;
-        let journeyRoutes = [];
-        let packetAnimation = 0;
 
         function addLog(text) {
             if (!log) return;
@@ -224,158 +202,47 @@ document.addEventListener('DOMContentLoaded', function() {
             log.scrollTop = log.scrollHeight;
         }
 
-        function layoutJourney() {
-            const flow = document.getElementById('scanFlow');
-            const svg = document.getElementById('scanFlowLines');
-            if (!flow || !svg) return;
-            const bounds = flow.getBoundingClientRect();
-            const boxes = [...flow.querySelectorAll('.scan-node-icon')].map(icon => {
-                const b = icon.getBoundingClientRect();
-                return { x: b.left - bounds.left + b.width / 2, y: b.top - bounds.top + b.height / 2,
-                    l: b.left - bounds.left, r: b.right - bounds.left, t: b.top - bounds.top, bottom: b.bottom - bounds.top };
-            });
-            svg.setAttribute('viewBox', `0 0 ${bounds.width} ${bounds.height}`);
-            svg.innerHTML = '<defs><marker id="scanArrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto"><path d="M1 1 L5.5 3.5 L1 6" fill="none" stroke="currentColor" stroke-width="1.3"/></marker></defs>';
-            journeyRoutes = [];
-            boxes.slice(0, -1).forEach((a, index) => {
-                const b = boxes[index + 1];
-                let d;
-                if (Math.abs(a.y - b.y) < 12) {
-                    const right = b.x > a.x;
-                    d = `M${right ? a.r + 6 : a.l - 6},${a.y} L${right ? b.l - 9 : b.r + 9},${b.y}`;
-                } else {
-                    const rightSide = a.x > bounds.width / 2;
-                    const lane = rightSide ? bounds.width - 8 : 8;
-                    d = `M${rightSide ? a.r + 6 : a.l - 6},${a.y} H${lane} V${b.y} H${rightSide ? b.r + 9 : b.l - 9}`;
-                }
-                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                path.setAttribute('d', d); path.setAttribute('marker-end', 'url(#scanArrow)');
-                path.classList.add('scan-route'); svg.appendChild(path); journeyRoutes.push(path);
-            });
-            paintJourney(false);
-        }
-
-        function animatePacket(routeIndex) {
-            const packet = document.getElementById('scanPacket');
-            const path = journeyRoutes[routeIndex];
-            if (!packet || !path || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            cancelAnimationFrame(packetAnimation);
-            const start = performance.now(), length = path.getTotalLength();
-            packet.classList.add('is-moving');
-            function frame(now) {
-                const p = Math.min(1, (now - start) / 720), eased = p * p * (3 - 2 * p);
-                const point = path.getPointAtLength(length * eased);
-                packet.style.transform = `translate(${point.x - packet.offsetWidth / 2}px, ${point.y - packet.offsetHeight / 2}px)`;
-                packet.style.opacity = String(Math.min(1, p * 9, (1 - p) * 9));
-                if (p < 1) packetAnimation = requestAnimationFrame(frame);
-                else { packet.classList.remove('is-moving'); packet.style.opacity = '0'; }
-            }
-            packetAnimation = requestAnimationFrame(frame);
-        }
-
-        function paintJourney(movePacket) {
-            const journey = document.getElementById('scanJourney');
-            if (!journey) return;
-            journey.dataset.stage = String(journeyStage);
-            const nodes = [...journey.querySelectorAll('.scan-node')];
-            nodes.forEach((node, index) => {
-                node.className = 'scan-node';
-                let state = nodeStates[index];
-                if (state === 'waiting') state = index < journeyStage ? 'done' : index === journeyStage ? 'active' : 'waiting';
-                node.classList.add('is-' + state);
-                const badge = node.querySelector('b');
-                badge.textContent = state === 'done' ? '✓' : state === 'error' ? '!' : state === 'skipped' ? '–' : index + 1;
-            });
-            journeyRoutes.forEach((route, index) => {
-                route.classList.toggle('is-done', index < journeyStage);
-                route.classList.toggle('is-active', index === journeyStage - 1);
-            });
-            const count = document.getElementById('scanStageCount');
-            if (count) count.textContent = `Bước ${Math.min(7, journeyStage + 1)} / 7`;
-            if (movePacket && journeyStage > 0) animatePacket(journeyStage - 1);
-        }
-
-        function setJourney(stage, title, message, state) {
-            const previous = journeyStage;
-            journeyStage = Math.max(journeyStage, stage);
-            if (state) nodeStates[stage] = state;
-            const titleEl = document.getElementById('scanLiveTitle');
-            const messageEl = document.getElementById('scanLiveMessage');
-            if (titleEl) titleEl.textContent = title;
-            if (messageEl) messageEl.textContent = message;
-            paintJourney(journeyStage > previous);
-        }
-
-        const progressMap = {
-            preflight_started: [2, 'Đang kiểm tra gói APK'],
-            preflight_completed: [2, 'APK đã vượt qua kiểm tra đầu vào'],
-            preflight_failed: [2, 'APK không hợp lệ', 'error'],
-            layer1_started: [3, 'Tầng 1 đang trích đặc trưng và chạy mô hình'],
-            layer1_completed: [3, 'Tầng 1 đã hoàn tất'],
-            layer1_unavailable: [3, 'Tầng 1 chưa xác định · tiếp tục các tầng độc lập', 'skipped'],
-            layers_started: [4, 'Tầng 2 và Tầng 3 đang đối chiếu bằng chứng'],
-            layers_completed: [5, 'Tầng 2 và Tầng 3 đã hoàn tất'],
-            report_started: [6, 'Đang tổng hợp báo cáo bằng chứng']
-        };
-
         const startedAt = Date.now();
         const clock = setInterval(() => {
             if (elapsedEl) elapsedEl.textContent = Math.round((Date.now() - startedAt) / 1000) + ' giây';
         }, 1000);
 
-        let sawStart = false;
-        const seenProgress = new Set();
-        async function pollLive() {
-            if (!isApk) return;
+        // Hỏi mốc mới theo scanId; 404 = máy chủ chưa nhận xong tệp tải lên.
+        let nextSeq = 0, polling = false;
+        async function pollProgress() {
+            if (!isApk || polling) return;
+            polling = true;
             try {
-                const r = await fetch('/api/scan-log');
-                const d = await r.json();
-                const lines = d.lines || [];
-                if (!sawStart) sawStart = lines.some(l => l.includes(file.name));
-                if (!sawStart) return;
-                lines.forEach((line, index) => {
-                    const marker = 'PROGRESS::';
-                    const at = line.indexOf(marker);
-                    if (at < 0) return;
-                    const raw = line.slice(at + marker.length);
-                    const split = raw.indexOf('::');
-                    if (split < 0) return;
-                    const key = `${index}:${raw}`;
-                    if (seenProgress.has(key)) return;
-                    seenProgress.add(key);
-                    const stageName = raw.slice(0, split), serverMessage = raw.slice(split + 2);
-                    const mapped = progressMap[stageName];
-                    if (mapped) setJourney(mapped[0], mapped[1], serverMessage, mapped[2]);
-                });
+                const r = await fetch('/api/scan-progress/' + encodeURIComponent(scanId) + '?since=' + nextSeq, { cache: 'no-store' });
+                if (r.ok) {
+                    const d = await r.json();
+                    if (Array.isArray(d.events) && d.events.length) {
+                        if (nextSeq === 0) flow.update(d.events, false); else flow.append(d.events, false);
+                    }
+                    if (typeof d.next === 'number') nextSeq = d.next;
+                }
             } catch (e) { /* bỏ qua lỗi mạng tạm thời */ }
+            finally { polling = false; }
         }
-        const livePoll = setInterval(pollLive, 700);
+        const livePoll = isApk ? setInterval(pollProgress, 600) : null;
 
         const formData = new FormData();
         formData.append('file', file);
-        if (isApk) window.addEventListener('resize', layoutJourney);
+        if (isApk) formData.append('scan_id', scanId);
 
         try {
-            if (isApk) {
-                setJourney(1, 'Đang chuyển tệp vào máy phân tích', 'Tệp được lưu cục bộ; APK không được cài đặt hoặc thực thi.');
-                requestAnimationFrame(layoutJourney);
-            } else addLog('Đang tải file lên máy chủ…');
+            if (!isApk) addLog('Đang tải file lên máy chủ…');
 
             const res = await fetch(endpoint, { method: 'POST', body: formData });
             const data = await res.json();
+            const timeline = data.ai_result && Array.isArray(data.ai_result.timeline) ? data.ai_result.timeline : null;
 
             // Kiểm tra lỗi từ server
             if (!res.ok || data.success === false) {
-                if (isApk) {
-                    const failed = data.ai_result || {};
-                    const timeout = failed.analysis_status === 'timeout';
-                    setJourney(Math.min(journeyStage, 6), timeout ? 'Đã dừng vì quá thời gian' : 'Phân tích không hoàn tất',
-                        data.error || 'Không có kết quả đầy đủ từ worker.', 'error');
-                    await new Promise(resolve => setTimeout(resolve, 700));
-                }
                 const resultDiv = document.getElementById('resultContainer');
                 resultDiv.innerHTML = `
-                    <div class="callout callout--danger">
+                    ${isApk && timeline ? ProcessFlow.renderShell('failFlow', 'Quá trình xử lý — dừng ở bước màu đỏ') : ''}
+                    <div class="callout callout--danger mt-3">
                         <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Phân tích thất bại</h3>
                         <p class="mb-2">${escapeHtml(data.error || 'Lỗi không xác định từ máy chủ')}</p>
                         ${(data.error_code || data.error_type || data.sha256) ? `<p class="small mb-2">${[
@@ -385,6 +252,11 @@ document.addEventListener('DOMContentLoaded', function() {
                         ].filter(Boolean).join(' · ')}</p>` : ''}
                         <p class="text-muted small mb-0">Xem chi tiết trong <code>web/error_crash.log</code> trên máy chạy Flask (đặt <code>CRASH_TRACEBACK=1</code> khi gỡ lỗi cục bộ để có traceback đầy đủ).</p>
                     </div>`;
+                if (isApk && timeline) {
+                    const failed = ProcessFlow.summarize(timeline, true);
+                    const bad = ProcessFlow.NODES.map(n => n.key).find(k => ['failed', 'stopped'].includes(failed.nodes[k].state));
+                    ProcessFlow.mount(document.getElementById('failFlow'), { selected: bad || null }).update(timeline, true);
+                }
                 return;
             }
 
@@ -393,12 +265,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (type === 'csv') displayCsvResult(data);
             else {
-                const report = data.ai_result || data;
-                if (report.analysis_incomplete) nodeStates[6] = 'skipped';
-                setJourney(6, report.analysis_incomplete ? 'Báo cáo đã hoàn tất một phần' : 'Báo cáo đã hoàn tất',
-                    report.analysis_incomplete ? 'Các phần chưa đủ dữ liệu được ghi là chưa xác định.' : 'Kết quả và bằng chứng đã sẵn sàng để xem.',
-                    report.analysis_incomplete ? 'skipped' : 'done');
-                await new Promise(resolve => setTimeout(resolve, 700));
+                if (timeline) flow.update(timeline, true);
+                await new Promise(resolve => setTimeout(resolve, 500));
                 displayApkResult(data);
             }
 
@@ -412,9 +280,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </div>`;
         } finally {
             clearInterval(clock);
-            clearInterval(livePoll);
-            cancelAnimationFrame(packetAnimation);
-            window.removeEventListener('resize', layoutJourney);
+            if (livePoll) clearInterval(livePoll);
         }
 
     }
@@ -477,7 +343,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function displayApkResult(data) {
         const layer4TaskId = data.layer4_task_id;
+        const layer4Info = data.layer4 || null;
         if (data.ai_result) { data = data.ai_result; }
+        const timeline = Array.isArray(data.timeline) ? data.timeline : [];
         // Làm tròn confidence về 2 chữ số thập phân
         if (data.confidence != null) data.confidence = Math.round(parseFloat(data.confidence) * 100) / 100;
         window._lastScanData = data; // Lưu để exportToPDF dùng
@@ -521,6 +389,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const fact = (label, value, cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${value}</dd></div>`;
 
         let html = `
+            ${timeline.length ? `<div class="mb-4">${ProcessFlow.renderShell('resultFlow', 'Quá trình xử lý — bấm từng bước để xem chi tiết')}</div>` : ''}
             <section class="verdict verdict--${tone} mb-4">
                 <div class="verdict-main">
                     <div class="verdict-icon">${data.icon || '🤖'}</div>
@@ -759,13 +628,13 @@ document.addEventListener('DOMContentLoaded', function() {
             <!-- BÁO CÁO PHÂN TÍCH CHUYÊN SÂU CỤC BỘ -->
             <div class="col-12 mt-4" id="code-layers-area">${renderCodeLayers(data)}</div>
 
-            ${layer4TaskId === undefined ? '' : `
+            ${layer4TaskId === undefined && !layer4Info ? '' : `
             <div class="col-12">
                 <div class="card p-3" id="layer4-area">
                     <h5 class="text-info">Tầng 4 — Hành vi khi chạy APK</h5>
-                    <div class="small text-light" role="status">${layer4TaskId
-                        ? 'Đã xếp hàng phân tích động.'
-                        : 'Chưa cấu hình kết nối đến sandbox.'}</div>
+                    <div class="small text-light" role="status">${escapeHtml(layer4Info && layer4Info.message
+                        ? layer4Info.message
+                        : (layer4TaskId ? 'Đã xếp hàng phân tích động.' : 'Chưa cấu hình kết nối đến sandbox.'))}</div>
                     <div data-layer4-evidence></div>
                 </div>
             </div>`}
@@ -792,6 +661,12 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>`;
 
         document.getElementById('resultContainer').innerHTML = html;
+        const resultFlowEl = document.getElementById('resultFlow');
+        window._resultFlow = resultFlowEl
+            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4'] : [],
+                notes: layer4Info && layer4Info.state !== 'queued' ? { layer4: layer4Info.message } : {} })
+            : null;
+        if (window._resultFlow) window._resultFlow.update(timeline, true);
 
         if (!hasProbs) {
             if (window.malwareChart) { window.malwareChart.destroy(); window.malwareChart = null; }
@@ -871,6 +746,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const card = document.getElementById('layer4-area');
         const status = card.querySelector('[role="status"]');
         const evidence = card.querySelector('[data-layer4-evidence]');
+        let lastLayer4 = null;
 
         async function poll() {
             if (!card.isConnected) return;
@@ -880,6 +756,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 const state = await response.json();
                 if (!card.isConnected) return;
                 status.textContent = state.message;
+                if (window._resultFlow && state.status !== lastLayer4) {
+                    lastLayer4 = state.status;
+                    const map = { queued: 'started', running: 'started', completed: 'completed', error: 'failed' };
+                    const extra = state.status === 'completed' && state.report ? { events: state.report.event_count } : {};
+                    window._resultFlow.append([{ stage: 'layer4_' + state.status, message: state.message || '',
+                        t: null, node: 'layer4', state: map[state.status] || 'info', data: extra }], true);
+                    if (state.status === 'completed' || state.status === 'error') window._resultFlow.setBackground([]);
+                }
                 if (state.status === 'completed') {
                     const { event_count: count, events } = state.report;
                     status.textContent += ` ${count} sự kiện quan sát được.`;

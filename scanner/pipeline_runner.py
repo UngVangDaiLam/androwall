@@ -16,46 +16,68 @@ import threading
 import time
 
 from scanner.analysis_runner import preflight, unavailable_report
+from scanner.progress import PROGRESS_ENV, Timeline, emit as _emit_worker_progress
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TIMEOUT = 180
-PROGRESS_ENV = "DROIDGUARD_PROGRESS_FILE"
 
 
-def _emit_worker_progress(stage, message):
-    """Emit a small JSONL event for the parent process; never fail analysis."""
-    target = os.environ.get(PROGRESS_ENV)
-    if not target:
-        return
-    try:
-        with open(target, "a", encoding="utf-8") as stream:
-            stream.write(json.dumps({"stage": stage, "message": message}, ensure_ascii=False) + "\n")
-            stream.flush()
-    except OSError:
-        pass
-
-
-def _watch_progress(path, callback, stop_event):
+def _watch_progress(path, callback, stop_event, timeline=None):
     """Forward worker progress while subprocess.run is blocking this request."""
     offset = 0
     while not stop_event.wait(0.08):
-        offset = _drain_progress(path, callback, offset)
-    _drain_progress(path, callback, offset)
+        offset = _drain_progress(path, callback, offset, timeline)
+    _drain_progress(path, callback, offset, timeline)
 
 
-def _drain_progress(path, callback, offset):
+def _drain_progress(path, callback, offset, timeline=None):
+    """Doc cac dong moi cua file tien trinh. Dong dang ghi do (chua co xuong dong) de lai lan sau."""
     try:
-        with open(path, "r", encoding="utf-8") as stream:
+        with open(path, "rb") as stream:
             stream.seek(offset)
-            for line in stream:
+            while True:
+                line = stream.readline()
+                if not line.endswith(b"\n"):
+                    break
+                offset = stream.tell()
                 try:
-                    event = json.loads(line)
-                    callback(event.get("stage", "working"), event.get("message", ""))
-                except (ValueError, TypeError):
+                    event = json.loads(line.decode("utf-8"))
+                    stage, message = event.get("stage", "working"), event.get("message", "")
+                except (ValueError, TypeError, AttributeError):
                     continue
-            return stream.tell()
+                if timeline is not None:
+                    timeline.add(event)
+                if callable(callback):
+                    try:
+                        callback(stage, message)
+                    except Exception:
+                        pass  # loi cua noi nhan khong duoc lam hong luot quet
+            return offset
     except OSError:
         return offset
+
+
+def _package_summary(path):
+    """So lieu nho ve goi ZIP cho giao dien (sau khi preflight da gioi han kich thuoc)."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as archive:
+            members = archive.infolist()
+        return {"zip_entries": len(members),
+                "dex_files": sum(1 for m in members if m.filename.endswith(".dex") and "/" not in m.filename),
+                "native_libs": sum(1 for m in members if m.filename.startswith("lib/") and m.filename.endswith(".so")),
+                "unpacked_mb": round(sum(m.file_size for m in members) / 1048576, 1),
+                "size_mb": round(path.stat().st_size / 1048576, 2)}
+    except Exception:
+        return {}
+
+
+def _layer_facts(layer):
+    if not isinstance(layer, dict):
+        return {}
+    return {"status": layer.get("status"), "finding_count": layer.get("finding_count"),
+            "methods_scanned": layer.get("methods_scanned"),
+            "analysis_errors": layer.get("analysis_errors"), "truncated": bool(layer.get("truncated"))}
 
 
 def failed_result(reason, filename, status="unavailable", http_status=503):
@@ -75,19 +97,28 @@ def failed_result(reason, filename, status="unavailable", http_status=503):
 
 def _analyze_in_worker(path, filename):
     # All APK parsing and model loading happen after preflight in this child.
-    _emit_worker_progress("preflight_started", "Đang kiểm tra cấu trúc và giới hạn tệp APK")
+    _emit_worker_progress("preflight_started", "Đang kiểm tra cấu trúc và giới hạn tệp APK",
+                          "preflight", None, "started")
     try:
         preflight(path)
     except Exception as exc:
-        _emit_worker_progress("preflight_failed", "APK không vượt qua kiểm tra đầu vào")
+        _emit_worker_progress("preflight_failed", "APK không vượt qua kiểm tra đầu vào",
+                              "preflight", None, "failed", error_type=type(exc).__name__)
         return failed_result(f"Preflight: {type(exc).__name__}: {exc}", filename,
                              "rejected", 422)
-    _emit_worker_progress("preflight_completed", "Cấu trúc APK hợp lệ; bắt đầu đọc đặc trưng")
+    _emit_worker_progress("preflight_completed", "Cấu trúc APK hợp lệ; bắt đầu đọc đặc trưng",
+                          "preflight", None, "completed", **_package_summary(path))
     from scanner.deep_analysis import analyze_deep, combine_verdict
-    _emit_worker_progress("layer1_started", "Tầng 1 đang trích đặc trưng và chạy mô hình")
+    _emit_worker_progress("layer1_started", "Tầng 1 đang trích đặc trưng và chạy mô hình",
+                          "layer1", None, "started")
     try:
         from scanner.detect_and_classify import MalwareDetector
-        result = MalwareDetector().analyze_apk(str(path), filename)
+        _emit_worker_progress("layer1_load", "Đang nạp mô hình Tầng 1", "layer1", "load", "started")
+        detector = MalwareDetector()
+        _emit_worker_progress("layer1_load", "Đã nạp mô hình và lược đồ đặc trưng", "layer1", "load",
+                              "completed", features_in_schema=len(getattr(detector, "feature_names", []) or []),
+                              classes=len(getattr(detector, "class_names", []) or []))
+        result = detector.analyze_apk(str(path), filename)
     except Exception as exc:
         result = {"success": False, "error": f"Tầng 1: {type(exc).__name__}: {exc}"}
     if not result.get("success"):
@@ -97,11 +128,28 @@ def _analyze_in_worker(path, filename):
                   "analysis_incomplete": True, "incomplete_reasons": [reason],
                   "label": "Không xác định", "class": None, "confidence": None,
                   "probabilities": {}, "all_probabilities": {}, "notes": [reason]}
-        _emit_worker_progress("layer1_unavailable", "Tầng 1 chưa xác định; tiếp tục phân tích mã độc lập")
+        _emit_worker_progress("layer1_unavailable", "Tầng 1 chưa xác định; tiếp tục phân tích mã độc lập",
+                              "layer1", None, "skipped")
+    elif result.get("analysis_incomplete"):
+        _emit_worker_progress("layer1_completed", "Tầng 1 không dự đoán: không đủ dữ liệu DEX",
+                              "layer1", None, "skipped",
+                              manifest_tampered=result.get("manifest_tampered"),
+                              zip_tampered=result.get("zip_tampered"))
     else:
-        _emit_worker_progress("layer1_completed", "Tầng 1 đã hoàn tất")
-    _emit_worker_progress("layers_started", "Tầng 2 và Tầng 3 đang đọc mã, tài nguyên và API")
+        _emit_worker_progress("layer1_completed", "Tầng 1 đã hoàn tất", "layer1", None, "completed",
+                              label=result.get("label"), confidence=result.get("confidence"),
+                              features_present=result.get("feature_count"),
+                              manifest_tampered=result.get("manifest_tampered"),
+                              zip_tampered=result.get("zip_tampered"))
+    _emit_worker_progress("layers_started", "Tầng 2 và Tầng 3 đang đọc mã, tài nguyên và API",
+                          "layer2", None, "started")
     deep = analyze_deep(str(path))
+    for name in ("layer2", "layer3"):
+        facts = _layer_facts(deep.get(name))
+        _emit_worker_progress(f"{name}_completed",
+                              f"Tầng {name[-1]}: {facts.get('finding_count')} phát hiện",
+                              name, None, "completed" if facts.get("status") == "completed" else "skipped",
+                              **facts)
     _emit_worker_progress("layers_completed", "Tầng 2 và Tầng 3 đã hoàn tất đối chiếu bằng chứng")
     result["deep"] = deep
     result["sha256"] = deep["info"]["sha256"]
@@ -121,6 +169,8 @@ def _analyze_in_worker(path, filename):
     result["verdict"] = verdict
     # Tang 5 (phuong phap chinh cua de cuong): xac nhan cheo theo ho bang chung A/B/C.
     # CHI THEM khoi 'arbiter'; khong doi 'verdict' (combine_verdict) va khong dung no lam dau vao.
+    _emit_worker_progress("arbiter_started", "Tầng 5 đang gom bằng chứng theo họ A/B/C",
+                          "layer5", "family", "started")
     try:
         from scanner.family_arbiter import arbitrate, build_context
         from scanner.family_scores import score_family_b
@@ -131,19 +181,33 @@ def _analyze_in_worker(path, filename):
         if incomplete and arbiter["level"] == "safe":
             arbiter.update(level="unknown", verdict="CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm")
         result["arbiter"] = arbiter
+        _emit_worker_progress("arbiter_completed", "Tầng 5: xác nhận chéo theo họ bằng chứng",
+                              "layer5", "family", "completed", level=arbiter.get("level"),
+                              families_over=", ".join(arbiter.get("families_over") or []) or "không có",
+                              families_absent=", ".join(arbiter.get("families_absent") or []) or "không có")
     except Exception as exc:
         result["arbiter"] = {"error": f"Không tính được trọng tài theo họ ({type(exc).__name__})."}
+        _emit_worker_progress("arbiter_failed", "Tầng 5: không tính được trọng tài theo họ",
+                              "layer5", "family", "failed", error_type=type(exc).__name__)
     result["apk_executed"] = False
-    _emit_worker_progress("report_started", "Đang tổng hợp kết quả và bằng chứng")
+    _emit_worker_progress("report_started", "Đang tổng hợp kết quả và bằng chứng",
+                          "report", None, "started")
     return result
 
 
-def run_apk_analysis(apk_path, filename=None, timeout=DEFAULT_TIMEOUT, progress=None):
-    """Return one stable report, including on timeout, without parsing in the caller."""
+def run_apk_analysis(apk_path, filename=None, timeout=DEFAULT_TIMEOUT, progress=None, timeline=None):
+    """Return one stable report, including on timeout, without parsing in the caller.
+
+    progress(stage, message): moc tien trinh kieu cu. timeline: scanner.progress.Timeline de nhan
+    moc co cau truc ngay khi worker phat (giao dien doc truc tiep). Bao cao luon co "timeline",
+    ke ca khi worker het gio hoac chet: do la cac moc da nhan duoc cho toi luc do.
+    """
     path = Path(apk_path).resolve()
     filename = filename or path.name
     if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Thời gian phân tích phải là số hữu hạn lớn hơn 0")
+    if timeline is None:
+        timeline = Timeline()
     started = time.monotonic()
     progress_path = None
     progress_stop = None
@@ -151,20 +215,23 @@ def run_apk_analysis(apk_path, filename=None, timeout=DEFAULT_TIMEOUT, progress=
     try:
         # Cheap metadata check only; even ZIP directory parsing stays in the child.
         if path.stat().st_size > 500 * 1024 * 1024:
-            return failed_result("APK vượt giới hạn 500 MiB", filename, "rejected", 413)
+            rejected = failed_result("APK vượt giới hạn 500 MiB", filename, "rejected", 413)
+            timeline.mark("rejected_size", "APK vượt giới hạn 500 MiB", "receive", None, "failed")
+            rejected["timeline"] = timeline.export()
+            return rejected
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
-        if callable(progress):
-            handle, progress_path = tempfile.mkstemp(prefix="droidguard-progress-", suffix=".jsonl")
-            os.close(handle)
-            env[PROGRESS_ENV] = progress_path
-            progress_stop = threading.Event()
-            progress_thread = threading.Thread(
-                target=_watch_progress,
-                args=(progress_path, progress, progress_stop),
-                name="apk-progress-forwarder",
-                daemon=True,
-            )
-            progress_thread.start()
+        env.pop(PROGRESS_ENV, None)
+        handle, progress_path = tempfile.mkstemp(prefix="droidguard-progress-", suffix=".jsonl")
+        os.close(handle)
+        env[PROGRESS_ENV] = progress_path
+        progress_stop = threading.Event()
+        progress_thread = threading.Thread(
+            target=_watch_progress,
+            args=(progress_path, progress if callable(progress) else None, progress_stop, timeline),
+            name="apk-progress-forwarder",
+            daemon=True,
+        )
+        progress_thread.start()
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
         process = subprocess.run(
             [sys.executable, "-X", "utf8", "-B", "-m", "scanner.pipeline_runner",
@@ -180,8 +247,12 @@ def run_apk_analysis(apk_path, filename=None, timeout=DEFAULT_TIMEOUT, progress=
     except subprocess.TimeoutExpired:
         result = failed_result(f"Quá thời gian phân tích toàn bộ {timeout:g} giây; worker đã dừng",
                                filename, "timeout", 504)
+        failure = ("worker_timeout", f"Worker bị dừng sau {timeout:g} giây")
     except Exception as exc:
         result = failed_result(f"{type(exc).__name__}: {exc}", filename)
+        failure = ("worker_failed", f"Worker không trả báo cáo hợp lệ ({type(exc).__name__})")
+    else:
+        failure = None
     finally:
         if progress_stop is not None:
             progress_stop.set()
@@ -190,9 +261,27 @@ def run_apk_analysis(apk_path, filename=None, timeout=DEFAULT_TIMEOUT, progress=
         if progress_path:
             with contextlib.suppress(OSError):
                 os.unlink(progress_path)
+    if failure:
+        # Gan loi vao nut dang chay do khi worker dung, de giao dien chi dung cho bi dung.
+        timeline.mark(failure[0], failure[1], _running_node(timeline), None, "failed")
     result["analysis_seconds"] = round(time.monotonic() - started, 3)
     result["analysis_timeout_seconds"] = timeout
+    result["timeline"] = timeline.export()
     return result
+
+
+def _running_node(timeline):
+    """Nut cuoi cung da 'started' ma chua co moc ket thuc o muc nut; mac dinh la nut tiep nhan."""
+    open_nodes = []
+    for event in timeline.events:
+        node = event.get("node")
+        if not node or event.get("step"):
+            continue
+        if event["state"] == "started" and node not in open_nodes:
+            open_nodes.append(node)
+        elif event["state"] in ("completed", "failed", "skipped") and node in open_nodes:
+            open_nodes.remove(node)
+    return open_nodes[-1] if open_nodes else "receive"
 
 
 def main():

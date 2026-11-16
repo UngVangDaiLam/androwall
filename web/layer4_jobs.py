@@ -14,6 +14,30 @@ import threading
 import uuid
 
 
+LAYER4_STATES = {
+    "disabled": "Tầng 4 chưa đưa vào sử dụng: đang hoàn thiện Monkey, YARA và agent. "
+                "APK không được gửi sang sandbox.",
+    "not_configured": "Tầng 4 đã bật nhưng chưa cấu hình kết nối đến sandbox.",
+    "invalid": "Tầng 4 đã bật nhưng cấu hình kết nối không hợp lệ.",
+    "enabled": "Tầng 4 đang bật: APK sẽ được gửi sang sandbox.",
+}
+
+
+def layer4_setting(environ):
+    """Doc cong tac Tang 4 tu bien moi truong. Tra (chuoi lenh hoac None, trang thai).
+
+    MAC DINH TAT. Chi khi ANDROWALL_LAYER4_ENABLED dung bang "1" thi
+    ANDROWALL_LAYER4_COMMAND moi duoc dung; moi gia tri khac (trong, 0, true, yes...)
+    deu la tat, de mot dong cau hinh go nham khong the lam APK bi gui sang sandbox.
+    """
+    if str(environ.get("ANDROWALL_LAYER4_ENABLED", "")).strip() != "1":
+        return None, "disabled"
+    command = environ.get("ANDROWALL_LAYER4_COMMAND")
+    if not command or not command.strip():
+        return None, "not_configured"
+    return command, "enabled"
+
+
 class Layer4ReportError(Exception):
     """An error suitable for display in the scan UI."""
 

@@ -25,6 +25,7 @@ try:
 except ImportError:  # chay truc tiep: python scanner/detect_and_classify.py
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from scanner import static_features as _sf
+from scanner.progress import emit as _progress  # moc tien trinh cho giao dien; khong anh huong ket qua
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _MODEL_DIR = os.path.join(_ROOT, "models")
@@ -151,6 +152,8 @@ class MalwareDetector:
                 apk_bytes = None
 
             reasons = []
+            _progress("layer1_features", "Đang trích quyền, thành phần, entropy và tần suất opcode",
+                      "layer1", "features", "started")
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 try:
@@ -158,6 +161,14 @@ class MalwareDetector:
                 except Exception as e:
                     feats = None
                     reasons.append(f"extract_features thất bại: {e!r}")
+            if feats is None:
+                _progress("layer1_features", "Không trích được đặc trưng", "layer1", "features", "failed")
+            else:
+                _progress("layer1_features", "Đã trích đặc trưng tĩnh", "layer1", "features", "completed",
+                          manifest_source=feats.get("manifest_source"),
+                          manifest_tampered=int(feats.get("manifest_tampered") or 0),
+                          zip_tampered=int(feats.get("zip_tampered") or 0),
+                          permissions=feats.get("num_permissions"), dex_entropy=feats.get("dex_entropy"))
             reasons += [str(w.message) for w in caught
                         if "AnalyzeAPK loi" in str(w.message)
                         or "opcode" in str(w.message).lower()]
@@ -237,10 +248,13 @@ class MalwareDetector:
         }
 
     def _apk_result(self, filename, feats):
+        _progress("layer1_model", "Mô hình đang phân loại vector đặc trưng", "layer1", "model", "started")
         X = self._vector(feats)
         labels, proba = self._predict(X)
         label = str(labels[0])
         probs = {c: round(float(p) * 100, 2) for c, p in zip(self.class_names, proba[0])}
+        _progress("layer1_model", "Mô hình đã trả xác suất từng lớp", "layer1", "model", "completed",
+                  label=label, confidence=probs[label], features_in_schema=len(self.feature_names))
         class_idx = self.class_names.index(label)
         info = MALWARE_INFO[label]
 

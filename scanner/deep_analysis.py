@@ -22,6 +22,7 @@ from androguard.misc import AnalyzeAPK
 from scanner.code_layers import analyze_code_layers
 from scanner.artifact_scan import scan_artifacts
 from scanner.family_scores import score_family_b
+from scanner.progress import emit as _progress  # moc tien trinh cho giao dien; khong anh huong ket qua
 
 try:  # androguard ghi log DEBUG rất nhiều → chỉ giữ WARNING trở lên
     import sys as _sys
@@ -462,13 +463,18 @@ def _grade(score):
 def analyze_deep(apk_path):
     """Chạy toàn bộ các lớp phân tích tĩnh cục bộ. Trả về dict báo cáo (JSON-serializable)."""
     parse_error = None
+    _progress("deep_parse", "Androguard đang đọc manifest và toàn bộ DEX", "layer2", "parse", "started")
     try:
         a, d, dx = AnalyzeAPK(apk_path)
+        _progress("deep_parse", "Đã dựng mô hình lớp/hàm từ DEX", "layer2", "parse", "completed",
+                  dex_files=len(d))
     except Exception as exc:
         # Keep file-level evidence when a deliberately damaged DEX cannot be parsed.
         from androguard.core.apk import APK
         parse_error = f"{type(exc).__name__}: {exc}"
         a, d, dx = APK(apk_path), [], None
+        _progress("deep_parse", "Không đọc được DEX; chỉ còn bằng chứng mức tệp", "layer2", "parse",
+                  "failed", error_type=type(exc).__name__)
 
     with open(apk_path, "rb") as f:
         data = f.read()
@@ -497,16 +503,44 @@ def analyze_deep(apk_path):
         **hashes,
     }
 
+    _progress("deep_reference", "Đang đọc chứng chỉ, manifest và API (điểm luật tham khảo)",
+              "layer2", "reference", "started")
     cert, f_cert = _analyze_certificate(a)
     manifest, f_man = _analyze_manifest(a)
     bytecode, f_code = _analyze_bytecode(dx, d, bool(manifest["sensitive_services"]) and any("accessib" in s.lower() for s in manifest["sensitive_services"]))
+    _progress("deep_reference", "Xong phần điểm luật tham khảo (không dùng cho Tầng 5)",
+              "layer2", "reference", "completed",
+              findings=len(f_cert) + len(f_man) + len(f_code))
+    _progress("deep_obfuscation", "Đang đo dấu hiệu che giấu mã", "layer2", "obfuscation", "started")
     obf, f_obf = _analyze_obfuscation(a, dx)
+    _progress("deep_obfuscation", "Đã đo tỉ lệ lớp bị rút gọn tên", "layer2", "obfuscation", "completed",
+              class_count=obf.get("class_count"), obfuscated_class_ratio=obf.get("obfuscated_class_ratio"))
+    _progress("deep_artifacts", "Đang quét DEX, thư viện native và tài nguyên bằng YARA",
+              "layer2", "yara", "started")
     artifact_report = scan_artifacts(apk_path)
+    _artifact_counts = artifact_report.get("counts") or {}
+    _progress("deep_artifacts", "Đã quét tài nguyên trong gói", "layer2", "yara",
+              "completed" if artifact_report.get("yara_status") == "completed" else "skipped",
+              yara_status=artifact_report.get("yara_status"),
+              members_scanned=_artifact_counts.get("members_scanned", 0),
+              yara_matches=_artifact_counts.get("yara_matches", 0),
+              embedded_payloads=_artifact_counts.get("embedded_payloads", 0),
+              native_libs=_artifact_counts.get("native_libs", 0))
+    _progress("deep_methods", "Đang duyệt từng hàm để tìm kỹ thuật nạp mã và che giấu",
+              "layer2", "methods", "started")
+    _progress("deep_flows", "Đang tìm API đọc dữ liệu nhạy cảm nằm cùng hàm với API gửi mạng",
+              "layer3", "flows", "started")
     code_layers = analyze_code_layers(a, dx, obf, artifact_report)
     for layer in code_layers.values():
         layer['sha256'] = hashes['sha256']
         if parse_error:
             layer['parse_error'] = parse_error
+    for _name, _step in (("layer2", "methods"), ("layer3", "flows")):
+        _layer = code_layers.get(_name) or {}
+        _progress("deep_" + _step, "Đã duyệt xong các hàm", _name, _step,
+                  "completed" if _layer.get("status") == "completed" else "skipped",
+                  methods_scanned=_layer.get("methods_scanned"), finding_count=_layer.get("finding_count"),
+                  status=_layer.get("status"))
 
     findings = f_cert + f_man + f_code + f_obf
     findings.sort(key=lambda x: (SEVERITY_ORDER[x["severity"]], -x["score"]))

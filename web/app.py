@@ -39,13 +39,38 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scanner.detect_and_classify import MalwareDetector
 from scanner.pipeline_runner import run_apk_analysis as analyze_apk_pipeline
 from scanner.meta_arbiter import arbitrate_from_results, UNKNOWN as T5_UNKNOWN
-from web.layer4_jobs import Layer4Jobs
+from scanner.progress import Timeline
+from web.layer4_jobs import Layer4Jobs, LAYER4_STATES, layer4_setting
 
+# Tầng 4 mặc định TẮT (chưa đưa vào sử dụng cho tới khi xong Monkey + YARA + agent).
+# Chỉ bật khi .env có ANDROWALL_LAYER4_ENABLED=1 VÀ ANDROWALL_LAYER4_COMMAND hợp lệ.
+_layer4_command, LAYER4_STATE = layer4_setting(os.environ)
 try:
-    layer4_jobs = Layer4Jobs(os.environ.get("ANDROWALL_LAYER4_COMMAND"), analysis_results)
+    layer4_jobs = Layer4Jobs(_layer4_command, analysis_results)
 except ValueError:
     print("Tầng 4: cấu hình ANDROWALL_LAYER4_COMMAND không hợp lệ.")
     layer4_jobs = Layer4Jobs(None, analysis_results)
+    LAYER4_STATE = "invalid"
+print(f"Tầng 4: {LAYER4_STATES[LAYER4_STATE]}")
+
+# Dòng thời gian của các lượt quét gần nhất, để giao diện hỏi tiến trình chi tiết theo scan_id.
+SCAN_ID_RE = re.compile(r'[A-Za-z0-9-]{8,64}')
+MAX_LIVE_SCANS = 16
+live_scans = {}                 # scan_id -> {'timeline': Timeline, 'done': bool}
+_live_scans_lock = threading.Lock()
+
+
+def _register_scan(scan_id, timeline):
+    """Ghi nhớ dòng thời gian theo scan_id do trình duyệt sinh; giữ tối đa MAX_LIVE_SCANS lượt."""
+    if not scan_id or not SCAN_ID_RE.fullmatch(scan_id):
+        return None
+    with _live_scans_lock:
+        if scan_id in live_scans:      # không cho lượt quét khác ghi đè dòng thời gian đang có
+            return None
+        while len(live_scans) >= MAX_LIVE_SCANS:
+            live_scans.pop(next(iter(live_scans)))
+        live_scans[scan_id] = {'timeline': timeline, 'done': False}
+    return scan_id
  
 import numpy as np
  
@@ -387,8 +412,19 @@ def scan_apk():
     # Giu ten file (giao dien so khop dong nay voi file.name), chi bo ky tu dieu khien/duong dan
     _log(f"=== BẮT ĐẦU PHÂN TÍCH: {_log_safe(file.filename, 200)} ===", new_scan=True)
     result = None  # de _crash_safe dung duoc ca khi loi xay ra som
+    timeline = Timeline()
+    scan_id = _register_scan(request.form.get('scan_id', ''), timeline)
     try:
+        timeline.mark('upload_received', 'Máy chủ đã nhận tệp tải lên', 'file', None, 'completed')
+        timeline.mark('receive_started', 'Đang lưu tệp vào vùng quét cục bộ', 'receive', None, 'started')
         filename, filepath = save_uploaded_file(file, 'apk')
+        timeline.mark('receive_saved', 'Đã lưu tệp với tên ngẫu nhiên, không dùng tên người dùng đặt',
+                      'receive', 'save', 'completed',
+                      size_mb=round(os.path.getsize(filepath) / 1048576, 2), stored_as=filename)
+        timeline.mark('receive_worker', 'Khởi động worker riêng có hạn thời gian; APK không được cài hay chạy',
+                      'receive', 'worker', 'completed',
+                      timeout_seconds=float(app.config['APK_ANALYSIS_TIMEOUT']))
+        timeline.mark('receive_completed', 'Đã chuyển tệp cho worker phân tích', 'receive', None, 'completed')
         _log('Đang phân tích APK trong worker có giới hạn thời gian cho toàn bộ các tầng...')
         def report_progress(stage, message):
             _log(f"PROGRESS::{stage}::{message}")
@@ -398,9 +434,13 @@ def scan_apk():
             filename,
             timeout=app.config['APK_ANALYSIS_TIMEOUT'],
             progress=report_progress,
+            timeline=timeline,
         )
         if not result.get('success'):
             _log(result.get('error', 'Không hoàn tất phân tích'), level='ERROR')
+            timeline.mark('report_failed', 'Không có báo cáo đầy đủ', 'report', None, 'failed',
+                          analysis_status=result.get('analysis_status'))
+            result['timeline'] = timeline.export()
             return jsonify({'success': False, 'error': result.get('error'),
                             'ai_result': result, 'task_id': None}), result.get('http_status', 503)
         for name in ('layer2', 'layer3'):
@@ -413,9 +453,25 @@ def scan_apk():
              + (f" — {t5['reason']}" if t5.get('reason') else ''),
              level='ERROR' if t5.get('error') else 'SUCCESS')
 
+        timeline.mark('tang5_vote', 'Tầng 5: bỏ phiếu có trọng số (đối chứng)', 'layer5', 'vote',
+                      'failed' if t5.get('error') else 'completed', label=t5.get('label'),
+                      p_malicious=t5.get('p_malicious'),
+                      layers_present=', '.join(str(x) for x in (t5.get('layers_present') or [])) or 'không có')
+        timeline.mark('layer5_completed', 'Tầng 5 đã tổng hợp bằng chứng', 'layer5', None,
+                      'failed' if t5.get('error') and (result.get('arbiter') or {}).get('error') else 'completed')
+
         # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
+        # Khi công tắc tắt (mặc định), layer4_jobs không có lệnh nên submit trả None: không gửi gì đi.
         with open(filepath, 'rb') as saved_apk:
             layer4_task_id = layer4_jobs.submit(filepath, hashlib.file_digest(saved_apk, 'sha256').hexdigest())
+        layer4_state = 'queued' if layer4_task_id else LAYER4_STATE
+        if layer4_state == 'enabled':   # bật nhưng submit không nhận (không xảy ra với cấu hình hợp lệ)
+            layer4_state = 'not_configured'
+        layer4_info = {'state': layer4_state,
+                       'message': 'Đã xếp hàng phân tích động.' if layer4_task_id else LAYER4_STATES[layer4_state]}
+        timeline.mark('layer4_' + layer4_state, layer4_info['message'], 'layer4', None,
+                      'started' if layer4_task_id else 'skipped')
+        _log(f"TẦNG 4: {layer4_info['message']}", level='INFO')
 
         task_id = None
         if API_KEY:
@@ -423,16 +479,41 @@ def scan_apk():
             analysis_results[task_id] = {'status': 'queued', 'message': 'Đang xếp hàng đối chiếu MobSF.'}
             dynamic_task_queue.put({'task_id': task_id, 'filepath': filepath, 'filename': filename,
                                     'sha256': result.get('sha256')})
+        timeline.mark('report_completed', 'Báo cáo đã sẵn sàng', 'report', None,
+                      'skipped' if result.get('analysis_incomplete') else 'completed',
+                      analysis_seconds=result.get('analysis_seconds'),
+                      analysis_status=result.get('analysis_status'))
+        result['timeline'] = timeline.export()
         _log('=== HOÀN TẤT PHÂN TÍCH TĨNH ===', level='SUCCESS')
         return jsonify({'success': True, 'ai_result': result, 'task_id': task_id,
-                        'layer4_task_id': layer4_task_id,
+                        'layer4_task_id': layer4_task_id, 'layer4': layer4_info,
                         'message': 'Đã phân tích xong.'})
     except Exception as e:
         sha, _ = _safe_ids(result)
         # Giu chuoi 'LỖI NGHIÊM TRỌNG': giao dien dung no de dung polling log
         _log(f"LỖI NGHIÊM TRỌNG (E_INTERNAL, {type(e).__name__}).", level='ERROR')
         _crash_safe("scan_apk that bai", e, result)
+        timeline.mark('internal_error', 'Lỗi nội bộ máy chủ khi phân tích', 'report', None, 'failed',
+                      error_type=type(e).__name__)
         return _error_json('E_INTERNAL', e, sha256=sha)
+    finally:
+        if scan_id:
+            live_scans[scan_id]['done'] = True
+
+
+@app.route('/api/scan-progress/<scan_id>', methods=['GET'])
+def get_scan_progress(scan_id):
+    """Mốc tiến trình có cấu trúc của một lượt quét (scan_id do trình duyệt sinh và gửi kèm tệp).
+    ?since=N chỉ trả các mốc từ thứ N. Chưa thấy scan_id (tệp còn đang tải lên) -> 404."""
+    entry = live_scans.get(scan_id) if SCAN_ID_RE.fullmatch(scan_id) else None
+    if entry is None:
+        return jsonify({'error': 'Không tìm thấy lượt quét'}), 404
+    try:
+        since = max(0, int(request.args.get('since', 0)))
+    except (TypeError, ValueError):
+        since = 0
+    events = list(entry['timeline'].events)   # bản chụp: luồng chuyển tiếp có thể đang thêm mốc
+    return jsonify({'events': events[since:], 'next': len(events), 'done': entry['done']})
 
 
 @app.route('/api/scan-log', methods=['GET'])
