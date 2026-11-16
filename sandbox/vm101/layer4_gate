@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""AndroWall Layer 4 gate v0.1 - the only entry point the web app may call.
+
+  ssh cherry@VM101 '~/lab/layer4_gate run 60' < sample.apk  > result.json
+
+stdin : the APK bytes.
+stdout: exactly ONE line of JSON:
+        {"gate_version", "status", "note", "queue_wait_s", "runner_exit",
+         "runner_tail", "report"}   (report = report.json of run_sample.py or null)
+exit  : 0 = a report was produced (read "status"), 2 = bad request, 3 = no report.
+
+One sample at a time: a file lock makes concurrent callers wait in line.
+The request comes from argv, or from SSH_ORIGINAL_COMMAND when this script is
+the forced command= of an authorized_keys line. Nothing from the request is
+ever passed to a shell.
+"""
+import fcntl
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+GATE_VERSION = '0.1'
+LAB = os.path.expanduser('~/lab')
+PY = os.path.expanduser('~/lab-venv/bin/python')
+RUNNER = os.path.join(LAB, 'run_sample.py')
+REPORTS = os.path.join(LAB, 'reports')
+INCOMING = os.path.join(LAB, 'incoming')
+LOCK = os.path.join(LAB, '.layer4.lock')
+MAX_APK_BYTES = 300 * 1024 * 1024
+MAX_REPORT_BYTES = 20 * 1024 * 1024
+MIN_DURATION, MAX_DURATION = 10, 600
+LOCK_WAIT_S = 1800
+RUNNER_EXTRA_S = 420
+# Until VM 101's outbound traffic is locked down, every run is declared benign:
+# only known-clean apps may be submitted. Change this together with the
+# default-route check of run_sample.py, not alone.
+RUNNER_FLAGS = ['--benign']
+
+
+def reply(code, status, note=None, **extra):
+    out = {'gate_version': GATE_VERSION, 'status': status, 'note': note,
+           'queue_wait_s': None, 'runner_exit': None, 'runner_tail': None,
+           'report': None}
+    out.update(extra)
+    sys.stdout.write(json.dumps(out, ensure_ascii=True) + '\n')
+    sys.stdout.flush()
+    sys.exit(code)
+
+
+def parse_request():
+    raw = os.environ.get('SSH_ORIGINAL_COMMAND')
+    try:
+        tokens = shlex.split(raw) if raw is not None else sys.argv[1:]
+    except ValueError:
+        reply(2, 'bad_request', 'unparsable command')
+    if tokens and os.path.basename(tokens[0]) == 'layer4_gate':
+        tokens = tokens[1:]
+    if len(tokens) != 2 or tokens[0] != 'run' or not re.fullmatch(r'[0-9]{1,4}', tokens[1]):
+        reply(2, 'bad_request', 'usage: layer4_gate run <duration_seconds>')
+    duration = int(tokens[1])
+    if not MIN_DURATION <= duration <= MAX_DURATION:
+        reply(2, 'bad_request', 'duration must be %d..%d' % (MIN_DURATION, MAX_DURATION))
+    return duration
+
+
+def receive_apk():
+    os.makedirs(INCOMING, mode=0o700, exist_ok=True)
+    path = os.path.join(INCOMING, 'in_%d_%d.apk' % (int(time.time()), os.getpid()))
+    total, head = 0, b''
+    src = sys.stdin.buffer
+    with open(path, 'wb') as dst:
+        while True:
+            chunk = src.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_APK_BYTES:
+                dst.close()
+                os.unlink(path)
+                reply(2, 'too_large', 'APK larger than %d bytes' % MAX_APK_BYTES)
+            if len(head) < 4:
+                head += chunk[:4 - len(head)]
+            dst.write(chunk)
+    if head != b'PK\x03\x04':
+        os.unlink(path)
+        reply(2, 'bad_apk', 'stdin is not a ZIP/APK (%d bytes received)' % total)
+    return path
+
+
+def wait_for_lock():
+    fd = os.open(LOCK, os.O_CREAT | os.O_RDWR, 0o600)
+    start = time.time()
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd, int(time.time() - start)
+        except OSError:
+            if time.time() - start > LOCK_WAIT_S:
+                return None, int(time.time() - start)
+            time.sleep(2)
+
+
+def run_runner(apk, duration):
+    cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration)]
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, errors='replace',
+                         start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=duration + RUNNER_EXTRA_S)
+        return p.returncode, out, False
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        out, _ = p.communicate()
+        return 124, out or '', True
+
+
+def load_report(runner_out):
+    path = None
+    for line in runner_out.splitlines():
+        if line.startswith('REPORT '):
+            path = line[7:].strip()
+    if not path:
+        return None, 'runner printed no REPORT line'
+    real = os.path.realpath(path)
+    if not real.startswith(os.path.realpath(REPORTS) + os.sep):
+        return None, 'report path outside reports directory'
+    try:
+        if os.path.getsize(real) > MAX_REPORT_BYTES:
+            return None, 'report.json too large'
+        with open(real) as f:
+            rep = json.load(f)
+    except (OSError, ValueError) as e:
+        return None, 'cannot read report.json: %s' % e
+    if not isinstance(rep, dict):
+        return None, 'report.json is not an object'
+    return rep, None
+
+
+def main():
+    duration = parse_request()
+    apk = receive_apk()
+    try:
+        fd, waited = wait_for_lock()
+        if fd is None:
+            reply(3, 'busy_timeout', 'sandbox still busy after %d s' % waited,
+                  queue_wait_s=waited)
+        rc, out, timed_out = run_runner(apk, duration)
+        tail = out[-2000:]
+        rep, err = load_report(out)
+        if timed_out:
+            reply(3, 'runner_timeout', 'runner killed after %d s; the app may still be '
+                  'installed on the device' % (duration + RUNNER_EXTRA_S),
+                  queue_wait_s=waited, runner_exit=rc, runner_tail=tail)
+        if rep is None:
+            reply(3, 'runner_error', err, queue_wait_s=waited, runner_exit=rc,
+                  runner_tail=tail)
+        reply(0, str(rep.get('status', 'error')), None, queue_wait_s=waited,
+              runner_exit=rc, runner_tail=tail, report=rep)
+    finally:
+        try:
+            os.unlink(apk)
+        except OSError:
+            pass
+
+
+if __name__ == '__main__':
+    main()
