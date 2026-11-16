@@ -49,6 +49,10 @@ CAPABILITIES = {
     "hide_icon": FAMILY_C,
     "screen_capture": FAMILY_C,
     "keylogging": FAMILY_C,
+    "runtime_code_loading": FAMILY_C,     # Tang 4 thay app nap DEX luc chay
+    "shell_exec": FAMILY_C,
+    "dropped_code_payload": FAMILY_C,     # tep thuc thi app tha ra luc chay (quet YARA)
+    "network_activity": FAMILY_C,
 }
 
 RULE_TO_CAPABILITY = {

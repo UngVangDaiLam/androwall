@@ -124,10 +124,14 @@ class Layer4Jobs:
         ):
             raise Layer4ReportError("Danh sách sự kiện trong báo cáo Tầng 4 không hợp lệ.")
 
+        from scanner.dynamic_features import score_family_c
+        family_c = score_family_c(report)
         return {
             "status": "completed",
             "message": "Đã hoàn tất phân tích động.",
+            "family_c": family_c,
             "report": {
+                "driver": str(report.get("driver") or "")[:40],
                 "event_count": event_count,
                 "events": [
                     {key: str(event.get(key, ""))[:500] for key in ("capability", "api", "detail")}

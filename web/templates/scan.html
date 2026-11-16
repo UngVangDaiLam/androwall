@@ -767,6 +767,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (state.status === 'completed') {
                     const { event_count: count, events } = state.report;
                     status.textContent += ` ${count} sự kiện quan sát được.`;
+                    const fc = state.family_c;
+                    if (fc && fc.available) {
+                        status.textContent += ` Họ C (hành vi động): điểm ${Number(fc.score).toFixed(2)} — trọng số đề xuất, chưa hiệu chỉnh.`;
+                        if (fc.quiet) status.textContent += ' Không quan sát được hành vi đáng ngờ; đây không phải bằng chứng an toàn.';
+                    }
                     if (events.length) {
                         const shown = events.length < count ? `${events.length}/${count}` : count;
                         evidence.innerHTML = `<details class="small mt-2">
