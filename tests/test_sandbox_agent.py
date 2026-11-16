@@ -76,6 +76,14 @@ class FakeDevice:
         self.state = "login"
 
 
+class FakeClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
 class UiTreeTests(unittest.TestCase):
     def test_parse_and_injection_flag(self):
         obs = parse(LOGIN)
@@ -195,6 +203,49 @@ class AgentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Agent(FakeDevice(), PKG, ScriptedModel([]), max_steps=b, min_steps=a)
 
+    def test_deadline_stops_between_steps_with_fake_clock(self):
+        clock = FakeClock()
+
+        def slow_model(messages):          # moi lan goi model ton 60 s (gioi han cua openai_compatible)
+            clock.t += 60
+            return '{"action":"tap","target":1}'
+        ag = Agent(FakeDevice(), PKG, slow_model, max_steps=40, min_steps=15, min_screens=2,
+                   deadline_s=300, clock=clock)
+        out = ag.run()
+        self.assertEqual(out["stop_reason"], "deadline")
+        self.assertEqual(out["step_count"], 5)              # 5 x 60 s = 300 s, khong bat dau buoc 6
+        self.assertEqual((out["elapsed_s"], out["deadline_s"]), (300, 300))
+        # deadline KHONG lach duoc checklist: chua du 15 buoc -> ghi la chua dat
+        self.assertEqual(out["checklist"]["min_steps"], 15)
+        self.assertFalse(out["checklist"]["min_steps_met"])
+
+    def test_deadline_does_not_allow_early_done(self):
+        clock = FakeClock()
+
+        def model(messages):
+            clock.t += 10
+            return '{"action":"done"}'
+        out = Agent(FakeDevice(), PKG, model, max_steps=40, min_steps=15, min_screens=1,
+                    deadline_s=100, clock=clock).run()
+        self.assertEqual(out["stop_reason"], "deadline")
+        # moi "done" truoc buoc 15 deu bi tu choi (buoc "policy" = tu mo lai app, khong hoi model)
+        self.assertTrue(all("rejected" in s for s in out["steps"] if s["source"] != "policy"))
+        self.assertFalse([s for s in out["steps"] if s["source"] == "model"])
+        self.assertFalse(out["checklist"]["min_steps_met"])
+
+    def test_checklist_met_and_no_deadline_keeps_old_behaviour(self):
+        dev, ag = self.make(['{"action":"type","target":0,"field":"email"}', '{"action":"tap","target":1}',
+                             '{"action":"scroll","direction":"down"}', '{"action":"wait"}', '{"action":"done"}'])
+        out = ag.run()
+        self.assertEqual(out["stop_reason"], "done")
+        self.assertIsNone(out["deadline_s"])
+        self.assertTrue(out["checklist"]["min_steps_met"] and out["checklist"]["min_screens_met"])
+
+    def test_bad_deadline_rejected(self):
+        for bad in (0, -5, True):
+            with self.assertRaises(ValueError):
+                Agent(FakeDevice(), PKG, ScriptedModel([]), deadline_s=bad)
+
     def test_fake_values_are_adb_safe(self):
         from sandbox.adb import TEXT_RE
         for seed in range(50):
@@ -285,6 +336,43 @@ class DroppedFilesTests(unittest.TestCase):
         self.assertIn("DEX_SMS_Interception", by["/data/data/p/payload.png"]["yara"])
         self.assertEqual(out["files_checked"], 5)
         self.assertEqual({s["status"] for s in out["skipped"]}, {"too_large", "error"})
+
+    def test_colon_separated_dex_paths_split(self):
+        ev = [{"capability": "dynamic_code_loading",
+               "detail": "/data/user/0/p/app_dex/a.jar:/data/data/p/b.dex:/sdcard/Download/c.apk"}]
+        self.assertEqual([c["path"] for c in dfm.candidates({}, {}, ev)],
+                         ["/data/user/0/p/app_dex/a.jar", "/data/data/p/b.dex", "/sdcard/Download/c.apk"])
+
+    def test_frida_helper_files_ignored(self):
+        after = {"/data/local/tmp/re.frida.server/frida-agent-64.so": (9, 1), "/data/local/tmp/frida-server": (9, 2),
+                 "/data/local/tmp/drop.so": (9, 3)}
+        ev = [{"capability": "dynamic_code_loading", "detail": "/data/local/tmp/re.frida.server/x.dex"}]
+        self.assertEqual([c["path"] for c in dfm.candidates({}, after, ev)], ["/data/local/tmp/drop.so"])
+
+    def test_snapshot_missing_dir_is_not_an_error(self):
+        class D:
+            def __init__(self):
+                self.scripts = []
+
+            def shell(self, *argv):
+                self.scripts.append(argv[2])
+                return ""
+        d = D()
+        self.assertEqual(dfm.snapshot(d, "p"), {})
+        self.assertTrue(all(s.rstrip().endswith("|| true") for s in d.scripts))
+
+    def test_collect_time_budget(self):
+        clock = FakeClock()
+
+        class D:
+            def pull(self, remote, local):
+                clock.t += 50
+                Path(local).write_bytes(b"dex\n035\x00")
+        cands = [{"path": "/data/data/p/%d.dex" % i, "size": 8, "source": "new_or_changed"} for i in range(5)]
+        out = dfm.collect(D(), cands, RULES, budget_s=100, clock=clock)
+        self.assertEqual(out["files_checked"], 5)
+        self.assertEqual(len(out["dropped_files"]), 2)
+        self.assertEqual([s["status"] for s in out["skipped"]], ["time_budget"] * 3)
 
     def test_collect_without_yara_still_reports_files(self):
         class D:

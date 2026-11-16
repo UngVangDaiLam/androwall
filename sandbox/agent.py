@@ -6,6 +6,8 @@ NGUYEN TAC AN TOAN (bat buoc, khong tham so nao tat duoc):
   * Chi nhap DU LIEU GIA do he thong sinh (FakeData). Model chi chon LOAI truong, khong tu go chu,
     nen chu tren man hinh (prompt injection) khong the khien agent go du lieu tuy y.
   * Khong duoc ket thuc som: lenh "done" bi tu choi truoc min_steps hoac khi chua dat checklist.
+  * Han thoi gian tong (deadline_s): het gio thi dung voi stop_reason="deadline". Deadline KHONG
+    lam checklist "dat": ket qua ghi checklist.min_steps_met / min_screens_met = False neu chua du.
   * Chi thao tac trong goi cua mau + man hinh cap quyen/cai dat cho phep; khong bam muc nguy hiem
     (go loi USB, khoi phuc cai dat goc...). Roi khoi pham vi -> tu bam Back / mo lai app.
   * Noi dung man hinh duoc dua cho model trong truong "untrusted_screen" va bi danh dau nghi ngo
@@ -15,6 +17,7 @@ Model la mot ham messages -> chuoi JSON; thay duoc (API dam may / model cuc bo /
 import json
 import random
 import re
+import time
 
 from sandbox.ui_tree import parse
 
@@ -90,12 +93,15 @@ def parse_action(reply):
 
 class Agent:
     def __init__(self, driver, package, model, max_steps=40, min_steps=15, min_screens=3, seed=0,
-                 sleep=lambda s: None):
+                 sleep=lambda s: None, deadline_s=None, clock=time.monotonic):
         if not 1 <= min_steps <= max_steps <= 200:
             raise ValueError("can 1 <= min_steps <= max_steps <= 200")
+        if deadline_s is not None and (isinstance(deadline_s, bool) or not deadline_s > 0):
+            raise ValueError("deadline_s phai > 0 (giay) hoac None")
         self.d, self.pkg, self.model = driver, package, model
         self.max_steps, self.min_steps, self.min_screens = max_steps, min_steps, min_screens
         self.fake, self.rng, self.sleep = FakeData(seed), random.Random(seed), sleep
+        self.deadline_s, self.clock = deadline_s, clock
 
     def observe(self):
         try:
@@ -162,7 +168,12 @@ class Agent:
     def run(self):
         steps, screens, history, suspects = [], set(), [], []
         invalid_streak, stop = 0, "max_steps"
+        start = self.clock()
         for step in range(self.max_steps):
+            # Het gio kiem tra GIUA cac buoc: buoc dang chay (vd. mot lan goi model) duoc lam xong.
+            if self.deadline_s is not None and self.clock() - start >= self.deadline_s:
+                stop = "deadline"
+                break
             obs = self.observe()
             screens.add(obs["signature"])
             suspects += [s for s in obs.get("injection_suspects", []) if s not in suspects]
@@ -200,4 +211,7 @@ class Agent:
         return {"driver": "agent", "steps": steps, "step_count": len(steps), "distinct_screens": len(screens),
                 "stop_reason": stop, "rejected": sum(1 for s in steps if "rejected" in s),
                 "fallback_steps": sum(1 for s in steps if s.get("source") == "fallback"),
-                "injection_suspects": suspects[:10]}
+                "injection_suspects": suspects[:10],
+                "elapsed_s": round(self.clock() - start, 1), "deadline_s": self.deadline_s,
+                "checklist": {"min_steps": self.min_steps, "min_steps_met": len(steps) >= self.min_steps,
+                              "min_screens": self.min_screens, "min_screens_met": len(screens) >= self.min_screens}}

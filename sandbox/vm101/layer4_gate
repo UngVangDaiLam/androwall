@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""AndroWall Layer 4 gate v0.1 - the only entry point the web app may call.
+"""AndroWall Layer 4 gate v0.2 - the only entry point the web app may call.
 
   ssh cherry@VM101 '~/lab/layer4_gate run 60' < sample.apk  > result.json
+  ssh cherry@VM101 '~/lab/layer4_gate run 300 agent' < sample.apk  > result.json
+
+driver (optional, default monkey): monkey | agent | scripted. For agent/scripted the
+duration is the agent's total deadline. Duration is always 10..600 seconds.
 
 stdin : the APK bytes.
 stdout: exactly ONE line of JSON:
@@ -24,7 +28,7 @@ import subprocess
 import sys
 import time
 
-GATE_VERSION = '0.1'
+GATE_VERSION = '0.2'
 LAB = os.path.expanduser('~/lab')
 PY = os.path.expanduser('~/lab-venv/bin/python')
 RUNNER = os.path.join(LAB, 'run_sample.py')
@@ -35,7 +39,13 @@ MAX_APK_BYTES = 300 * 1024 * 1024
 MAX_REPORT_BYTES = 20 * 1024 * 1024
 MIN_DURATION, MAX_DURATION = 10, 600
 LOCK_WAIT_S = 1800
-RUNNER_EXTRA_S = 420
+DRIVERS = ('monkey', 'agent', 'scripted')
+# Seconds allowed on top of the duration before the runner is killed. Typical overhead is
+# 1-3 minutes: prepare + install (<= 180 s) + frida start/launch (11 s) + logcat (<= 60 s)
+# + BEFORE/AFTER snapshot (4 adb calls each, <= 30 s per call) + collect/YARA (budget 150 s)
+# + force-stop/uninstall. Agent/scripted add: the last step may overrun the deadline
+# (model call <= 60 s + adb calls) and frida stop (<= 13 s).
+RUNNER_EXTRA_S = {'monkey': 600, 'agent': 900, 'scripted': 900}
 # Until VM 101's outbound traffic is locked down, every run is declared benign:
 # only known-clean apps may be submitted. Change this together with the
 # default-route check of run_sample.py, not alone.
@@ -60,12 +70,14 @@ def parse_request():
         reply(2, 'bad_request', 'unparsable command')
     if tokens and os.path.basename(tokens[0]) == 'layer4_gate':
         tokens = tokens[1:]
-    if len(tokens) != 2 or tokens[0] != 'run' or not re.fullmatch(r'[0-9]{1,4}', tokens[1]):
-        reply(2, 'bad_request', 'usage: layer4_gate run <duration_seconds>')
+    if (len(tokens) not in (2, 3) or tokens[0] != 'run' or not re.fullmatch(r'[0-9]{1,4}', tokens[1])
+            or (len(tokens) == 3 and tokens[2] not in DRIVERS)):
+        reply(2, 'bad_request', 'usage: layer4_gate run <duration_seconds> [%s]' % '|'.join(DRIVERS))
     duration = int(tokens[1])
     if not MIN_DURATION <= duration <= MAX_DURATION:
         reply(2, 'bad_request', 'duration must be %d..%d' % (MIN_DURATION, MAX_DURATION))
-    return duration
+    driver = tokens[2] if len(tokens) == 3 else 'monkey'
+    return duration, driver
 
 
 def receive_apk():
@@ -105,13 +117,17 @@ def wait_for_lock():
             time.sleep(2)
 
 
-def run_runner(apk, duration):
-    cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration)]
+def runner_timeout(duration, driver):
+    return duration + RUNNER_EXTRA_S[driver]
+
+
+def run_runner(apk, duration, driver='monkey'):
+    cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration), '--driver', driver]
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True, errors='replace',
                          start_new_session=True)
     try:
-        out, _ = p.communicate(timeout=duration + RUNNER_EXTRA_S)
+        out, _ = p.communicate(timeout=runner_timeout(duration, driver))
         return p.returncode, out, False
     except subprocess.TimeoutExpired:
         try:
@@ -145,19 +161,19 @@ def load_report(runner_out):
 
 
 def main():
-    duration = parse_request()
+    duration, driver = parse_request()
     apk = receive_apk()
     try:
         fd, waited = wait_for_lock()
         if fd is None:
             reply(3, 'busy_timeout', 'sandbox still busy after %d s' % waited,
                   queue_wait_s=waited)
-        rc, out, timed_out = run_runner(apk, duration)
+        rc, out, timed_out = run_runner(apk, duration, driver)
         tail = out[-2000:]
         rep, err = load_report(out)
         if timed_out:
             reply(3, 'runner_timeout', 'runner killed after %d s; the app may still be '
-                  'installed on the device' % (duration + RUNNER_EXTRA_S),
+                  'installed on the device' % runner_timeout(duration, driver),
                   queue_wait_s=waited, runner_exit=rc, runner_tail=tail)
         if rep is None:
             reply(3, 'runner_error', err, queue_wait_s=waited, runner_exit=rc,

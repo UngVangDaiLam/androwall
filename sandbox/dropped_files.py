@@ -13,22 +13,31 @@ import io
 import os
 import re
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
 WATCH_DIRS = ("/data/data/{pkg}", "/sdcard/Android/data/{pkg}", "/sdcard/Download", "/data/local/tmp")
+# Tep cua chinh cong cu phan tich (frida-server tha helper .so vao day moi lan chay): khong phai tep cua app.
+IGNORE_PREFIXES = ("/data/local/tmp/re.frida.server/", "/data/local/tmp/frida-server")
 MAX_FILE = 20 * 1024 * 1024
 MAX_FILES = 30
 MAX_INNER = 64 * 1024 * 1024
 LINE_RE = re.compile(r"^(\d+) (\d+) (/.+)$")
+# ':' bi loai khoi ten tep, nen dexPath dang "a.dex:b.jar" (DexClassLoader/PathClassLoader) tach thanh 2 duong dan.
 PATH_RE = re.compile(r"(/(?:data|sdcard|storage|mnt)/[^\s'\"<>|;:,]{1,300})")
+
+
+def ignored(path):
+    return path.startswith(IGNORE_PREFIXES)
 
 
 def snapshot(driver, package):
     files = {}
     for d in WATCH_DIRS:
         d = d.format(pkg=package)
-        out = driver.shell("sh", "-c", 'find "$1" -type f -exec stat -c "%s %Y %n" {} + 2>/dev/null', "sh", d)
+        # "|| true": thu muc chua ton tai -> find thoat ma 1 -> adb shell bao loi; o day chi la "khong co tep".
+        out = driver.shell("sh", "-c", 'find "$1" -type f -exec stat -c "%s %Y %n" {} + 2>/dev/null || true', "sh", d)
         for line in out.splitlines():
             m = LINE_RE.match(line.strip())
             if m:
@@ -39,13 +48,14 @@ def snapshot(driver, package):
 def candidates(before, after, events=()):
     out = {}
     for path, meta in after.items():
-        if before.get(path) != meta:
+        if before.get(path) != meta and not ignored(path):
             out[path] = {"path": path, "size": meta[0], "source": "new_or_changed"}
     for e in events or ():
         if not isinstance(e, dict) or e.get("capability") not in ("dynamic_code_loading", "dropped_code_payload"):
             continue
         for path in PATH_RE.findall(str(e.get("detail", ""))):
-            out.setdefault(path, {"path": path, "size": after.get(path, (None,))[0], "source": "hook"})
+            if not ignored(path):
+                out.setdefault(path, {"path": path, "size": after.get(path, (None,))[0], "source": "hook"})
     # uu tien tep tu hook, roi tep nho truoc
     return sorted(out.values(), key=lambda c: (c["source"] != "hook", c["size"] or 0))[:MAX_FILES]
 
@@ -80,15 +90,21 @@ def scan_bytes(rules, data):
     return kind, sorted(hits)
 
 
-def collect(driver, cands, rule_file, workdir=None):
+def collect(driver, cands, rule_file, workdir=None, budget_s=None, clock=time.monotonic):
+    """budget_s: tong thoi gian cho phep; het gio thi cac tep con lai ghi status="time_budget"."""
     try:
         rules, yara_status = compile_rules(rule_file), "completed"
     except Exception as exc:
         rules, yara_status = None, "unavailable: %s" % type(exc).__name__
     results = []
+    start = clock()
     with tempfile.TemporaryDirectory(dir=workdir) as tmp:
         for i, c in enumerate(cands):
             item = dict(c)
+            if budget_s is not None and clock() - start >= budget_s:
+                item.update(status="time_budget")
+                results.append(item)
+                continue
             if c.get("size") and c["size"] > MAX_FILE:
                 item.update(status="too_large")
                 results.append(item)

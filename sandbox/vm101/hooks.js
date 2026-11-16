@@ -1,9 +1,18 @@
 'use strict';
-// AndroWall Layer 4 - fixed Frida hook set (baseline v0.2). ASCII only.
+// AndroWall Layer 4 - fixed Frida hook set (baseline v0.3). ASCII only.
 // Output: one line per event: EVT {"t":..., "capability":..., "api":..., "detail":...}
 // v0.2: network_connect only for http/https/ftp URLs (jar:/file: are local reads);
 //       hide_icon only when a LAUNCHER activity is disabled, other disabled
 //       components become the neutral event component_disable.
+// v0.3: dynamic_code_loading also from PathClassLoader.$init and DexFile.loadDex.
+//       detail = the dex path list (':'-separated, up to 600 chars) so the runner can
+//       pull and YARA-scan the loaded files (sandbox/dropped_files.py splits on ':').
+//       PathClassLoader / loadDex paths under /system, /system_ext, /apex, /vendor,
+//       /product and /data/app are dropped: every app gets a PathClassLoader for its
+//       own installed base.apk (and the WebView provider); that is not runtime loading.
+//       DexClassLoader keeps every path.
+var HOOKS_VERSION = '0.3';
+var INSTALLED_DEX_RE = /^\/(system|system_ext|apex|vendor|product|data\/app)\//;
 
 function emit(capability, api, detail) {
   var evt = { t: Date.now(), capability: capability, api: api, detail: detail || '' };
@@ -18,6 +27,22 @@ function brief(v) {
   } catch (e) {
     return '?';
   }
+}
+
+// dexPath list -> detail string. keepInstalled=false drops system / installed-APK paths;
+// returns '' when nothing is left.
+function dexPaths(v, keepInstalled) {
+  var s;
+  try {
+    s = (v === null || v === undefined) ? '' : String(v);
+  } catch (e) {
+    return '';
+  }
+  var parts = s.split(':').filter(function (p) {
+    return p.length > 0 && (keepInstalled || !INSTALLED_DEX_RE.test(p));
+  });
+  var out = parts.join(':');
+  return out.length > 600 ? out.substring(0, 600) : out;
 }
 
 // Hook every overload of className.methodName.
@@ -81,7 +106,11 @@ Java.perform(function () {
   hookAll('android.telephony.SmsManager', 'sendMultipartTextMessage', 'sms_send',
     function (a) { return 'to=' + brief(a[0]); });
 
-  hookAll('dalvik.system.DexClassLoader', '$init', 'dynamic_code_loading', first);
+  var appDex = function (a) { var p = dexPaths(a[0], false); return p ? p : null; };
+  hookAll('dalvik.system.DexClassLoader', '$init', 'dynamic_code_loading',
+    function (a) { return dexPaths(a[0], true); });
+  hookAll('dalvik.system.PathClassLoader', '$init', 'dynamic_code_loading', appDex);
+  hookAll('dalvik.system.DexFile', 'loadDex', 'dynamic_code_loading', appDex);
   hookAll('dalvik.system.InMemoryDexClassLoader', '$init', 'dynamic_code_loading',
     function () { return 'in-memory dex'; });
 
@@ -149,5 +178,6 @@ Java.perform(function () {
   hookAll('android.media.MediaRecorder', 'start', 'audio_record', none);
   hookAll('android.media.AudioRecord', 'startRecording', 'audio_record', none);
 
+  console.log('VERSION ' + HOOKS_VERSION);
   console.log('READY');
 });

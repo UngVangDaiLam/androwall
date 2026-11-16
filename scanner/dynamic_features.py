@@ -35,6 +35,17 @@ WEIGHTS = {
     "dropped_code_payload": ("dropped_code_payload", 0.35),
     "network_connect": ("network_activity", 0.03),
     "crypto": ("network_activity", 0.0),
+    # 16/11: ten hooks.js phat ra ma truoc day chua co trong so (bi ghi chu, khong tinh).
+    # Doc du lieu don le: app sach cung lam, nen trong so THAP (de xuat, chua hieu chinh).
+    "sensitive_data_read": ("sensitive_data_access", 0.15),   # query SMS/danh ba/nhat ky cuoc goi
+    "clipboard_read": ("sensitive_data_access", 0.10),
+    "device_id_read": ("sensitive_data_access", 0.05),
+    "location_read": ("sensitive_data_access", 0.05),
+    "camera_use": ("sensitive_data_access", 0.05),
+    "audio_record": ("audio_capture", 0.10),
+    # Tat thanh phan khong phai launcher (hooks.js v0.2 tach ra khoi hide_icon): trung tinh.
+    # Capability rieng de bang chung khong hien nham la "doc du lieu nhay cam".
+    "component_disable": ("component_disable", 0.0),
 }
 # Tep tha ra luc chay ma khop luat YARA nay -> capability rieng (bang chung manh hon tep tron)
 DROPPED_RULE_WEIGHT = {

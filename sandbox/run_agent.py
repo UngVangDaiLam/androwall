@@ -24,11 +24,13 @@ def main(argv=None):
     ap.add_argument("--api-key-env")
     ap.add_argument("--steps", type=int, default=40)
     ap.add_argument("--min-steps", type=int, default=15)
+    ap.add_argument("--deadline", type=float, default=None, help="han thoi gian tong (giay)")
     a = ap.parse_args(argv)
     model = (ScriptedModel(json.load(open(a.scripted, encoding="utf-8"))) if a.scripted
              else openai_compatible(a.llm, a.model, a.api_key_env))
     import time
-    out = Agent(AdbDriver(a.serial), a.package, model, a.steps, min(a.min_steps, a.steps), sleep=time.sleep).run()
+    out = Agent(AdbDriver(a.serial), a.package, model, a.steps, min(a.min_steps, a.steps), sleep=time.sleep,
+                deadline_s=a.deadline).run()
     sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
 
 

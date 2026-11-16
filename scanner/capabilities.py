@@ -53,6 +53,11 @@ CAPABILITIES = {
     "shell_exec": FAMILY_C,
     "dropped_code_payload": FAMILY_C,     # tep thuc thi app tha ra luc chay (quet YARA)
     "network_activity": FAMILY_C,
+    # ho C - doc du lieu don le luc chay (hooks.js: sensitive_data_read, clipboard_read, device_id_read,
+    # location_read, camera_use) va ghi am (audio_record). App sach cung lam -> trong so thap.
+    "sensitive_data_access": FAMILY_C,
+    "audio_capture": FAMILY_C,
+    "component_disable": FAMILY_C,        # tat thanh phan KHONG phai launcher: trung tinh, trong so 0
 }
 
 RULE_TO_CAPABILITY = {

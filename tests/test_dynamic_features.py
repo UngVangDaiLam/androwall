@@ -73,6 +73,37 @@ class FamilyCTests(unittest.TestCase):
     def test_all_output_capabilities_are_family_c(self):
         for cap, _ in WEIGHTS.values():
             self.assertEqual(CAPABILITIES.get(cap), FAMILY_C, cap)
+        for cap in ("sensitive_data_access", "audio_capture", "component_disable"):
+            self.assertEqual(CAPABILITIES.get(cap), FAMILY_C, cap)
+
+    def test_every_hook_capability_has_a_weight(self):
+        """Moi ten capability ma sandbox/vm101/hooks.js phat ra phai co trong WEIGHTS (khong bi bo qua)."""
+        import re
+        from pathlib import Path
+        js = (Path(__file__).resolve().parents[1] / "sandbox" / "vm101" / "hooks.js").read_text(encoding="utf-8")
+        names = set(re.findall(r"hookAll\([^,]+,\s*[^,]+,\s*'([a-z_]+)'", js))
+        names |= set(re.findall(r"capability:\s*'([a-z_]+)'", js))
+        self.assertIn("dynamic_code_loading", names)
+        self.assertIn("component_disable", names)
+        self.assertEqual(sorted(n for n in names if n not in WEIGHTS), [])
+
+    def test_single_data_reads_are_low_weight(self):
+        expect = {"sensitive_data_read": ("sensitive_data_access", 0.15), "clipboard_read": ("sensitive_data_access", 0.10),
+                  "audio_record": ("audio_capture", 0.10), "device_id_read": ("sensitive_data_access", 0.05),
+                  "location_read": ("sensitive_data_access", 0.05), "camera_use": ("sensitive_data_access", 0.05),
+                  "component_disable": ("component_disable", 0.0)}
+        for raw, val in expect.items():
+            self.assertEqual(WEIGHTS[raw], val, raw)
+        # gop: nhieu lan doc du lieu chi tinh MOT capability, lay trong so lon nhat
+        out = score_family_c(rep([ev("device_id_read"), ev("location_read"), ev("sensitive_data_read", detail="content://sms")]))
+        self.assertEqual([(e["capability"], e["weight"], e["count"]) for e in out["evidence"]],
+                         [("sensitive_data_access", 0.15, 3)])
+        self.assertAlmostEqual(out["score"], 0.15)
+        self.assertFalse(any("chưa có trọng số" in n for n in out["notes"]))
+        # chi tat thanh phan thuong: diem 0, van la luot "im lang"
+        quiet = score_family_c(rep([ev("component_disable", detail="com.x/.Recv launcher=no")]))
+        self.assertEqual(quiet["score"], 0.0)
+        self.assertTrue(quiet["quiet"])
 
     def test_arbiter_accepts_family_c(self):
         c = score_family_c(rep([ev("sms_send"), ev("accessibility_abuse"), ev("overlay")]))
