@@ -32,6 +32,14 @@ CAPABILITIES = {
     "contacts_exfiltration_risk": FAMILY_B,
     "call_log_exfiltration_risk": FAMILY_B,
     "calendar_exfiltration_risk": FAMILY_B,
+    # ho B - chi bao ky thuat tu luat YARA tinh bo sung 16/11/2026 (khac ho C: day la ma CO TRONG
+    # APK, chua chung minh da chay; Tang 4 quan sat duoc hanh vi tuong ung thi la bang chung ho C).
+    "packer_protection": FAMILY_B,
+    "accessibility_automation_hint": FAMILY_B,
+    "sms_interception_hint": FAMILY_B,
+    "device_admin_lock_hint": FAMILY_B,
+    "messaging_c2_hint": FAMILY_B,
+    "anti_analysis_hint": FAMILY_B,
     # ho C (Tang 4) - de san, Tang 4 chua lam
     "accessibility_abuse": FAMILY_C,
     "overlay": FAMILY_C,
@@ -62,6 +70,14 @@ RULE_TO_CAPABILITY = {
     "yara_DEX_Cipher_Base64": "encoded_payload_hint",
     "yara_Native_Dynamic_Linker": "native_code_loading",
     "yara_Native_DEX_Loader": "dynamic_code_loading",
+    "yara_DEX_Packer_Stub": "packer_protection",
+    "yara_DEX_Accessibility_Automation": "accessibility_automation_hint",
+    "yara_DEX_SMS_Interception": "sms_interception_hint",
+    "yara_DEX_Device_Admin_Lock": "device_admin_lock_hint",
+    "yara_DEX_Telegram_Bot_API": "messaging_c2_hint",
+    "yara_DEX_Emulator_Checks": "anti_analysis_hint",
+    "yara_Frida_Detection": "anti_analysis_hint",
+    "yara_Native_Anti_Debug": "anti_analysis_hint",
 }
 
 DATA_TYPE_TO_CAPABILITY = {  # Tang 3: rule sensitive_network_same_method

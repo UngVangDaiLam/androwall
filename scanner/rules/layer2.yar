@@ -50,3 +50,128 @@ rule Native_DEX_Loader {
     condition:
         uint32(0) == 0x464c457f and $jni and 1 of ($dex*)
 }
+
+// ---------------------------------------------------------------------------
+// Bo luat bo sung 16/11/2026 (Lam). Van la CHI BAO KY THUAT, khong phai chu ky ho ma doc:
+// app sach cung co the khop (vd app bao mat dung packer, app tro nang hop phap).
+// Moi luat co anh xa capability trong scanner/capabilities.py; luat moi phai them o ca hai noi.
+// ---------------------------------------------------------------------------
+
+rule DEX_Packer_Stub {
+    meta:
+        title = "DEX chứa lớp vỏ của bộ đóng gói/bảo vệ mã (packer)"
+        severity = "low"
+        technique = "packer"
+    strings:
+        $jiagu_stub = "Lcom/stub/StubApp;" ascii
+        $bangcle = "Lcom/secneo/apkwrapper/" ascii
+        $legu = "Lcom/tencent/StubShell/" ascii
+        $baidu = "Lcom/baidu/protect/StubApplication;" ascii
+        $ijiami = "Lcom/shell/SuperApplication;" ascii
+        // Chi dung mo ta lop (Lxxx;): SDK chong gian lan hay LIET KE ten thu vien packer
+        // (vd libjiagu, libDexHelper) de do tim, nen ten thu vien gay bao dong gia.
+    condition:
+        uint32(0) == 0x0a786564 and any of them
+}
+
+
+rule DEX_Accessibility_Automation {
+    meta:
+        title = "DEX dùng dịch vụ trợ năng để tự đọc và thao tác giao diện"
+        severity = "low"
+        technique = "accessibility_automation"
+    strings:
+        $svc = "Landroid/accessibilityservice/AccessibilityService;" ascii
+        $gesture = "dispatchGesture" ascii
+        $global = "performGlobalAction" ascii
+        $root = "getRootInActiveWindow" ascii
+        $act = "performAction" ascii
+    condition:
+        uint32(0) == 0x0a786564 and $svc and $root and $act and ($gesture or $global)
+}
+
+rule DEX_SMS_Interception {
+    meta:
+        title = "DEX đọc SMS đến và chặn không cho ứng dụng khác nhận (abortBroadcast)"
+        severity = "low"
+        technique = "sms_interception"
+    strings:
+        $pdu = "createFromPdu" ascii
+        $abort = "abortBroadcast" ascii
+        $body = "getMessageBody" ascii
+        $from = "getOriginatingAddress" ascii
+        $from2 = "getDisplayOriginatingAddress" ascii
+    condition:
+        uint32(0) == 0x0a786564 and $pdu and $abort and ($body or $from or $from2)
+}
+
+rule DEX_Device_Admin_Lock {
+    meta:
+        title = "DEX dùng quyền quản trị thiết bị để khóa máy, đổi mật khẩu hoặc xóa dữ liệu"
+        severity = "low"
+        technique = "device_admin_lock"
+    strings:
+        $dpm = "Landroid/app/admin/DevicePolicyManager;" ascii
+        $lock = "lockNow" ascii
+        $reset = "resetPassword" ascii
+        $wipe = "wipeData" ascii
+    condition:
+        uint32(0) == 0x0a786564 and $dpm and 2 of ($lock, $reset, $wipe)
+}
+
+rule DEX_Telegram_Bot_API {
+    meta:
+        title = "DEX chứa địa chỉ API bot Telegram (kênh nhận lệnh/gửi dữ liệu)"
+        severity = "low"
+        technique = "messaging_c2"
+    strings:
+        $bot = "api.telegram.org/bot" ascii nocase
+    condition:
+        uint32(0) == 0x0a786564 and $bot
+}
+
+rule DEX_Emulator_Checks {
+    meta:
+        title = "DEX kiểm tra nhiều dấu hiệu máy ảo/giả lập"
+        severity = "info"
+        technique = "anti_analysis"
+    strings:
+        $a = "goldfish" ascii
+        $b = "ranchu" ascii
+        $c = "init.svc.qemud" ascii
+        $d = "ro.kernel.qemu" ascii
+        $e = "genymotion" ascii nocase
+        $f = "/dev/socket/qemud" ascii
+        $g = "/system/lib/libc_malloc_debug_qemu.so" ascii
+        $h = "generic_x86" ascii
+    condition:
+        uint32(0) == 0x0a786564 and 3 of them
+}
+
+rule Frida_Detection {
+    meta:
+        title = "Mã kiểm tra sự có mặt của Frida (công cụ giám sát động)"
+        severity = "info"
+        technique = "anti_analysis"
+    strings:
+        $server = "frida-server" ascii nocase
+        $re = "re.frida.server" ascii
+        $agent = "frida-agent" ascii
+        $gum = "gum-js-loop" ascii
+        $gadget = "frida-gadget" ascii nocase
+    condition:
+        (uint32(0) == 0x0a786564 or uint32(0) == 0x464c457f) and any of them
+}
+
+rule Native_Anti_Debug {
+    meta:
+        title = "Thư viện native kiểm tra trình gỡ lỗi (TracerPid/ptrace)"
+        severity = "info"
+        technique = "anti_analysis"
+    strings:
+        $tracer = "TracerPid" ascii
+        $ptrace = "ptrace" ascii
+        $status = "/proc/self/status" ascii
+    condition:
+        uint32(0) == 0x464c457f and $tracer and $ptrace and $status
+}
