@@ -51,6 +51,10 @@ mở đúng tuyến, cập nhật bàn giao sau việc thực chất. Không ch�
 
 ## Điều kiện đóng tuần 6
 
+Đã push bản hai sơ đồ và hồ sơ 10 tuần: `2991e5b` trên
+`androwall/gop-an-20261111`, xác minh SHA GitHub khớp. Bộ kiểm tra 192 Python
++ 4 JS đạt. Tuần 6 vẫn mở vì QA trực quan/dữ liệu/thực nghiệm còn việc.
+
 22/11: chuẩn bị push bản hai sơ đồ và hồ sơ 10 tuần sang androwall theo yêu
 cầu; toàn bộ 192 Python tests + 4 JS scripts đạt. Không đưa demo/báo cáo local,
 APK hoặc dataset vào commit mới. Audit danh tính và đối chiếu remote trước/sau

@@ -1,5 +1,9 @@
 # Công việc còn mở và điều kiện hoàn thành
 
+Xuất bản code 22/11 đã hoàn tất: `2991e5b` trên androwall/gop-an-20261111,
+SHA remote đã kiểm. Không còn chờ push code; tiếp theo là QA trực quan các
+khối sơ đồ và các việc dữ liệu/thực nghiệm đã liệt kê bên dưới.
+
 Xuất bản theo yêu cầu 22/11: kiểm tra 192 Python + 4 JS đã đạt; push nhánh
 `gop-an-20261111` lên remote androwall sau audit metadata và kiểm remote SHA.
 Trạng thái xuất bản thực tế xem HANDOFF_CURRENT/biên nhận local.

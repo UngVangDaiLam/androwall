@@ -1,5 +1,10 @@
 # Trạng thái hiện tại
 
+**Đã push 22/11:** code + hồ sơ 10 tuần ở commit `2991e5b` trên
+`androwall/gop-an-20261111`, remote SHA đã xác minh. 192 Python tests + 4 JS
+scripts đạt; QA trình duyệt thực vẫn còn mở. Các mục chuẩn bị/chưa push bên
+dưới là lịch sử. Không thay nhánh main hoặc nhánh UI riêng của androwall.
+
 Kiểm tra chuẩn bị xuất bản 22/11: **192 Python tests và 4 JS scripts đạt** trên
 checkout hiện tại. Đích yêu cầu là remote `androwall`, nhánh `gop-an-20261111`;
 origin vẫn trỏ DACN. Xem HANDOFF_CURRENT/biên nhận local để xác minh trạng thái

@@ -1,5 +1,18 @@
 # Checkpoint công việc hiện tại
 
+## Đã xuất bản code (22/11)
+
+Đã push **2991e5bdc8096588448e816014a3f34ede60d94a** thành công lên
+`https://github.com/UngVangDaiLam/androwall`, nhánh `gop-an-20261111`; ls-remote
+xác minh đúng SHA sau push. Commit gồm hai sơ đồ và hồ sơ 10 tuần; 192 Python
+tests + 4 JS scripts đạt. Author/committer đối chiếu danh tính Git người dùng;
+message và attribution trailers đã audit. Không thay main hoặc nhánh UI riêng.
+
+Tài liệu ghi nhận này được cập nhật sau khi push code. Việc còn mở vẫn là QA
+thao tác trực quan; không suy ra đã nghiệm thu trình duyệt từ HTTP/DOM model.
+Mục chuẩn bị bên dưới giữ làm lịch sử. Khi bắt đầu phiên mới, kiểm remote và
+status thay vì dùng trạng thái “chưa push” của các mốc cũ.
+
 ## Git: chuẩn bị xuất bản sang androwall (22/11)
 
 Người dùng yêu cầu kiểm tra và push `UngVangDaiLam/androwall`. Remote mới
