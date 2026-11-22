@@ -56,3 +56,4 @@ scan_history.json
 # Local evidence and sample datasets (may contain APK strings and metadata)
 /reports/
 /samples/
+/work/

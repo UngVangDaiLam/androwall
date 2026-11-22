@@ -77,12 +77,15 @@ def _analyze_in_worker(path, filename):
     # All APK parsing and model loading happen after preflight in this child.
     _emit_worker_progress("preflight_started", "Đang kiểm tra cấu trúc và giới hạn tệp APK")
     try:
-        preflight(path)
+        inventory = preflight(path)
     except Exception as exc:
         _emit_worker_progress("preflight_failed", "APK không vượt qua kiểm tra đầu vào")
         return failed_result(f"Preflight: {type(exc).__name__}: {exc}", filename,
                              "rejected", 422)
     _emit_worker_progress("preflight_completed", "Cấu trúc APK hợp lệ; bắt đầu đọc đặc trưng")
+    if inventory:
+        _emit_worker_progress("structure_ready", json.dumps({"apk_inventory": {
+            key: inventory[key] for key in ("status", "entry_count", "groups")}}, ensure_ascii=False))
     from scanner.deep_analysis import analyze_deep, combine_verdict
     _emit_worker_progress("layer1_started", "Tầng 1 đang trích đặc trưng và chạy mô hình")
     try:
@@ -104,6 +107,7 @@ def _analyze_in_worker(path, filename):
     deep = analyze_deep(str(path))
     _emit_worker_progress("layers_completed", "Tầng 2 và Tầng 3 đã hoàn tất đối chiếu bằng chứng")
     result["deep"] = deep
+    result["apk_inventory"] = inventory
     result["sha256"] = deep["info"]["sha256"]
     result["version"] = deep["info"]["version_name"]
     reliable = not (result.get("unreliable") or result.get("analysis_incomplete"))

@@ -1,5 +1,9 @@
 # Malware_Android_web
 
+Tài liệu tiến độ và quy trình 10 tuần: [docs/README.md](docs/README.md).
+Agent bắt đầu tại [START_HERE](docs/agent/START_HERE.md), rồi đọc đúng phần liên
+quan để tránh nạp lại toàn bộ dự án. Mốc hiện tại: tuần 6/10, snapshot 21/11/2026.
+
 Hệ thống phát hiện và phân loại mã độc Android (AI + MobSF), giao diện web Flask.
 
 ## Cài đặt

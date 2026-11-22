@@ -385,7 +385,11 @@ def scan_apk():
     if not file.filename.lower().endswith('.apk'):
         return jsonify({'success': False, 'error': 'Chỉ hỗ trợ tệp APK.'}), 400
     # Giu ten file (giao dien so khop dong nay voi file.name), chi bo ky tu dieu khien/duong dan
-    _log(f"=== BẮT ĐẦU PHÂN TÍCH: {_log_safe(file.filename, 200)} ===", new_scan=True)
+    try:
+        scan_id = str(uuid.UUID(request.form.get('scan_id', '')))
+    except (ValueError, AttributeError):
+        scan_id = str(uuid.uuid4())
+    _log(f"=== BẮT ĐẦU PHÂN TÍCH: {_log_safe(file.filename, 200)} === SCAN_ID::{scan_id}", new_scan=True)
     result = None  # de _crash_safe dung duoc ca khi loi xay ra som
     try:
         filename, filepath = save_uploaded_file(file, 'apk')

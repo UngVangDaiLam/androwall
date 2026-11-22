@@ -51,6 +51,15 @@ class WebWorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(worker.call_args.kwargs['timeout'], 0.001)
         self.assertTrue(callable(worker.call_args.kwargs['progress']))
 
+    def test_progress_log_correlates_same_filename_with_current_scan(self):
+        scan_id = '12345678-1234-4321-8123-123456789abc'
+        with patch('web.app.analyze_apk_pipeline', return_value=failed_result('timeout', 'sample.apk', 'timeout', 504)), \
+             patch('web.app._log') as log:
+            self.client.post('/scan/apk', data={'scan_id': scan_id,
+                'file': (io.BytesIO(b'bytes'), 'sample.apk')})
+        self.assertIn('SCAN_ID::' + scan_id, log.call_args_list[0].args[0])
+        self.assertTrue(log.call_args_list[0].kwargs['new_scan'])
+
     def test_file_manager_uses_same_deadline_and_failure_contract(self):
         path = Path(self.temp.name)/'apk'/'test.apk';path.write_bytes(b'bytes')
         with patch('web.app.detector') as detector, \

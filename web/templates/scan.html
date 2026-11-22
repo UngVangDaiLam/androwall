@@ -62,6 +62,8 @@
     </div>
 </div>
 
+<script src="{{ url_for('static', filename='js/evidence_network.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analysis_journey.js') }}"></script>
 <script>
 // Chuyển giữa APK / CSV và xử lý kéo-thả file
 (function () {
@@ -162,8 +164,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     async function scanFile(file, endpoint, type) {
+        if (window._scanInFlight) return;
+        window._scanInFlight = true;
+        document.getElementById('apkScanBtn').disabled = true;
+        document.getElementById('csvScanBtn').disabled = true;
+        if (window._journeyResize) window.removeEventListener('resize', window._journeyResize);
+        window._analysisJourneyController?.destroy();
         const resultDiv = document.getElementById('resultContainer');
         const isApk = type === 'apk';
+        const scanId = crypto.randomUUID();
 
         const journeySteps = [
             ['fa-folder-open', 'Tệp APK', 'Sẵn sàng'],
@@ -184,21 +193,36 @@ document.addEventListener('DOMContentLoaded', function() {
                         <span class="scan-elapsed" id="scanElapsed">0 giây</span>
                     </div>
                     <div class="scan-file"><i class="fas fa-file-zipper"></i><span>${escapeHtml(file.name)}</span><strong id="scanStageCount">Bước 2 / 7</strong></div>
+                    <details class="journey-fold" id="journeyFlowFold" open>
+                    <summary><span>Hành trình phân tích</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
                     <div class="scan-flow" id="scanFlow">
                         <svg class="scan-flow-lines" id="scanFlowLines" aria-hidden="true"></svg>
                         <div class="scan-flow-grid">
                             ${journeySteps.map((step, index) => `
-                                <div class="scan-node${index === 0 ? ' is-done' : index === 1 ? ' is-active' : ''}" data-step="${index}">
+                                <button type="button" class="scan-node${index === 0 ? ' is-done' : index === 1 ? ' is-active' : ''}" data-step="${index}" aria-controls="journeyInspector" aria-pressed="false">
                                     <span class="scan-node-icon"><i class="fas ${step[0]}"></i><b>${index + 1}</b></span>
                                     <strong>${step[1]}</strong><small>${step[2]}</small>
-                                </div>`).join('')}
+                                </button>`).join('')}
                         </div>
                         <div class="scan-packet" id="scanPacket" aria-hidden="true"><i class="fas fa-file"></i><span>APK</span></div>
                     </div>
                     <div class="scan-live"><span class="scan-live-icon"><i class="fas fa-circle-notch fa-spin"></i></span>
                         <div><strong id="scanLiveTitle">Đang chuyển tệp vào máy phân tích</strong><p id="scanLiveMessage">Tệp được lưu cục bộ để bắt đầu phân tích tĩnh; hệ thống không thực thi APK.</p></div>
                     </div>
-                    <div class="scan-trust"><i class="fas fa-shield-halved"></i> Chỉ chuyển bước khi worker phát mốc xử lý thật.</div>
+                    <div class="scan-trust"><i class="fas fa-shield-halved"></i> Bấm từng bước để xem quy trình và bằng chứng. Mốc xử lý lấy từ worker; Tầng 2/3 dùng chung lượt đọc mã.</div>
+                    <details class="journey-fold">
+                        <summary><span>Danh sách nhóm của APK</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                        <section class="journey-adaptive" aria-label="Các nhánh phân tích của APK"></section>
+                    </details>
+                    <details class="journey-fold" id="journeyInspectorFold">
+                        <summary><span>Thông tin bước đang chọn</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                        <section class="journey-inspector" id="journeyInspector" aria-label="Chi tiết bước phân tích"></section>
+                    </details>
+                    </details>
+                    <details class="journey-fold network-fold">
+                        <summary><span>Mạng bằng chứng · kiểu Obsidian</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                        <section class="evidence-network" aria-label="Mạng bằng chứng của APK đang quét"></section>
+                    </details>
                 </div>`;
         } else {
             resultDiv.innerHTML = `
@@ -216,6 +240,8 @@ document.addEventListener('DOMContentLoaded', function() {
         let journeyStage = 1;
         let journeyRoutes = [];
         let packetAnimation = 0;
+        const inspector = isApk ? AnalysisJourney.attach(document.getElementById('scanJourney'), file) : null;
+        window._analysisJourneyController = inspector;
 
         function addLog(text) {
             if (!log) return;
@@ -228,6 +254,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const flow = document.getElementById('scanFlow');
             const svg = document.getElementById('scanFlowLines');
             if (!flow || !svg) return;
+            if (!flow.getClientRects().length) return;
             const bounds = flow.getBoundingClientRect();
             const boxes = [...flow.querySelectorAll('.scan-node-icon')].map(icon => {
                 const b = icon.getBoundingClientRect();
@@ -278,14 +305,18 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!journey) return;
             journey.dataset.stage = String(journeyStage);
             const nodes = [...journey.querySelectorAll('.scan-node')];
+            const visibleStates = [];
             nodes.forEach((node, index) => {
                 node.className = 'scan-node';
                 let state = nodeStates[index];
                 if (state === 'waiting') state = index < journeyStage ? 'done' : index === journeyStage ? 'active' : 'waiting';
+                if (index === 5 && journeyStage === 4 && state === 'waiting' && nodeStates[4] !== 'error') state = 'active';
+                visibleStates.push(state);
                 node.classList.add('is-' + state);
                 const badge = node.querySelector('b');
                 badge.textContent = state === 'done' ? '✓' : state === 'error' ? '!' : state === 'skipped' ? '–' : index + 1;
             });
+            if (inspector) inspector.update(visibleStates);
             journeyRoutes.forEach((route, index) => {
                 route.classList.toggle('is-done', index < journeyStage);
                 route.classList.toggle('is-active', index === journeyStage - 1);
@@ -324,17 +355,20 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 1000);
 
         let sawStart = false;
+        let journeyFinished = false;
         const seenProgress = new Set();
         async function pollLive() {
             if (!isApk) return;
             try {
-                const r = await fetch('/api/scan-log');
+                const r = await fetch('/api/scan-log', {signal: AbortSignal.timeout(3000)});
                 const d = await r.json();
+                if (journeyFinished) return;
                 const lines = d.lines || [];
-                if (!sawStart) sawStart = lines.some(l => l.includes(file.name));
+                sawStart = lines.some(l => l.includes('SCAN_ID::' + scanId));
                 if (!sawStart) return;
                 lines.forEach((line, index) => {
                     const marker = 'PROGRESS::';
+                    if (!/^\[\d{2}:\d{2}:\d{2}\] \[[A-Z]+\] PROGRESS::/.test(line)) return;
                     const at = line.indexOf(marker);
                     if (at < 0) return;
                     const raw = line.slice(at + marker.length);
@@ -344,7 +378,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (seenProgress.has(key)) return;
                     seenProgress.add(key);
                     const stageName = raw.slice(0, split), serverMessage = raw.slice(split + 2);
+                    if (stageName === 'structure_ready' && inspector) {
+                        try { inspector.snapshot(JSON.parse(serverMessage)); } catch (_) { /* malformed event: keep last valid structure */ }
+                        return;
+                    }
                     const mapped = progressMap[stageName];
+                    if (mapped && inspector) inspector.event(stageName, serverMessage);
+                    if (stageName.endsWith('_completed') && mapped) nodeStates[mapped[0]] = 'done';
                     if (mapped) setJourney(mapped[0], mapped[1], serverMessage, mapped[2]);
                 });
             } catch (e) { /* bỏ qua lỗi mạng tạm thời */ }
@@ -353,7 +393,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const formData = new FormData();
         formData.append('file', file);
-        if (isApk) window.addEventListener('resize', layoutJourney);
+        formData.append('scan_id', scanId);
+        if (isApk) {
+            window._journeyResize = layoutJourney;
+            window.addEventListener('resize', layoutJourney);
+            document.getElementById('journeyFlowFold').addEventListener('toggle', function () {
+                if (this.open) requestAnimationFrame(layoutJourney);
+            });
+        }
 
         try {
             if (isApk) {
@@ -363,6 +410,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const res = await fetch(endpoint, { method: 'POST', body: formData });
             const data = await res.json();
+            if (isApk) await pollLive();
+            journeyFinished = true;
 
             // Kiểm tra lỗi từ server
             if (!res.ok || data.success === false) {
@@ -371,9 +420,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     const timeout = failed.analysis_status === 'timeout';
                     setJourney(Math.min(journeyStage, 6), timeout ? 'Đã dừng vì quá thời gian' : 'Phân tích không hoàn tất',
                         data.error || 'Không có kết quả đầy đủ từ worker.', 'error');
+                    if (inspector) inspector.failure(failed);
                     await new Promise(resolve => setTimeout(resolve, 700));
                 }
                 const resultDiv = document.getElementById('resultContainer');
+                const journey = isApk ? document.getElementById('scanJourney') : null;
                 resultDiv.innerHTML = `
                     <div class="callout callout--danger">
                         <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Phân tích thất bại</h3>
@@ -385,6 +436,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         ].filter(Boolean).join(' · ')}</p>` : ''}
                         <p class="text-muted small mb-0">Xem chi tiết trong <code>web/error_crash.log</code> trên máy chạy Flask (đặt <code>CRASH_TRACEBACK=1</code> khi gỡ lỗi cục bộ để có traceback đầy đủ).</p>
                     </div>`;
+                if (journey) resultDiv.prepend(journey);
                 return;
             }
 
@@ -394,27 +446,44 @@ document.addEventListener('DOMContentLoaded', function() {
             if (type === 'csv') displayCsvResult(data);
             else {
                 const report = data.ai_result || data;
-                if (report.analysis_incomplete) nodeStates[6] = 'skipped';
-                setJourney(6, report.analysis_incomplete ? 'Báo cáo đã hoàn tất một phần' : 'Báo cáo đã hoàn tất',
-                    report.analysis_incomplete ? 'Các phần chưa đủ dữ liệu được ghi là chưa xác định.' : 'Kết quả và bằng chứng đã sẵn sàng để xem.',
-                    report.analysis_incomplete ? 'skipped' : 'done');
+                const partial = report.analysis_incomplete || report.layers_incomplete || report.analysis_status !== 'completed';
+                if (partial) nodeStates[6] = 'skipped';
+                setJourney(6, partial ? 'Báo cáo đã hoàn tất một phần' : 'Báo cáo đã hoàn tất',
+                    partial ? 'Các phần chưa đủ dữ liệu được ghi là chưa xác định.' : 'Kết quả và bằng chứng đã sẵn sàng để xem.',
+                    partial ? 'skipped' : 'done');
+                if (inspector) {
+                    inspector.complete(report);
+                    inspector.states().forEach((state, index) => { nodeStates[index] = state; });
+                    paintJourney(false);
+                }
+                document.querySelector('.scan-live-icon').innerHTML = '<i class="fas fa-file-circle-check"></i>';
                 await new Promise(resolve => setTimeout(resolve, 700));
                 displayApkResult(data);
+                requestAnimationFrame(layoutJourney);
             }
 
         } catch (err) {
             const resultDiv = document.getElementById('resultContainer');
+            if (isApk) setJourney(journeyStage, 'Phân tích bị gián đoạn', err.message, 'error');
+            if (inspector) inspector.failure({analysis_status: 'interrupted', error: err.message});
+            const journey = isApk ? document.getElementById('scanJourney') : null;
             resultDiv.innerHTML = `
                 <div class="callout callout--danger">
-                    <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Không kết nối được máy chủ</h3>
+                    <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Phân tích bị gián đoạn</h3>
                     <p class="mb-2">${escapeHtml(err.message)}</p>
                     <p class="text-muted small mb-0">Kiểm tra xem Flask còn đang chạy không rồi thử lại.</p>
                 </div>`;
+            if (journey) resultDiv.prepend(journey);
         } finally {
+            journeyFinished = true;
+            window._scanInFlight = false;
+            document.getElementById('apkScanBtn').disabled = false;
+            document.getElementById('csvScanBtn').disabled = false;
             clearInterval(clock);
             clearInterval(livePoll);
             cancelAnimationFrame(packetAnimation);
-            window.removeEventListener('resize', layoutJourney);
+            const liveIcon = document.querySelector('#scanJourney .fa-spin');
+            if (liveIcon) liveIcon.classList.remove('fa-spin');
         }
 
     }
@@ -791,7 +860,9 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
         </div>`;
 
+        const journey = document.getElementById('scanJourney');
         document.getElementById('resultContainer').innerHTML = html;
+        if (journey) document.getElementById('resultContainer').prepend(journey);
 
         if (!hasProbs) {
             if (window.malwareChart) { window.malwareChart.destroy(); window.malwareChart = null; }
