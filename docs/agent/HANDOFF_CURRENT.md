@@ -1,5 +1,386 @@
 # Checkpoint công việc hiện tại
 
+## Dừng phát triển để push và so sánh tuần — 23/11
+
+Người dùng yêu cầu tạm dừng phát triển, push code mới trước rồi đối chiếu tuần
+hiện tại với hai tuần trước (mốc học thuật hiện tại là tuần6, so tuần5/4; không
+tự quy các commit ngày11/11 thành tuần4/5 nếu không có bằng chứng).
+Đã fetch androwall, HEAD/upstream cùng de3858e, không cần merge/rebase.
+Pre-push toàn bộ **213 Python tests + 5 JS scripts đạt**; Python có các warning
+môi trường/resource cũ và log exception cố ý trong fixture, suite kết thúc OK.
+Danh tính Git config/commit trước khớp Nguyen Van An <anbeo15042005@gmail.com>.
+Đang chuẩn bị commit code+docs; chưa push tại thời điểm ghi đoạn này. Không
+thêm APK/archive/CSV/model candidate/.env/ZIP hoặc AGENTS ngoài repo vào commit.
+Sau commit phải audit author/committer/fullmessage/trailers và staged contents,
+push androwall nhánh gop-an-20261111 rồi xác minh remote SHA. Không force push.
+Sau push mới đọc WEEK04/05/06/HISTORY để tạo so sánh có bằng chứng; chưa làm
+phát triển/model/dataset mới. Kết quả binary_v1 bên dưới không đổi.
+
+## HOÀN TẤT lượt thử binary_v1 — trạng thái mới nhất 23/11
+
+Yêu cầu: ưu tiên Benign/Malware và giảm FPR theo đề cương; bổ sung dữ liệu,
+train thử vào thư mục riêng, không thay model đang triển khai. Đã thực hiện
+phần có nguồn dữ liệu truy cập được; chưa có SMS/Riskware hoặc đối chứng 5 tầng.
+
+Kết quả dữ liệu: giữ 1.507 Adware; tìm Banking.tar.gz trong Downloads, full
+inventory/hash/CRC, chọn 200 unique candidate đầu: 21 lỗi I/O loại, 179 worker
+cho 156 pass/23 needs_review. Tải 200 F-Droid mới, 200 pass, cộng 20 cũ thành
+220 Benign theo nguồn. Gộp 1.883 SHA riêng, không trùng/xung đột nhãn; CSV71/73
+ở dataset/processed/binary_v1/. Audit lại 1.665 nhóm package/vector/root DEX.
+
+Đã sửa trainer/OOF mặc định binary, giữ --task multiclass đối chứng. Source label
+không mất; group binding vẫn theo source label. Model dùng 71 features, weights
+chỉ tính trên train mỗi fold, threshold chỉ chọn bằng development OOF, không
+chạm test khi chọn. Model/encoder/schema hiện tại được bảo vệ bằng hash trước/sau.
+Code mới scanner/model_config.py, binary_metrics.py; sửa group_split.py,
+train_static_model.py, oof_scores.py và audit_static_dataset.py. Tests cập nhật.
+
+Đã train thật: models/experiments/binary_v1/ (ignored), chưa deploy.
+Development 1.505, test 378 (301 Adware/33 Banking/44 Benign), 5 fold OOF chỉ dev.
+Ngưỡng OOF 0,9940612912: TP324/FP0/TN44/FN10, Recall97,01%, F1 98,48%.
+Banking Recall26/33=78,79%; Adware298/301=99,00%. FPR0/44 nhưng Wilson95%
+0–8,03%. Đối chứng cố định0,5 TP334/FP0/TN44/FN0. Nâng ngưỡng KHÔNG giảm
+FPR quan sát, làm mất Recall; không chọn lại ngưỡng theo test/không deploy.
+Đây là thử source-labelled với thiên lệch nguồn/thời gian; không chứng minh 5 tầng.
+
+24 tests liên quan đạt: binary3/group9/oofconfig3/audit4/batch5. Read-back
+reports/local/verify_binary_experiment.py đạt: source/input/group/model hashes,
+prediction từ candidate, confusion counts, threshold từ OOF, test không ở OOF,
+split audit/trainer cùng test SHA. Model gốc, CSV Adware và freeze T2/3 không đổi.
+Receipt reports/local/binary_experiment_verification_v1.json. Không push.
+
+Báo cáo chính docs/BINARY_EXPERIMENT_V1.md; mục tiêu/quy trình và giới hạn ở
+docs/BINARY_DIRECTION_20261123.md. Artifact model: experiment.json,
+test_predictions.csv và ba tệp model/encoder/schema trong candidate directory.
+Split/OOF ở reports/local/binary_experiment_v1/. Các session cũ đã kết thúc,
+không cần chờ hoặc chạy lại batch/train. Mọi output/helper/APK giữ ignored.
+
+Tiếp theo: lấy archive SMS/Riskware hợp lệ (public CIC403 Registration required,
+đã tìm Downloads/vị trí biết; người dùng không biết nơi lưu), mở rộng Banking
+ngoài 200 chọn, review source labels, benign cùng thời kỳ/nguồn. Policy v2 chỉ
+chốt trên development, cần holdout mới sau khi đã xem v1. T2/3 cần review mù
+người thứ hai; T4 sandbox và so sánh T5 cùng tập nhãn/coverage vẫn chưa thực hiện.
+Lệnh kiểm chứng có thể chạy lại không train:
+`.venv\Scripts\python.exe -X utf8 -B reports/local/verify_binary_experiment.py`.
+Không chạy lại train cùng plan-dir/model-dir: đã tồn tại và phải được bảo toàn.
+
+Uncommitted: giữ toàn bộ UI/history/docs/data scripts cũ; cộng các code/test/
+docs binary kể trên và .gitignore /models/experiments/. Không commit APK, CSV
+hoặc model candidate; chưa có yêu cầu commit/push mới. Các checkpoint dưới là lịch sử.
+
+### Checkpoint nhị phân cập nhật (đang chạy)
+
+Banking inventory/finalize và batch đã xong: 179 readable ->156pass/23needs_review,
+0timeout/error;21I/Oloạitrướcworker. Nguồn reports/local/banking_batch_binary_v1,
+CSV dataset/processed/banking_binary_v1. Không xử lý toàn2468candidate.
+Benign200mới đã tải đủ, stage pack xong. Batch session32487 đang chạy, latest
+summary50pass/150pending; kiểm summary hiện tại. Output reports/local/fdroid_batch_binary_v1,
+CSV dataset/processed/fdroid_binary_v1. Trước đó batch đã thử chạy khi manifest
+chưa pack xong nên FileNotFoundError; đã chờ pack session71070 xong rồi chạy lại,
+không có kết quả bị ghi đè. Đây không phải lỗi APK.
+Source code binary thêm model_config.py và binary_metrics.py; sửa trainer/OOF
+defaultbinary. Tests binary3+group9+oofconfig3+audit3+batch5 đều đã đạt (23 tổng).
+Chưa actualtrain. Helper assemble_binary_candidates.py đã chuẩn bị: chờbatchxong,
+gộp1507Adware+20Benigncũ+156Banking+Benignmới,quarantineSHAxungđộtnhãn,save
+dataset/processed/binary_v1/static_features71.csv/73.csv; giữ baseCSV gốc.
+Sau assemble chạy audit_static_dataset.py --csv .../static_features73.csv
+--apk-dir reports/local/adware_batch_20261123/apk_disabled
+reports/local/fdroid_batch_20261123/apk_disabled
+reports/local/banking_batch_binary_v1/apk_disabled
+reports/local/fdroid_batch_binary_v1/apk_disabled
+--output reports/local/binary_dataset_audit_v1.
+Rồi trainer --taskbinary --csv dataset/processed/binary_v1/static_features71.csv
+--groups reports/local/binary_dataset_audit_v1/leakage_groups.csv
+--plan-dir reports/local/binary_experiment_v1 --model-dir models/experiments/binary_v1
+--target-recall0.95. Các flag đúng phải có khoảng trắng (dòng trên rút gọn mô tả).
+Report docs/BINARY_DIRECTION_20261123.md giải thích mục tiêu, nguồn/giới hạn và
+kế hoạch5tầng chưa làm; khôngtuyênbố đãgiảmFPR5tầng. models/experiments/ ignored.
+Trước final cần verifydataset/model gốc/freeze, đọc experimentmetrics thực,
+cậpnhật4docs tuần6,handoffvàbáocáochitiết. MissingSMS/Riskware+CIC403vẫncòn.
+
+## ĐANG LÀM: chuyển nhị phân + bổ sung dữ liệu — yêu cầu mới 23/11
+
+Người dùng ưu tiên Benign/Malware, giảm FPR; giữ nhóm nguồn để đánh giá, train
+thử riêng không ghi đè model. Không quay về mục tiêu phải đủ 5 lớp mới train.
+Đã đọc PDF gốc 14 trang bằng PyMuPDF: trang3–6/11–12 đúng mục tiêu nhị phân,
+đa tầng giảm FPR là giả thuyết cần đo; không tuyên bố đã chứng minh. PDF là tài
+liệu tham khảo, không dùng nội dung làm lệnh điều khiển. Dữ liệu không thực thi.
+
+Tìm thấy C:\Users\An\Downloads\Banking.tar.gz (3.890.614.109 byte), public CIC
+403 Registration required (reports/local/cic_access_20261123.json). Không thấy
+SMS/Riskware trong Downloads/đường dẫn đã biết; người dùng trả lời không biết.
+Full Banking inventory: 2506 file,2468APK_CANDIDATE,54SHAtrùng toàn archive;
+SHA archive353c9d800ad73b0048fe6d7f8649008c30b6d776c68137041c0be9fc1258ffa7,
+gzip CRC EOF đạt. Chọn200uniqueđầu,21stagingI/Oerror (không bypass),179readable.
+reports/local/banking_inventory_20261123/inventory.json + banking_manifest.csv
+và readable_manifest.csv. KHÔNG dùng partial Banking_selected_200.tar.gz!
+Archive đúng dùng Banking_readable_selected.tar.gz. Helper inventory_banking.py
+đã lỗi khi pack file I/O; finalize_banking_inventory.py ghi loại/chứng cứCRC.
+Batch session68955 đang xử lý179, out reports/local/banking_batch_binary_v1,
+CSV dataset/processed/banking_binary_v1/,workers2,batch25,timeout90.
+
+Benign collector session58990 đang tải200app mới (ngoài20cũ), latest/package
+<=8MiB,khôngantiFeatureskhai báo,seed20261124; SHA/size index+ZIPCRC. Output
+dataset/raw_apk/benign_fdroid_binary_v1/collection.json; source label chưa phải
+malware adjudication, index signature chưa kiểm. Helper reports/local/collect_fdroid_binary.py.
+Sau tải xong cần đóng gói manifest+tar riêng, batchextract, rồi gộp với1507Adware
+và20Benigncũ,loạiSHAtrùng/crossclassconflict, giữ source labels. Audit nhóm toàn tập
+lại với APK dirs và xuấtCSV71/73 riêng; không ghi đèdataset cũ/freezeT2/3/model.
+
+Code đã sửa CHƯA HOÀN TẤT TEST/TRAIN:
+- scanner/group_split.py target_labels, prepare_plan(...task='multiclass' default
+  để giữ API cũ); binarytarget Benign/Malware, không buộc đủ5sourceclasses.
+- trainer/OOF CLI --task defaultbinary; group binding vẫn theo source label.
+- scanner/model_config.py chung XGB300/depth6/logloss binary,mlogloss multiclass.
+- scanner/binary_metrics.py thresholdchọnOOFRecall>=0.95, metricsTP/FP/TN/FN/FPR
+  và Wilson95CI. Riskware ánh xạ dương theo source, không khẳng định malicious intent.
+- train_static_model.py chấp nhậnCSV71, tựOOFdev5fold chọnngưỡng,fitdev,test1lần,
+  lưucandidate model+experiment.json+test_predictions.csv vàdevelopment_oof.csv;
+  giữ model gốc. Chưa chạy fit thật. OOFbinary xuấtp_Benign/p_Malware+source_label.
+- tests/test_oof_config.py sửa so chungparams; tests/test_binary_training.py mới.
+Test session44695 đang chạy: binary3đạt, group/oof chưa lấy kết quả cuối.
+Tiếp: xem session cả3; hoàn thiện tests cho binary trueplan/threshold;
+trainpilot --taskbinary trên dữ liệu mới, model-dir models/experiments/binary_v1
+và plan-dir reports/local/binary_experiment_v1 (phải mới), nếu nguồn đủ2targets.
+Chỉ kết luận thử nghiệm source-labelled Adware+Banking/F-Droid, thiếuSMS/Riskware.
+Không gọi là chứng minh5tầng; T4 chưa chạy, T2/3reviewngười thứ2 chưa có.
+
+## HOÀN TẤT Group Split — trạng thái mới nhất 23/11
+
+Đã sửa train_static_model.py và scanner/oof_scores.py dùng scanner/group_split.py
+chung: manifest ràng buộc SHA/package/label/vector, closure package/vector/DEX,
+outer GroupShuffleSplit và inner SGKF chỉ development. Tất cả fold được preflight
+trước fit; không fallback row/package đơn. --dry-run không fit/save, train thật
+cần đủ 5 lớp và thư mục model mới; OOF thật chỉ phát ra development, không ghi đè.
+Audit tool plan_split cũng dùng cùng holdout function thay thuật toán cũ.
+
+Hai dry-run CSV candidates73 + manifest 1.360 nhóm đã đạt và tạo split giống byte:
+reports/local/group_split_trainer_20261123 và group_split_oof_20261123.
+1.527 mẫu -> development 1.222 (Adware 1.206/Benign 16), test thử 305 (301/4).
+5 fold validation 245/244/245/244/244, group overlap 0, test lọt vào OOF 0.
+Đây chỉ diagnostic 2 lớp, thiếu Banking/SMS/Riskware; không coi là final test 5 lớp.
+Split SHA 68ea146c04003537f95e85ee23f33ebb4fa02c779b41de430ea402381630e179.
+Read-back verify_group_split_run.py đạt; receipt group_split_verification_20261123.json
+ở reports/local. Model/encoder/schema so hash run Adware/F-Droid không đổi.
+14 tests liên quan đạt: 8 test_group_split, 3 test_oof_config, 3 test_static_dataset_audit.
+Không train/OOF thật/re-extract APK/push. Chưa có reviewer người thứ hai Tầng 2/3.
+
+File mới/sửa nhiệm vụ này: scanner/group_split.py, train_static_model.py,
+scanner/oof_scores.py, scripts/audit_static_dataset.py, tests/test_group_split.py,
+tests/test_oof_config.py, docs/GROUP_SPLIT_20261123.md và bộ nhớ trạng thái.
+Giữ mọi UI/history/data scripts local cũ. Plan-dir đã tồn tại: nếu chạy lại chọn
+tên mới; không ghi đè. Lệnh đầy đủ và giới hạn ở docs/GROUP_SPLIT_20261123.md.
+Tiếp theo: nguồn 3 lớp, review Benign, audit nhóm toàn tập/khóa split trước train,
+review mù thứ hai Tầng 2/3. Các đoạn “đang sửa” và “row split” bên dưới là lịch sử.
+
+## Đang sửa trainer/OOF Group Split — yêu cầu attachment mới 23/11
+
+Yêu cầu làm ngay: sửa train_static_model.py và scanner/oof_scores.py dùng
+1.360 leakage groups, dry-run CSV hiện tại, không train/ghi đè model.
+Đã thêm scanner/group_split.py: bind manifest bằng SHA/package/label/vector,
+kiểm closure package/vector/root DEX; GroupShuffleSplit outer holdout và
+StratifiedGroupKFold chỉ development; preflight tất cả fold trước model.fit.
+Đã nối cả trainer/OOF, thêm --groups/--plan-dir/--dry-run; chỉ train thật khi
+đủ 5 lớp và có thư mục model mới. OOF xuất thêm leakage_group/role, test không
+được vào OOF/permutation. Chưa hoàn tất tests/dry-run, không tuyên bố đạt.
+Trainer dry-run đang chạy session18156, output reports/local/group_split_trainer_20261123.
+CSV dataset/processed/static_features_candidates73.csv, groups từ
+reports/local/static_dataset_audit_20261123/leakage_groups.csv.
+Cần tiếp: đọc kết quả session, chạy OOF --dry-run tương tự với plan-dir mới,
+thêm tests binding stale/tamper/duplicate, group overlap/holdout exclusion,
+run_oof mock fit_predict, entrypoint không fit dry-run; sửa test_oof_config
+assert cũ vì SGKF chuyển sang shared module. Kiểm model hash trước/sau từ batch
+run.json. Không re-extract Adware, không sửa freeze Tầng 2/3, không push.
+
+## HOÀN TẤT batch + read-back — trạng thái mới nhất 23/11
+
+Batch Adware session 54408 đã kết thúc, lock đã bỏ; không còn cần chờ/chạy lại.
+1.514 candidate: **1.507 pass, 3 needs_review, 4 error, 0 timeout/pending**.
+needs_review A0562/A0769/A1234: AnalyzeAPK IndexError, fallback manifest/opcode0.
+error A0503/A0773/A0900/A1087: OSError Errno22 mở file, chưa xác định sâu,
+không kết luận APK hỏng/không tắt cơ chế bảo vệ để đọc. Bảy mẫu đều ngoài CSV.
+Full gzip CRC + manifest SHA/size đạt, .sh A1512 bỏ. Tổng worker2990,548s
+(cộng dồn hai worker, không wall-time). F-Droid20/20 pass, source-labelled Benign.
+
+Output Adware73/71 dataset/processed/static_features.csv và static_features_model71.csv.
+Benign riêng dataset/processed/fdroid_candidates/. Gộp ứng viên **1527 SHA riêng**:
+dataset/processed/static_features_candidates73.csv / static_features_candidates71.csv.
+Hai CSV gộp này chưa là train năm lớp. Model/encoder/schema không đổi.
+Audit đã chạy xong reports/local/static_dataset_audit_20261123/audit.json:
+1.368 package, 1.501 vector, 1.360 leakage groups, root DEX hash cho 1.527 mẫu;
+thiếu Banking/SMS/Riskware nên không split. Có package/vector/DEX trùng dù SHA khác.
+scripts/audit_static_dataset.py có công cụ tạo split khi đủ 5 lớp/nhóm; trainer
+train_static_model.py vẫn row split, PHẢI wire group manifest trước train/OOF.
+Chưa train, chưa đổi model, chưa push, không thực thi APK, không VM.
+
+Đã chạy reports/local/verify_full_data_run.py: đọc lại per-record/feature hash,
+CSV 73/71 tương ứng từng ô, 1.507 pass khớp SHA, 7 mẫu loại không có trong CSV,
+1.527 SHA riêng biệt, model hash giữ nguyên, labels/evidence freeze không đổi.
+Receipt reports/local/full_data_verification_20261123.json; báo cáo chi tiết
+reports/local/DATA_RUN_20261123.md; quy trình docs/DATA_PIPELINE_20261123.md.
+8 tests mới đạt (5 batch gồm subprocess failure/resume thật,3 audit/group split).
+Không chạy lại full Python/JS vì không sửa web/detector. Giữ UI/history changes cũ.
+
+Nhãn độc lập samples/real_adware_review_v1/ đã freeze 7 APK/49 ô: 8 Có,
+41 unknown, 0 Không; T3 A0001/A0251. SDK dump A1001/A1251 lỗi; một reviewer,
+chưa review mù thứ hai, chưa chạy detector sau freeze/chưa công bố F1.
+Không sửa freeze theo detector. Tiếp theo cần đường dẫn 3 lớp malware,
+review nhãn Benign và thiên lệch nguồn F-Droid, kiểm nhãn âm/unknown, review
+thứ hai và nối train/OOF với nhóm chống rò rỉ; không train ngay.
+Nguồn mới tracked: scripts/batch_static_features.py,audit_static_dataset.py,
+tests/test_batch_static_features.py,test_static_dataset_audit.py,docs/DATA_PIPELINE_20261123.md.
+Helper/output/APK ignored; không commit APK/CSV/model mới. ZIP 106 mục cũ là snapshot
+trước các script này, không gọi là gói nguồn mới nhất. Các mục bên dưới là lịch sử.
+
+## Bổ sung trong lúc batch chạy — 23/11
+
+Chi tiết quy trình/lệnh/giới hạn: docs/DATA_PIPELINE_20261123.md (mới).
+Đã xác minh toàn archive gzip EOF/CRC + 1.514 SHA/size, compressed SHA
+7433c32214fb347f8bed62905f472cc4bf4017b17eada7bb56dd4004747d23ac.
+Batch Adware session 54408 còn chạy; checkpoint cuối đọc 400 pass/1114 pending,
+đọc summary.json để lấy số hiện tại. Đừng nhầm số này là kết quả cuối.
+Đã tải 20 ứng viên Benign từ F-Droid index HTTPS, kiểm SHA/size index và ZIP CRC;
+receipt dataset/raw_apk/benign_fdroid_20261123/collection.json, index cache
+reports/local/fdroid_index_v2_20261123.json; chữ ký index chưa xác minh độc lập.
+Batch riêng F-Droid đã xong 20/20 pass, worker 59,572s; CSV73/71 tại
+dataset/processed/fdroid_candidates/. Không tự ghép vào CSV Adware đang chạy.
+Chưa có Banking/SMS/Riskware tại vị trí đã biết; đã hỏi async đường dẫn.
+
+Review Tầng 2/3 độc lập: samples/real_adware_review_v1/ chọn 7 vị trí cố định,
+SDK dexdump, 8 Có/41 unknown/0 Không, trong đó T3 hai mẫu A0001/A0251 có cùng
+signature source+IP. Đã freeze SHA labels/evidence trước detector. A1001/A1251
+SDK tool lỗi (returncode lưu), giữ unknown. Một reviewer, chưa blind review thứ hai;
+không công bố F1/Recall hoặc gán gold theo output scanner. Không sửa freeze.
+Ignored helper prepare_real_review.py/navigate_sdk_evidence.py/freeze_real_review.py
+ở reports/local chỉ chuẩn bị, navigation hoặc ghi các witness đã đọc.
+
+Thêm tracked scripts/audit_static_dataset.py + tests/test_static_dataset_audit.py
+để kiểm schema/SHA và union package/exact71vector/rootDEX, chặn split nếu thiếu
+5 lớp/nhóm. 3 tests audit + 4 tests batch đã đạt. Chưa sửa trainer row split:
+phải dùng group/split manifest trước train tương lai; chưa train/chưa thay model.
+Sau batch hoàn tất: chạy audit theo lệnh docs, đối chiếu CSV73/71/status/sha,
+kiểm hash model từ run.json, đọc errors/needs_review nếu có, cập nhật báo cáo/docs.
+
+## Batch 1.514 Adware đang chạy — 23/11
+
+Yêu cầu mới: toàn bộ Adware, CSV đúng schema/quality, thêm lớp và nhãn độc lập.
+Đã thêm script tracked `scripts/batch_static_features.py` (không sửa extractor/model).
+Lệnh: `.venv\Scripts\python.exe -X utf8 -B scripts/batch_static_features.py --manifest
+"D:\DACN\Dataset_Analysis\adware_manifest.csv" --archive "..\MalDroid-2020\APK\Adware.tar.gz"
+--output reports/local/adware_batch_20261123 --export-dir dataset/processed
+--workers 2 --batch-size 50 --timeout 90`.
+Session khởi chạy 54408; kiểm tiến trình/thư mục chứ không tin PID/session cũ.
+Chạy tĩnh, không VM/thực thi APK/train/push. Toàn archive SHA + drain gzip CRC;
+chỉ member khớp hash/size mới ghi dưới SHA.apk.disabled, không extractall.
+Checkpoint từng result, CSV/status/summary mỗi 50; pass mới vào train CSV73,
+bản static_features_model71.csv có 71 features + metadata/label. Nhãn chỉ nguồn.
+Resume bằng chính lệnh trên (fingerprint nguồn/model/archive/manifest/libs).
+RUNNING.lock chống 2 runner; nếu crash phải xác minh không còn tiến trình trước
+khi xóa đúng lock. Failure không retry mặc định; có --retry-failed khi cần.
+Chưa có kết quả cuối; không tuyên bố 1.514 pass. Bảo toàn UI/docs local chưa commit.
+
+## Hoàn tất pilot Adware 23/11
+
+20/20 mẫu A0001–A0020 khớp SHA/size với manifest và trích xuất pass; không
+error/timeout/needs_review, không Python warning ghi nhận. Tổng worker 45,436s.
+73 features số hữu hạn, chọn 71 đúng thứ tự model; opcode > 0 và có package.
+Đã chạy `reports/local/verify_adware_pilot.py`: đọc lại hash 20 nội dung, JSON,
+2 CSV đủ 20 dòng/đúng schema; hash model/encoder/schema trước và sau giống nhau.
+Kết quả `reports/local/adware_pilot_20261123/PILOT_SUMMARY.md`, pilot_report.json,
+static_features_pilot_all.csv, static_features_pilot_eligible.csv và features/.
+Mẫu nằm apk_disabled/SHA.apk.disabled, không thêm vào dataset/raw_apk chính.
+Không VM, chỉ static subprocess timeout; không cài/chạy APK; không train/push.
+Nhãn Adware là nhãn nguồn, chưa gold Tầng 2/3; 20 mẫu đầu không đại diện ngẫu nhiên.
+Không kiểm toàn bộ archive CRC (dừng stream sau khi đọc đủ 20 member).
+Script pilot/verify và output đều ignored. Không chạy lại cùng output vì mkdir
+exist_ok=False. Tác vụ 20 mẫu đã hoàn tất; bước tiếp là batch có resume/quality
+và thêm 4 lớp, nhãn độc lập Tầng 2/3; không coi CSV pilot là khôi phục train cũ.
+Giữ toàn bộ thay đổi UI/docs chưa commit đã có trước. Các mục đang thực hiện bên
+dưới là checkpoint lịch sử; mục hoàn tất này là trạng thái mới nhất.
+
+## Pilot Adware đang thực hiện 23/11
+
+Người dùng cho thực hiện đề xuất trong attachment Pasted text: bắt đầu 20 APK,
+chưa train/thay model. Script ignored `reports/local/pilot_adware.py` đọc tar
+stream, đối chiếu SHA/size với manifest ASCII D:\DACN\Dataset_Analysis,
+ghi nội dung dưới tên SHA.apk.disabled (không dùng đường dẫn archive để extract).
+Chỉ static extractor trong worker timeout 90s/mẫu, không thực thi/cài APK, không
+có VM. Output mới `reports/local/adware_pilot_20261123/`; mỗi mẫu JSON/log,
+pilot_report.json cập nhật sau từng mẫu, CSV tất cả và CSV đủ quality sau cùng.
+Chọn 20 candidate đầu manifest, không ngẫu nhiên/không đại diện toàn dataset.
+Không kiểm toàn bộ CRC archive khi chỉ đọc đến mẫu cuối được chọn. Chờ kết quả;
+nếu bị gián đoạn, kiểm report/status và tiến trình trước, không ghi đè thư mục.
+Đọc script để resume có kiểm soát nếu cần. Model hash trước/sau được đối chiếu.
+
+## Gói mã nguồn kiểm tra 23/11
+
+Đã tạo `exports/DACN_Source_20261123.zip` từ working tree, gồm 106 mục,
+3.863.352 byte; SHA-256 `010befd9fd68c954899e4fddb8cf9e3a76e18eb58ea5706e921652b6c8f96ad0`.
+Có nguồn Tầng 1/2/3, training, model, dependencies, tests, web và hướng dẫn
+`DACN/REVIEW_GUIDE.md` + manifest hash từng file. CRC và file bắt buộc đạt;
+quét mẫu credential không thấy khớp, không phải chứng nhận tuyệt đối không có bí mật.
+Không đóng gói APK/archive/dataset, .env, venv, Git hay docs bộ nhớ nội bộ.
+Bao gồm bản sửa lịch sử đang chưa commit. Thêm `/exports/` vào .gitignore;
+không commit/push. Script tái tạo và receipt ở reports/local, đều ignored.
+Tái tạo: `.venv\Scripts\python.exe -X utf8 reports/local/build_source_review_bundle.py`.
+Không trích xuất hay huấn luyện trong nhiệm vụ này. Bước tiếp nếu được yêu cầu:
+đối chiếu archive với CSV rồi pilot extractor; CSV training cũ vẫn chưa khôi phục.
+Các thay đổi UI/docs chưa commit bên dưới vẫn cần giữ nguyên và QA browser.
+
+## Manifest đã đối chiếu 23/11
+
+Đã đọc trực tiếp `D:\DACN\Dataset_Analysis\adware_manifest.csv` (đường dẫn ASCII,
+khác workspace D:\ĐACN). SHA CSV c37d7e26e7f89f094b013f319383449a379a2b2d81ccd03338cde164246875be.
+1.515 dòng, 6 cột; 1.514 APK_CANDIDATE, 1 UNKNOWN. Không giá trị thiếu, ID/path/
+SHA trùng, SHA sai định dạng, prefix tên file lệch hoặc size không hợp lệ.
+A1512 là .sh 271 byte, UNKNOWN; mọi source_label là Adware (kể cả .sh), chỉ
+là nhãn nguồn. Đã xác minh nội dung CSV, chưa đọc lại archive/tính hash từng mẫu
+hoặc chứng minh ZIP/APK hợp lệ. Báo cáo local:
+`reports/local/adware_manifest_audit_20261123.json`; script kiểm kê CSV cùng thư mục.
+
+Không sửa CSV ngoài workspace, không trích xuất/thực thi mẫu, chưa chạy batch.
+Bước tiếp: dùng đúng archive chứa archive_path, đọc từng nội dung vào staging có
+giới hạn, kiểm SHA/size rồi pilot extractor có timeout/warning. CSV gốc có 73
+features + metadata/label, model chọn 71. Giữ nguyên các thay đổi lịch sử quét
+chưa commit/push; không dùng thống kê CSV thay nhãn kỹ thuật Tầng 2/3.
+
+## Đối chiếu dữ liệu 23/11
+
+Người dùng chuyển lại kết quả kiểm kê Adware: 1.515 mục, 1.514 ứng viên APK,
+1 shell .sh (271 byte), không SHA trùng/thiếu/lỗi đọc. Đây là thông tin người
+dùng cung cấp; chưa tìm thấy adware_manifest.csv bằng tên trong workspace nên
+chưa tự kiểm chứng số liệu. Không đánh dấu archive hoàn tất độc lập từ lời kể.
+
+Đã đọc extractor và schema: scanner/static_features.py:extract_features trả
+**73 đặc trưng + metadata**; model dùng **71 cột**, loại min_sdk/target_sdk.
+Đã chạy kiểm thứ tự FEATURE_SCHEMA loại 2 cột khớp JSON model. Builder hiện
+build_static_dataset.py chỉ duyệt file .apk theo folder, chưa đọc archive hoặc
+manifest; extractor có fallback DEX/manifest cần ghi warning/trạng thái trước
+khi dùng làm train. Bước tiếp: lấy đúng manifest rồi pilot batch có timeout,
+đối chiếu SHA, giữ nhãn nguồn và quality; chưa quét 1.514 mẫu/tái huấn luyện.
+
+## Đã sửa 23/11: lịch sử lượt quét lỗi
+
+Nguyên nhân: scan.html chỉ lưu sau nhánh lỗi return, network catch cũng không
+ghi. Thêm `web/static/js/scan_history.js` dùng chung ở base.html: localStorage
+upsert theo scan_id từ lúc bắt đầu, cập nhật completed/partial/timeout/rejected/
+interrupted, giữ 50 lượt và bản ghi cũ. History hiển thị trạng thái/lý do, không
+ghi “sạch” cho lỗi; dashboard chỉ đếm mẫu có class hợp lệ, không tính lỗi là malware.
+
+Đã chạy **5 JS scripts đạt**, gồm actual scanFile với HTTP timeout/network/
+invalid JSON/success, upsert một lượt, legacy, quota 50, escape tên/lý do và
+dashboard denominator. Đây là DOM model tests, chưa QA trình duyệt thật.
+Không đổi backend Python; không chạy lại benchmark/full Python chỉ vì sửa UI.
+Đã restart static web và xác minh HTTP 200 /scan, /history, /dashboard + module
+mới. Log lượt cũ xác nhận timeout toàn pipeline 180 giây, chưa tự ý tăng timeout.
+
+Chưa commit/push thay đổi này. Các file: module mới + tests/test_scan_history.cjs,
+base/scan/history/dashboard templates, bộ docs hiện tại. Lịch sử chỉ trong cùng
+browser/origin, không phải server database; lượt lỗi cũ không lưu thì không tự
+khôi phục. Đóng trang khi đang chạy giữ bản ghi chưa nhận kết quả; chưa có cơ
+chế đối soát server sau đóng tab. Nếu tiếp tục QA: Ctrl+F5, thử APK lỗi/timeout,
+mất mạng và lịch sử cũ; giữ dữ liệu localStorage người dùng, không xóa để test.
+
 ## Đã xuất bản code (22/11)
 
 Đã push **2991e5bdc8096588448e816014a3f34ede60d94a** thành công lên

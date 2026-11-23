@@ -1,7 +1,37 @@
 # Dữ liệu, nhãn và kết quả đã lưu
 
+**23/11 binary_v1:** dataset/processed/binary_v1/static_features71.csv và73.csv,
+1.883 SHA riêng =1.507 Adware+156 Banking+220 Benign theo nguồn. Banking archive
+C:\Users\An\Downloads\Banking.tar.gz đã full CRC/hash; 156 chỉ là tập con qua
+quality gate của 200 candidate chọn, không phải toàn 2.468 candidate. 200 Benign
+mới tải/extract pass. Group audit reports/local/binary_dataset_audit_v1/ có 1.665 nhóm; plan/OOF ở
+reports/local/binary_experiment_v1/; model riêng models/experiments/binary_v1/.
+Test 378=301 Adware+33 Banking+44 Benign: threshold OOF0,994061 TP324/FP0/TN44/FN10;
+baseline0,5 TP334/FP0/TN44/FN0. FPR0/44 CI95%0–8,03%, chưa là bằng chứng 5 tầng.
+Readbackreceipt reports/local/binary_experiment_verification_v1.json. Không
+đổi dataset/mô hình cũ/nhãn freeze T2/3; nhãn nguồn chưa được phán quyết độc lập.
+SMS/Riskware thiếu; các trạng thái bắt buộc 5 class bên dưới là lịch sử.
+
+**Cập nhật mới nhất 23/11:** full archive CRC và 1.514 SHA/size đạt; batch 1.507 pass,
+3 needs_review/4 I/O error/0 timeout. CSV Adware 73/71 ở dataset/processed/;
+20 F-Droid với nhãn Benign theo nguồn trích xuất pass ở fdroid_candidates/.
+CSV gộp 1.527 SHA riêng: static_features_candidates73.csv/candidates71.csv.
+Audit 1.360 nhóm package/vector/root DEX, thiếu Banking/SMS/Riskware, chưa split/train.
+Model giữ nguyên, read-back đạt. Quy trình docs/DATA_PIPELINE_20261123.md, kết quả
+reports/local/DATA_RUN_20261123.md; các ghi nhận chưa kiểm archive dưới là lịch sử.
+samples/real_adware_review_v1: 7 APK review SDK độc lập, 49 ô gồm 8 Có/41 unknown/0 Không,
+T3 dương sơ bộ A0001/A0251; freeze trước detector, một reviewer/chưa review thứ hai.
+
 Snapshot đường dẫn: 21/11/2026. Đường dẫn tương đối tính từ repo
 `D:\ĐACN\DACN_C02\DACN`. Chỉ đọc đúng bộ cần làm; không liệt kê/quét mọi APK.
+
+**Đã đọc manifest 23/11:** `D:\DACN\Dataset_Analysis\adware_manifest.csv` có
+1.515 dòng, 1.514 APK_CANDIDATE và A1512 UNKNOWN (.sh, 271 byte). Không thiếu
+trường, trùng SHA/ID/path, sai định dạng SHA hoặc lệch prefix tên file trong CSV.
+Tất cả nhãn nguồn là Adware; đây chưa là xác minh malware hay nhãn kỹ thuật.
+Không đọc lại archive trong lượt kiểm CSV này. Báo cáo local:
+`reports/local/adware_manifest_audit_20261123.json`. Mục “chưa tìm thấy manifest”
+bên dưới là mốc trước khi người dùng cung cấp đường dẫn ASCII này.
 
 ## Bản đồ dữ liệu
 
@@ -60,6 +90,17 @@ vẫn có thể có bằng chứng đúng. Partial/unavailable/truncated không 
 trở thành dự đoán âm trong evaluator.
 
 ## XGBoost/OOF và tái lập
+
+Đối chiếu mã ngày 23/11: extractor `scanner/static_features.py` sinh **73 đặc
+trưng** và metadata. `train_static_model.py` loại `min_sdk`, `target_sdk` để
+model dùng **71 cột**; đã xác minh thứ tự khớp models/static_feature_schema.json.
+CSV train vẫn cần đủ FEATURE_SCHEMA 73 cột theo loader hiện tại. Builder
+`build_static_dataset.py` chỉ tìm file .apk theo thư mục, chưa nhận manifest/archive.
+
+Người dùng báo kiểm kê Adware có 1.515 mục/1.514 ứng viên APK/1 .sh và không
+SHA trùng; chưa tìm thấy bản adware_manifest.csv trong workspace để tự xác minh.
+Đây là cập nhật do người dùng cung cấp, không phải kết quả kiểm kê chạy trong
+phiên này. Không tự nâng ứng viên APK thành mẫu nhãn kỹ thuật đã được xác nhận.
 
 - `models/static_model.pkl`, `static_label_encoder.pkl`, `static_feature_schema.json`
   có tại máy; schema được kiểm tra có **71 phần tử**.

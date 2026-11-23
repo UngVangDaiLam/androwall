@@ -1,5 +1,72 @@
 # Trạng thái hiện tại
 
+23/11: theo yêu cầu người dùng, tạm dừng phát triển để push và đối chiếu tuần
+6 với tuần5/4. Pre-push **213 Python tests + 5 JS scripts đạt**; fetch cho thấy
+HEAD/upstream đồng bộ trước commit. Kết quả dữ liệu/model thử dưới đây giữ nguyên.
+
+**23/11 mới nhất — đã train thử nhị phân:** theo yêu cầu mới, ưu tiên Benign/Malware
+và FPR, không buộc đủ 5 nhóm nguồn mới train. Bộ binary_v1 có 1.883 SHA riêng:
+Adware 1.507/Banking 156/Benign 220; thiếu SMS/Riskware (CIC403, chưa thấy archive).
+Banking inventory 2.506 file/2.468 candidate, chỉ chọn 200 unique; 21 I/O loại
+trước worker, 179 extract ->156 pass/23 review. Benign 200 mới tải/extract pass.
+Base Adware không đổi. Audit 1.665 nhóm, development 1.505/test 378, 5 fold chỉ dev.
+Candidate models/experiments/binary_v1. Ngưỡng OOF 0,994061: test TP324/FP0/TN44/FN10,
+Recall97,01%, F1 98,48%, FPR0/44 (Wilson95%0–8,03%); Banking Recall26/33=78,79%.
+Đối chứng0,5 TP334/FN0/FP0, nên nâng ngưỡng KHÔNG giảm FPR quan sát mà làm giảm
+Recall. Không deploy/tune theo test. 24 tests liên quan và read-back predictions/
+input/source/model hash đạt; model gốc, CSV Adware và freeze T2/3 giữ nguyên,
+chưa push. Chưa chứng minh kiến trúc 5 tầng giảm FPR.
+Chi tiết [binary_v1](../BINARY_EXPERIMENT_V1.md), [định hướng](../BINARY_DIRECTION_20261123.md).
+Các mốc “chưa train/phải đủ 5 lớp” bên dưới là lịch sử đã bị yêu cầu mới thay thế.
+
+**23/11 mới nhất — Group Split đã tích hợp:** trainer và OOF dùng chung
+scanner/group_split.py và manifest 1.360 nhóm, ràng buộc SHA/package/label/vector.
+Hai dry-run trên 1.527 mẫu tạo assignment giống hệt: development 1.222/test thử 305,
+5 fold chỉ development, overlap nhóm = 0, test vào OOF = 0. 14 tests liên quan đạt.
+Model/encoder/schema hash không đổi; không train, không OOF probabilities mới,
+không push. Train thật bị chặn khi thiếu 5 lớp; chỉ lưu model vào thư mục mới.
+Đây là split chẩn đoán hai lớp, không là final test năm lớp. Xem
+[Group Split](../GROUP_SPLIT_20261123.md) và HANDOFF; các mốc row split dưới là lịch sử.
+
+**23/11 mới nhất — batch hoàn tất:** 1.514 Adware candidate ->1.507 pass,
+3 needs_review (fallback/opcode0),4 I/O error,0 timeout. Toàn gzip CRC/SHA/size
+đã kiểm. Thêm 20 F-Droid với nhãn Benign theo nguồn, 20/20 extractor pass. CSV gộp 1.527 SHA
+ở dataset/processed/static_features_candidates73.csv và static_features_candidates71.csv;
+Adware CSV chính static_features.csv vẫn 73 cột, model dùng 71. Read-back đạt.
+Audit 1.360 nhóm package/vector/DEX; thiếu Banking/SMS/Riskware nên chưa split/train.
+Trainer cũ còn row split: phải wire group manifest trước train/OOF. Model không đổi.
+Nhãn thực sơ bộ 7 APK: 8 Có/41 unknown/0 Không, 2 T3 dương; freeze trước detector,
+một reviewer, chưa review thứ hai/chạy detector/công bố chỉ số. 8 tests mới đạt.
+Chi tiết [quy trình](../DATA_PIPELINE_20261123.md), HANDOFF và reports/local/DATA_RUN_20261123.md.
+Chưa push; các mốc “chưa batch”/pilot bên dưới là lịch sử.
+
+23/11 mới nhất: pilot Adware 20/20 A0001–A0020 khớp SHA/size manifest và
+trích xuất pass (73 features, model 71), 0 error/timeout/warning ghi nhận,
+45,436s tổng worker. Đọc lại APK-disabled/CSV/JSON đã đạt; model hash không đổi.
+Xem reports/local/adware_pilot_20261123/PILOT_SUMMARY.md và HANDOFF_CURRENT.
+Không VM, không thực thi APK/train; chưa batch toàn bộ, chưa nhãn gold Tầng 2/3.
+Các ghi nhận “chưa pilot” bên dưới là trạng thái trước lượt thực hiện này.
+
+23/11: đã xuất `exports/DACN_Source_20261123.zip` để kiểm tra nguồn/model
+Tầng 1–3 (106 mục, 3.863.352 byte), có REVIEW_GUIDE và manifest hash; CRC đạt.
+Không kèm APK, dữ liệu, .env, venv hay bộ nhớ nội bộ; chưa commit/push.
+Chi tiết tái tạo và SHA ở HANDOFF_CURRENT; chưa khôi phục CSV huấn luyện.
+
+23/11: đã đọc manifest thật tại D:\DACN\Dataset_Analysis\adware_manifest.csv:
+1.515 dòng, 1.514 candidate, 1 .sh UNKNOWN; CSV không trùng/thiếu SHA, prefix
+khớp tên. Chưa tái hash/archive hoặc pilot extractor. Xem checkpoint mới nhất;
+các dòng “chưa tìm thấy manifest” bên dưới là lịch sử trước khi có đường dẫn.
+
+23/11 đối chiếu extractor: sinh 73 đặc trưng, model dùng 71 sau loại min_sdk/
+target_sdk, thứ tự đã kiểm khớp schema. Người dùng cung cấp thống kê Adware
+1.514 ứng viên APK nhưng manifest chưa tìm thấy tại workspace để tự xác minh;
+chưa chạy batch/tái huấn luyện. Xem DATA_AND_EVALUATION và checkpoint mới.
+
+**23/11 — sửa lịch sử lỗi (chưa push):** mỗi lượt được lưu từ lúc bắt đầu,
+upsert khi xong/lỗi/timeout/mất kết nối. History có trạng thái + lý do; dashboard
+loại lượt không phân loại khỏi tỷ lệ/biểu đồ. Giữ legacy/50 lượt. 5 JS checks
+đạt, HTTP xác minh trang mới sau restart; chưa QA browser thực. Xem HANDOFF_CURRENT.
+
 **Đã push 22/11:** code + hồ sơ 10 tuần ở commit `2991e5b` trên
 `androwall/gop-an-20261111`, remote SHA đã xác minh. 192 Python tests + 4 JS
 scripts đạt; QA trình duyệt thực vẫn còn mở. Các mục chuẩn bị/chưa push bên

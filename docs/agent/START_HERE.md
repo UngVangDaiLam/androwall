@@ -8,7 +8,9 @@
 - Workspace: `D:\ĐACN\DACN_C02`; Git repo: `D:\ĐACN\DACN_C02\DACN`.
 - Nhánh cục bộ đã kiểm tra: `gop-an-20261111`, mã nền `244c6e4`. Không mặc định
   `main` mới nhất; lần trước code mới nằm trên nhánh này.
-- Tầng 1: XGBoost tĩnh, schema **71 cột**, model đã có; CSV tái huấn luyện còn thiếu.
+- Tầng 1: schema **71 cột**. Mục tiêu mới đã chốt: **Benign/Malware**, giữ nhóm
+  nguồn để audit. Candidate binary_v1 đã train riêng trên 1.883 mẫu; model triển
+  khai cũ giữ nguyên. Xem CURRENT_STATE và docs/BINARY_EXPERIMENT_V1.md.
 - Tầng 2/3: luật tĩnh **2.2.0**. Tầng 3 xét nguồn nhạy cảm và mạng IP cùng hàm;
   `SmsManager.sendTextMessage` được tách SMS, không thuộc network sink.
 - Tầng 4: có queue/SSH connector; chưa có bằng chứng phiên web này chạy sandbox thật.

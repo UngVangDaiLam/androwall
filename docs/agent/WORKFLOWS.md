@@ -20,9 +20,10 @@ Mọi đường dẫn tương đối dưới đây tính từ gốc repo `DACN`,
 | Web/timeout/progress | [ENVIRONMENT](ENVIRONMENT.md), `web/app.py`, `scanner/pipeline_runner.py` | `test_web_pipeline.py`, `test_pipeline_runner.py`, JS khi sửa UI |
 | Hành trình tương tác | [Thiết kế và giới hạn](../HANH_TRINH_TUONG_TAC.md), `web/static/js/analysis_journey.js`, `scan.html` | `test_analysis_journey.cjs` và test web/pipeline |
 | Mạng bằng chứng Obsidian | `web/static/js/evidence_network.js`, `AnalysisJourney.attach.render`, [hợp đồng](../HANH_TRINH_TUONG_TAC.md) | `test_evidence_network.cjs`, journey và HTTP scan; không nhầm DOM model test với browser QA |
+| Lịch sử lỗi/thống kê | `web/static/js/scan_history.js`, `scan.html`, `history.html`, `dashboard.html` | `test_scan_history.cjs`; kiểm origin/localStorage, không xóa lịch sử người dùng để test |
 | Họ B/trọng tài | [ARCHITECTURE](ARCHITECTURE.md), `docs/TANG_5.md`, module `family_*`/`meta_arbiter.py` tùy kết luận | `test_layer5_integration.py`, `test_family_arbiter.py`, `test_meta_arbiter.py`, JS arbiter |
 | Sandbox | [ENVIRONMENT](ENVIRONMENT.md), `web/layer4_jobs.py`, `layer4_connector.py` | Kiểm cấu hình/kết nối rõ phạm vi trước; không chạy APK mặc định |
-| Huấn luyện/OOF | `train_static_model.py`, `scanner/oof_scores.py`, `docs/tang5_so_lieu.md` | Xác nhận CSV, split và phiên bản; không ghi đè model đang dùng |
+| Huấn luyện/OOF | `scanner/group_split.py`, `train_static_model.py`, `scanner/oof_scores.py`, `docs/GROUP_SPLIT_20261123.md` | --dry-run với cùng CSV/groups/seed/test-size; test_group_split/test_oof_config; không ghi đè model |
 | Git pull/push | [HISTORY](HISTORY.md), quy tắc ở `..\AGENTS.md` | Fetch, so nhánh, bảo toàn local; metadata trước push |
 
 ## Các lệnh thường dùng
