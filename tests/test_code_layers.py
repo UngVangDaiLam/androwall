@@ -81,6 +81,85 @@ class CodeLayerTests(unittest.TestCase):
             report = analyze([Method("Lorg/example/Main;", "send", [call(cls, name), SINK])])
             self.assertEqual(report["layer3"]["finding_count"], 0, (cls, name))
 
+    # --- Lien ham 1 buoc (v2.3.0) ---
+    def chain_findings(self, report):
+        return [f for f in report["layer3"]["findings"] if f["rule_id"] == "sensitive_network_call_chain"]
+
+    def test_chain_source_caller_passes_to_sink_callee(self):
+        send = Method("Lorg/example/Net;", "post", [SINK], "(Ljava/lang/String;)V")
+        read = Method("Lorg/example/Main;", "report", [SOURCE, send])
+        report = analyze([read, send])
+        hits = self.chain_findings(report)
+        self.assertEqual(len(hits), 1)
+        hit = hits[0]
+        self.assertEqual((hit["class_name"], hit["method_name"]), ("Lorg/example/Main;", "report"))
+        self.assertEqual(hit["chains"][0]["pattern"], "source_caller_to_sink_callee")
+        self.assertEqual([m["role"] for m in hit["chains"][0]["methods"]], ["source", "sink"])
+        self.assertEqual(hit["chains"][0]["methods"][1]["call_offset"], 1)
+        self.assertEqual(hit["data_types"], ["Vị trí"])
+        self.assertFalse(hit["flow_confirmed"])
+        self.assertEqual(hit["severity"], "low")
+        # khong lan sang rule cung ham
+        self.assertFalse([f for f in report["layer3"]["findings"] if f["rule_id"] == "sensitive_network_same_method"])
+
+    def test_chain_sink_caller_uses_source_callee_return(self):
+        getter = Method("Lorg/example/Info;", "imei", [SOURCE], "()Ljava/lang/String;")
+        upload = Method("Lorg/example/Main;", "upload", [getter, SINK])
+        hit = self.chain_findings(analyze([getter, upload]))[0]
+        self.assertEqual(hit["method_name"], "upload")
+        self.assertEqual(hit["chains"][0]["pattern"], "sink_caller_to_source_callee")
+
+    def test_chain_common_caller(self):
+        getter = Method("Lorg/example/Info;", "imei", [SOURCE], "()Ljava/lang/String;")
+        post = Method("Lorg/example/Net;", "post", [SINK], "(Ljava/lang/String;)V")
+        run = Method("Lorg/example/Main;", "run", [getter, post])
+        hits = self.chain_findings(analyze([getter, post, run]))
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["method_name"], "run")
+        self.assertEqual(hits[0]["chains"][0]["pattern"], "common_caller")
+        self.assertEqual([m["role"] for m in hits[0]["chains"][0]["methods"]], ["source", "sink", "caller"])
+
+    def test_chain_needs_a_data_path_in_the_signature(self):
+        # B khong nhan tham so; A khong tra ve gia tri -> khong co duong du lieu qua loi goi.
+        post_noargs = Method("Lorg/example/Net;", "post", [SINK], "()V")
+        read = Method("Lorg/example/Main;", "report", [SOURCE, post_noargs])
+        getter_void = Method("Lorg/example/Info;", "touch", [SOURCE], "()V")
+        upload = Method("Lorg/example/Main;", "upload", [getter_void, SINK])
+        run = Method("Lorg/example/Main;", "run", [getter_void, post_noargs])
+        report = analyze([post_noargs, read, getter_void, upload, run])
+        self.assertEqual(self.chain_findings(report), [])
+
+    def test_chain_ignores_two_hops_and_external_callees(self):
+        post = Method("Lorg/example/Net;", "post", [SINK], "(Ljava/lang/String;)V")
+        middle = Method("Lorg/example/Mid;", "relay", [post], "(Ljava/lang/String;)V")
+        read = Method("Lorg/example/Main;", "report", [SOURCE, middle])  # 2 buoc
+        ext_post = Method("Lorg/example/Ext;", "post", [SINK], "(Ljava/lang/String;)V", external=True)
+        read2 = Method("Lorg/example/Main;", "report2", [SOURCE, ext_post])
+        self.assertEqual(self.chain_findings(analyze([post, middle, read, read2])), [])
+
+    def test_chain_not_reported_when_same_method_already_covers_it(self):
+        post = Method("Lorg/example/Net;", "post", [SINK], "(Ljava/lang/String;)V")
+        both = Method("Lorg/example/Main;", "send", [SOURCE, SINK, post])
+        report = analyze([both, post])
+        self.assertEqual(self.chain_findings(report), [])
+        self.assertEqual(report["layer3"]["finding_count"], 1)
+
+    def test_chain_third_party_is_info_and_scores_below_same_method(self):
+        post = Method("Lcom/google/sdk/Net;", "post", [SINK], "(Ljava/lang/String;)V")
+        read = Method("Lcom/google/sdk/Main;", "report", [SOURCE, post])
+        hit = self.chain_findings(analyze([read, post]))[0]
+        self.assertEqual(hit["origin"], "third_party")
+        self.assertEqual(hit["severity"], "info")
+        app_post = Method("Lorg/example/Net;", "post", [SINK], "(Ljava/lang/String;)V")
+        chain = analyze([Method("Lorg/example/Main;", "report", [SOURCE, app_post]), app_post])
+        same = analyze([Method("Lorg/example/Main;", "send", [SOURCE, SINK])])
+        self.assertLess(chain["layer3"]["score"], same["layer3"]["score"])
+
+    def test_chain_recursion_is_not_a_chain(self):
+        loop = Method("Lorg/example/Main;", "loop", [SOURCE], "(I)I")
+        loop.calls = [SOURCE, loop]
+        self.assertEqual(self.chain_findings(analyze([loop])), [])
+
     def test_separate_methods_do_not_match(self):
         report = analyze([Method("Lorg/example/Main;", "read", [SOURCE]),
                           Method("Lorg/example/Main;", "send", [SINK])])

@@ -89,7 +89,11 @@ RULE_TO_CAPABILITY = {
     "yara_Native_Anti_Debug": "anti_analysis_hint",
 }
 
-DATA_TYPE_TO_CAPABILITY = {  # Tang 3: rule sensitive_network_same_method
+# Tang 3: rule cung ham va rule lien ham 1 buoc (v2.3.0) cung anh xa theo loai du lieu.
+# Muc nghiem trong cua lien ham thap hon (low/info) nen SEVERITY_WEIGHT tu giam dong gop.
+DATA_TYPE_RULES = ("sensitive_network_same_method", "sensitive_network_call_chain")
+
+DATA_TYPE_TO_CAPABILITY = {
     "SMS": "sms_exfiltration_risk",
     "MMS": "sms_exfiltration_risk",
     "Vị trí": "location_exfiltration_risk",
@@ -117,7 +121,7 @@ def capabilities_of(finding):
     cap = finding.get("capability")
     if cap:
         caps = [cap]
-    elif finding.get("rule_id") == "sensitive_network_same_method":
+    elif finding.get("rule_id") in DATA_TYPE_RULES:
         caps = []
         for dt in finding.get("data_types") or []:
             if dt not in DATA_TYPE_TO_CAPABILITY:

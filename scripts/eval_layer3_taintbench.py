@@ -80,17 +80,26 @@ def load_flows(path):
     return flows
 
 
+def finding_methods(finding):
+    """Ham giu phat hien + moi ham trong chuoi goi (rule lien ham v2.3.0)."""
+    keys = {method_key(finding.get("class_name", ""), finding.get("method_name", "") + "(")}
+    for chain in finding.get("chains") or []:
+        for m in chain.get("methods", []):
+            keys.add(method_key(m.get("class_name", ""), m.get("method_name", "") + "("))
+    return keys
+
+
 def evaluate_app(layer3, flows):
-    found = {method_key(x.get("class_name", ""), x.get("method_name", "") + "(")
-             for x in layer3.get("findings", [])}
+    findings = [(x.get("rule_id", ""), finding_methods(x)) for x in layer3.get("findings", [])]
     rows = []
     for fl in flows:
         if fl["kind"] != "network":
             continue
-        hit = fl["source_method"] in found or fl["sink_method"] in found
-        rows.append(dict(fl, detected=hit))
+        rules = sorted({rid for rid, keys in findings
+                        if fl["source_method"] in keys or fl["sink_method"] in keys})
+        rows.append(dict(fl, detected=bool(rules), detected_by=rules))
     flow_methods = {m for fl in flows for m in (fl["source_method"], fl["sink_method"])}
-    unmatched = sorted("%s.%s" % m for m in found - flow_methods)
+    unmatched = sorted({"%s.%s" % min(keys) for _, keys in findings if not keys & flow_methods})
     return rows, unmatched
 
 
@@ -147,6 +156,8 @@ def main():
                "network_same_method": sum(r["same_method"] for r in rows),
                "detected": sum(r["detected"] for r in rows),
                "detected_same_method": sum(r["detected"] and r["same_method"] for r in rows),
+               "detected_cross_method": sum(r["detected"] and not r["same_method"] for r in rows),
+               "detected_only_by_call_chain": sum(r["detected_by"] == ["sensitive_network_call_chain"] for r in rows),
                "findings_outside_ground_truth": unmatched[:20], "flows": rows}
         apps.append(app)
         totals["apps"] += 1
@@ -154,7 +165,8 @@ def main():
         totals["apps_with_network_flow"] += app["network_flows"] > 0
         totals["apps_flagged"] += (l3.get("finding_count") or 0) > 0
         totals["apps_flagged_with_network_flow"] += app["network_flows"] > 0 and (l3.get("finding_count") or 0) > 0
-        for k in ("network_flows", "network_same_method", "detected", "detected_same_method"):
+        for k in ("network_flows", "network_same_method", "detected", "detected_same_method",
+                  "detected_cross_method", "detected_only_by_call_chain"):
             totals[k] += app[k]
         totals["findings_outside_ground_truth"] += len(unmatched)
         print("%-45s L3=%-3s mang=%-3s cung_ham=%-2s bat=%-3s (%ss)" % (

@@ -36,6 +36,29 @@ class MethodKeyTests(unittest.TestCase):
         self.assertEqual([r["detected"] for r in rows], [True])  # luong "other" khong tinh
         self.assertEqual(unmatched, [])
 
+    def test_call_chain_matches_any_method_in_chain(self):
+        # Phat hien dat o ham goi chung C; luong nhan la A -> B (khong co C) van phai khop.
+        flows = [{"id": 1, "kind": "network", "same_method": False,
+                  "source_method": ("com.a.Info", "imei"), "sink_method": ("com.a.Net", "post")}]
+        layer3 = {"findings": [{"rule_id": "sensitive_network_call_chain",
+                                "class_name": "Lcom/a/Main;", "method_name": "run",
+                                "chains": [{"methods": [{"class_name": "Lcom/a/Info;", "method_name": "imei"},
+                                                        {"class_name": "Lcom/a/Net;", "method_name": "post"},
+                                                        {"class_name": "Lcom/a/Main;", "method_name": "run"}]}]}]}
+        rows, unmatched = T.evaluate_app(layer3, flows)
+        self.assertTrue(rows[0]["detected"])
+        self.assertEqual(rows[0]["detected_by"], ["sensitive_network_call_chain"])
+        self.assertEqual(unmatched, [])
+
+    def test_unrelated_chain_is_outside_ground_truth(self):
+        flows = [{"id": 1, "kind": "network", "same_method": False,
+                  "source_method": ("com.a.Info", "imei"), "sink_method": ("com.a.Net", "post")}]
+        layer3 = {"findings": [{"rule_id": "sensitive_network_call_chain",
+                                "class_name": "Lcom/b/X;", "method_name": "go", "chains": []}]}
+        rows, unmatched = T.evaluate_app(layer3, flows)
+        self.assertFalse(rows[0]["detected"])
+        self.assertEqual(unmatched, ["com.b.X.go"])
+
 
 if __name__ == "__main__":
     unittest.main()
