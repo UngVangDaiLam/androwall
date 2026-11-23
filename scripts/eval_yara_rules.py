@@ -1,6 +1,8 @@
 r"""Do tung luat YARA cua Tang 2 tren APK that: khop bao nhieu mau sach (bao dong gia) va mau doc.
 
 Nhan lay theo thu muc: <goc>\benign\*.apk la sach; <goc>\malicious\<nhom>\*.apk la doc (nhom = ten thu muc).
+APK nam ngoai hai thu muc tren (vd _cho_kiem_tra) KHONG co nhan: bi bo qua, khong tinh vao mau so
+(truoc 23/11 bi tinh nham la doc).
 Co the truyen nhieu goc. Chi doc tep (scan_artifacts), khong cai/chay APK.
 
 CHAY:
@@ -24,7 +26,7 @@ def label_of(path, root):
     if "malicious" in parts:
         i = parts.index("malicious")
         return path.relative_to(root).parts[i + 1] if len(parts) > i + 1 else "Malware"
-    return parts[0] if parts else "khong_ro"
+    return None  # khong ro nhan -> khong tinh la sach hay doc
 
 
 def main(argv=None):
@@ -35,7 +37,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     from scanner.artifact_scan import scan_artifacts
     per_rule = defaultdict(Counter)
-    per_label, status, samples = Counter(), Counter(), []
+    per_label, status, samples, skipped = Counter(), Counter(), [], []
     started = time.monotonic()
     for root in map(Path, a.roots):
         files = sorted(root.rglob("*.apk"))
@@ -43,6 +45,9 @@ def main(argv=None):
             files = files[:a.limit]
         for apk in files:
             label = label_of(apk, root)
+            if label is None:
+                skipped.append(str(apk.relative_to(root)))
+                continue
             try:
                 rep = scan_artifacts(apk)
             except Exception as exc:          # scan_artifacts tu bat loi; day la phong ho
@@ -59,6 +64,8 @@ def main(argv=None):
     mal = sum(n for l, n in per_label.items() if l != "Benign")
     print("So mau:", dict(per_label), "| trang thai YARA:", dict(status),
           "| %.0f giay" % (time.monotonic() - started))
+    if skipped:
+        print("Bo qua %d APK khong co nhan (ngoai benign/, malicious/): %s" % (len(skipped), ", ".join(skipped[:5])))
     print("%-36s %14s %14s   %s" % ("luat", "sach (FP)", "doc", "  ".join(l for l in labels if l != "Benign")))
     table = {}
     for rule in sorted(per_rule):
@@ -72,7 +79,8 @@ def main(argv=None):
                                         "  ".join(str(c[l]) for l in labels if l != "Benign")))
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.out).write_text(json.dumps({"counts": dict(per_label), "rules": table, "samples": samples},
+        Path(a.out).write_text(json.dumps({"counts": dict(per_label), "rules": table, "samples": samples,
+                                           "skipped_unlabelled": skipped},
                                           ensure_ascii=False, indent=1), encoding="utf-8")
 
 
