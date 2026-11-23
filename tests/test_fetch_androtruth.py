@@ -208,6 +208,96 @@ class DownloadFlowTests(unittest.TestCase):
             fa.Bazaar("", session=object())
 
 
+class GithubSourceTests(unittest.TestCase):
+    """--from-github: APK kho AndroTruth tu dang (apks/<sha256>.apk), khong can khoa abuse.ch."""
+
+    def test_repo_urls_point_to_renamed_repo_main(self):
+        self.assertTrue(fa.CSV_URL.endswith("/AndroTruth-Dataset/main/AndroTruth.csv"))
+        self.assertIn("/repos/bhpiamnothing/AndroTruth-Dataset/git/trees/main", fa.TREE_URL)
+
+    def test_check_apk(self):
+        good = apk_bytes(b"g")
+        sha = hashlib.sha256(good).hexdigest()
+        self.assertEqual(fa.check_apk(good, sha), good)
+        cases = [(good, "0" * 64, "SHA256"), (b"not a zip", None, "ZIP"),
+                 (apk_bytes(b"n", dex=False), None, "classes.dex")]
+        for data, want_sha, msg in cases:
+            with self.assertRaises(ValueError) as cm:
+                fa.check_apk(data, want_sha or hashlib.sha256(data).hexdigest())
+            self.assertIn(msg, str(cm.exception))
+        with patch.object(fa, "MAX_BYTES", 10), self.assertRaises(ValueError):
+            fa.check_apk(good, sha)
+
+    def test_tree_listing_keeps_only_sha_named_apks(self):
+        import json as _json
+        a, b = "a" * 64, "B" * 64
+        trees = {fa.TREE_URL: {"tree": [{"path": "apks", "type": "tree", "sha": "T1"},
+                                        {"path": "README.md", "type": "blob"}]},
+                 fa.TREE_URL.rsplit("/", 1)[0] + "/T1": {"tree": [
+                     {"path": a + ".apk", "type": "blob"}, {"path": b + ".APK", "type": "blob"},
+                     {"path": "readme.txt", "type": "blob"}, {"path": "../x.apk", "type": "blob"},
+                     {"path": "c" * 63 + ".apk", "type": "blob"}, {"path": "d" * 64 + ".apk", "type": "tree"}]}}
+
+        class R:
+            def __init__(self, body): self.body = body
+            def __enter__(self): return self
+            def __exit__(self, *e): return False
+            def read(self, n): return self.body
+
+        def opener(req, timeout):
+            return R(_json.dumps(trees[req.full_url]).encode())
+        self.assertEqual(fa.github_apk_hashes(opener), sorted([a, b.lower()]))
+
+    def test_from_github_flow(self):
+        good = apk_bytes(b"ok")
+        bad = apk_bytes(b"bad")
+        sha_ok, sha_bad = hashlib.sha256(good).hexdigest(), hashlib.sha256(bad).hexdigest()
+        sha_unlabeled, sha_have = "e" * 64, "f" * 64
+        rows = [{"sha256": s, "lop": "Banking", "ho": "Godfather", "nhom_androtruth": "Trojan-Banker",
+                 "ngay": "2023-01-05", "nguon": "ESET"} for s in (sha_ok, sha_bad, sha_have)]
+
+        def downloader(sha):
+            if sha == sha_bad:
+                return fa.check_apk(b"tampered", sha)        # SHA256 khong khop
+            return fa.check_apk(good, sha)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "malicious"
+            (root / "Banking").mkdir(parents=True)
+            (root / "Banking" / (sha_have + ".apk")).write_bytes(b"x")
+            manifest, log = Path(d) / "m.csv", Path(d) / "log.csv"
+            stats = fa.from_github(rows, root, manifest, log, [sha_ok, sha_bad, sha_unlabeled, sha_have], downloader)
+            self.assertEqual(dict(stats), {"da_tai": 1, "loi": 1, "khong_co_nhan": 1, "da_co": 1})
+            self.assertEqual((root / "Banking" / (sha_ok + ".apk")).read_bytes(), good)
+            self.assertFalse((root / "Banking" / (sha_bad + ".apk")).exists())
+            m = list(csv.DictReader(manifest.open(encoding="utf-8-sig")))
+            self.assertEqual([(r["sha256"], r["nhom"], r["nguon_nhan"]) for r in m],
+                             [(sha_ok, "Banking", "androtruth_github")])
+            # chay lai: mau vua tai thanh da_co, khong tai lai
+            again = fa.from_github(rows, root, manifest, log, [sha_ok], lambda s: self.fail("tai lai"))
+            self.assertEqual(dict(again), {"da_co": 1})
+            self.assertEqual(len(list(csv.DictReader(log.open(encoding="utf-8-sig")))), 5)
+
+
+class HashListTests(unittest.TestCase):
+    def test_read_hashes_plain_and_csv(self):
+        a, b = "a" * 64, "B" * 64
+        with tempfile.TemporaryDirectory() as d:
+            plain = Path(d) / "h.txt"
+            plain.write_text("%s\n\nkhong-phai-hash\n%s\n%s,ghi chu\n" % (a, b, a), encoding="utf-8")
+            self.assertEqual(fa.read_hashes(plain), [a, b.lower()])
+            table = Path(d) / "labels.csv"
+            table.write_text("label,sha256,ho\nstrong,%s,X\nweak,%s,Y\nstrong,xyz,Z\n" % (b, a), encoding="utf-8-sig")
+            self.assertEqual(fa.read_hashes(table), [b.lower(), a])
+
+    def test_pick_hashes_groups_by_class_and_skips(self):
+        rows = [{"sha256": "a" * 64, "lop": "Banking"}, {"sha256": "b" * 64, "lop": "SMS"},
+                {"sha256": "c" * 64, "lop": "Banking"}]
+        out = fa.pick_hashes(rows, ["c" * 64, "a" * 64, "d" * 64, "b" * 64], exclude={"b" * 64})
+        self.assertEqual([r["sha256"] for r in out["Banking"]], ["c" * 64, "a" * 64])
+        self.assertEqual(out["SMS"], [])
+        self.assertEqual(set(out), set(fa.CLASSES))
+
+
 class FillExistingTests(unittest.TestCase):
     def test_fill_keeps_group_and_backs_up(self):
         h1, h2, h3 = "1" * 64, "2" * 64, "3" * 64

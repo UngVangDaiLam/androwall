@@ -1,0 +1,1735 @@
+{
+ "counts": {
+  "_cho_kiem_tra": 1,
+  "Benign": 75,
+  "Adware": 17,
+  "Banking": 45,
+  "Malware": 5,
+  "Riskware": 38,
+  "SMS": 13
+ },
+ "rules": {
+  "yara_DEX_Accessibility_Automation": {
+   "benign": 0,
+   "benign_n": 75,
+   "malicious": 34,
+   "malicious_n": 119,
+   "by_label": {
+    "Banking": 19,
+    "Riskware": 15
+   }
+  },
+  "yara_DEX_Cipher_Base64": {
+   "benign": 36,
+   "benign_n": 75,
+   "malicious": 78,
+   "malicious_n": 119,
+   "by_label": {
+    "_cho_kiem_tra": 1,
+    "Benign": 36,
+    "Adware": 3,
+    "Banking": 34,
+    "Malware": 1,
+    "Riskware": 30,
+    "SMS": 9
+   }
+  },
+  "yara_DEX_Device_Admin_Lock": {
+   "benign": 1,
+   "benign_n": 75,
+   "malicious": 11,
+   "malicious_n": 119,
+   "by_label": {
+    "Benign": 1,
+    "Riskware": 11
+   }
+  },
+  "yara_DEX_Dynamic_Load_Reflection": {
+   "benign": 1,
+   "benign_n": 75,
+   "malicious": 49,
+   "malicious_n": 119,
+   "by_label": {
+    "Benign": 1,
+    "Adware": 6,
+    "Banking": 12,
+    "Malware": 2,
+    "Riskware": 22,
+    "SMS": 7
+   }
+  },
+  "yara_DEX_Emulator_Checks": {
+   "benign": 5,
+   "benign_n": 75,
+   "malicious": 25,
+   "malicious_n": 119,
+   "by_label": {
+    "_cho_kiem_tra": 1,
+    "Benign": 5,
+    "Banking": 7,
+    "Malware": 1,
+    "Riskware": 12,
+    "SMS": 4
+   }
+  },
+  "yara_DEX_Packer_Stub": {
+   "benign": 0,
+   "benign_n": 75,
+   "malicious": 1,
+   "malicious_n": 119,
+   "by_label": {
+    "Riskware": 1
+   }
+  },
+  "yara_DEX_SMS_Interception": {
+   "benign": 0,
+   "benign_n": 75,
+   "malicious": 7,
+   "malicious_n": 119,
+   "by_label": {
+    "Banking": 4,
+    "Riskware": 3
+   }
+  },
+  "yara_Frida_Detection": {
+   "benign": 0,
+   "benign_n": 75,
+   "malicious": 3,
+   "malicious_n": 119,
+   "by_label": {
+    "Riskware": 2,
+    "SMS": 1
+   }
+  },
+  "yara_Native_Anti_Debug": {
+   "benign": 0,
+   "benign_n": 75,
+   "malicious": 2,
+   "malicious_n": 119,
+   "by_label": {
+    "Riskware": 2
+   }
+  },
+  "yara_Native_DEX_Loader": {
+   "benign": 0,
+   "benign_n": 75,
+   "malicious": 1,
+   "malicious_n": 119,
+   "by_label": {
+    "Riskware": 1
+   }
+  },
+  "yara_Native_Dynamic_Linker": {
+   "benign": 18,
+   "benign_n": 75,
+   "malicious": 14,
+   "malicious_n": 119,
+   "by_label": {
+    "Benign": 18,
+    "Adware": 3,
+    "Banking": 3,
+    "Riskware": 6,
+    "SMS": 2
+   }
+  }
+ },
+ "samples": [
+  {
+   "file": "com.vnpay.Agribank3g.apk",
+   "label": "_cho_kiem_tra",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "app.tujice.jergasColombia_1.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "at.bitfire.davdroid_405200002.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "at.finderlein.noe_2020.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "au.id.colby.nfcquicksettings_20.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ch.bubendorf.locusaddon.gsakdatabase_38.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ch.seto.kanjirecog_4.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.aka.alarm_8.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.anysoftkeyboard.languagepack.mirfatif.urdu_2.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.anysoftkeyboard.languagepack.sardinian_6158.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.asdoi.mebis_150.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.blogspot.e_kanivets.moneytracker_46.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.chiller3.basicsync_199940.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.dev.xavier.tempusromanum_261.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.elsdoerfer.android.autostarts_33.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.gemwallet.android_834.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.github.mrrar.gps_locker_11.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.github.tmo1.sms_ie_10119.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.gitlab.mudlej.MjPdfReader_5804.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.gluege.nightlight_2.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.hackerapps.jargon_4.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.jerboa_88.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.joaohouto.assistivemenutool_5.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.kin.athena_306.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.maneeshacooray.gitling_59.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.msapps.touchdetector_1.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.noahjutz.gymroutines_49.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.noprestige.kanaquiz_20.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.oF2pks.applicationsinfo_19.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.oliverszabo.tcrbdetector_300000.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.personx.cryptx_10.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.seafile.seadroid2_422.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.smoothie.wirelessDebuggingSwitch_4.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.stefansundin.sshremote_4.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.viper.simplert_2.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.vladrip.drgassistant_4.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "com.wangjinli.carvita_12.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "crypto.o0o0o0o0o.games.blackjack_4.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "de.c3nav.droid_18040700.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "de.jl.notificationlog_22.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "dev.randombits.intervaltimer_14.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "dev.renkinProject.renkin_53.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "eu.faircode.email_2333.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "eu.hxreborn.phdp_28000.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "eu.jonahbauer.qed.fdroid_10.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "eu.veldsoft.tri.peaks_4.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "exe.bbllw8.anemo_18.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "futuristicgoo.emotic_113.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "gplay_com.sacombank.ewallet.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "gplay_com.transferwise.android.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "gplay_com.VCB.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "partial"
+  },
+  {
+   "file": "gplay_com.vib.myvib2.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "gplay_vn.com.vng.zalopay.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "io.github.acidefluorhydrique.carrot_3.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "io.github.nvlad1.function3danimator_26.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "io.gitlab.carsten_scholtes.parti_104.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "jwtc.android.chess_297.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "me.lucky.wasted_39.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "net.markuspetermann.roamingguard_6.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "nl.bw20.last_launcher_173.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "nl.hansdezwart.bgclock_8.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.billthefarmer.gridle_124.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.broeuschmeul.android.gps.usb.provider_199.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.grakovne.lissen_11201.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.mlm.miniter_265.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.moire.opensudoku_20260817.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.pgnapps.pk2_1029.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.schabi.kiba_2.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "org.wbftw.weil.passwordgenerator_10001.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "rasel.lunar.launcher_38.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "red.pictionary_generator_123.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "rocks.poopjournal.flashy_33.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "se.pp.mc.android.Gerberoid_10001.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "si.jakobkreft.exifremove_6.apk",
+   "label": "Benign",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "tk.giesecke.disaster_radio_17.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "xyz.lepisma.harp_35.apk",
+   "label": "Benign",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ac59f02f886c015e0f15c0d0bead2fbfcc3e587d4bb216d73c457062d20e904.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0cd304c9ff806002d9a763e0351e37e81493e723166e471c6bb8ff2acde29f43.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ea026ba05dc81043cf407e6d9da27ed432d9e45e7e2efdd74e6e837bd6948bb.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "23e5705347db43a8240247e4f1e65210314a6378b8e52292d1509fbc4ea98817.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "33230fb15fa7d992a6a97409875ac5c2fc88b911b0a809471851182e9c223d43.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "5cf6a54239ea8c37307975b3c8cece20d874cfd11c1456641d9a617a65335502.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "6686214dbf7b0256774e8087315794757d4bd5742b555c975e742e45956c4d84.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "78fd8752da47abadfda792dc00dfc00418d155d60784391529728b5f23cabe7a.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "81065dd71e8e945aadf10f1acdbb91136b935da4298ea49a0968f821a5cd507e.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "8fdb40c3e61217044e13b64418967892a9839ab24a46cde5a4e03fe4f4508d87.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "90f6d0908ae510b86f72ddd5005bf87b729dd0df17c09e9dbc53876728fe9ff5.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "95345694e69b8852af4ae872e6da55e086d71a75a3ef82029289e6a5efdc31d1.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "975c514b911e48a5679fc6fb1f317bdec3d94d63da8a245b98756939f5fceb04.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "a3b34231a8d6c71bb2d408651b95d323ae02899a7d7f7c78c0fcf064a2506f36.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "d33744f69860f89a60d0f078018113a09d61905118f2aad05ea80b240329173f.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "dbd6d1000b03267da6734e4509e01c49bebaedd39b22da7418049dcb63e36a9a.apk",
+   "label": "Adware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ddd8be38bd0aebf3fe7cc7c53f8e629f0a5f954436bb62c1e6638791da2f8fc6.apk",
+   "label": "Adware",
+   "rules": [
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "003d2fd8ef8fc9d4765e4bbc650ecd20ef339be94606486629c003f683cb5982.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0a677f2835a1c187cf4209d9a46947253de0a4d83c3814c7a564ccb1240dc2a8.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ca09d4fde9e00c0987de44ae2ad51a01b3c4c2c11606fe8308a083805760ee7.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_SMS_Interception"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ca14f7d7da48a2a76122861fe9545f8ed22896b172580065132a140a25b4b21.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0cbd727b7fa8d9938746475e91fb22a46b75cdcca2778db78073e3c3da70ad31.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ce1c6b055a4254ed06d5be8cf309f2d92505fb3615143121ac48521139fdba1.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0cf9db43d874fdcec189d2473d7effbe8351470314868330984662f641632733.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d0fd64d815e7b2815b67a00f7b0f3f164ac4c1c6fce143ed74a68e153961d82.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d2da91030812a957a94ef4eaa58b765983ab4807b4694608afd585a8dd54285.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d30ad5a67b463b9520ed70dfc1830bb6f75246359646ae9d2a71d60f09100f7.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d37c45e4d8d08802ce2b888e33091df6272e8b432fd74bc9313ad7f17488fff.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d8a3269b795f1d0faa1f2fa51590a30eeac95fe8d624c29eb3969fc1c4eba47.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d8f3957cbb6f88aaae061b4813191be5d15bf4ea7e581fa5f4c59b646c85f4a.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d8f96f437042074c3458d8ba4efbb30546fad9251605bbdf4163dcaa4d81652.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0db9a079455c3cdc3c54931156d8115db0707845972349215e2f5db6e12cce14.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0de65f3b782f94fd6ea36fe20f325115aaf9daf784f2fd5632374df8b345309f.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0dec94ba3badd523d25e0f3b2f8ff740074297d221acc8cd8baae350ea6f66fc.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e29e6adb5722aa6cf968c733ed9b564c81685230d990c1fa3597394bf5a3f35.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e2accfa47b782b062cc324704c1f999796f5045d9753423cf7238fe4cabbfa8.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e53127a9a4fef5a5d4bf4af65fe015b64fb9c7f6f49aa9a4216c3f17b4cbd81.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e5781d0f8a0130c0d9068954375e621175f597d94a29aa4f49223d74ef53adb.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e6c4a124cab68e66dea14d7f32c3b3195f8476ffe2425a3db93b6e1ae395e4a.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e6f4e6e448a1e65ba1bddac98128ff687b2f8eee25da472ccd8fe0ca2386b1a.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e8569ec252caf58f72c43358472f22786cd32685d23c882b4b2e38409cf2e47.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e9424efc646584015e87db97821920825b846b457a6d8f6b6d9d6ae40e3d7fb.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e983d5cac17d44e1739695e894d8774170efbcf7dc11302c2a2a71ae64e1c6a.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_SMS_Interception"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0eacf831a2d37440886c6ec8da074b22e892bff1f94233dfae8eeb5a01ff5736.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ef38494de4a2622f12ae6899c85c25a81db6c5b1f0759d8f852050ac6fffaa9.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "30b0b3b0d4733f3b94517ab4e407214e82abf6aad3adf918717ff842e28d672f.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "33ece8395604682f2c428a5b7a11e562b836f44f7b6fbb0caaa84bfa80d0c8ff.apk",
+   "label": "Banking",
+   "rules": [],
+   "yara_status": "partial"
+  },
+  {
+   "file": "392272ef515d2f60f2c058675d637bf63a265800b8e4613ed9f72eeb8ebb323d.apk",
+   "label": "Banking",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "69bfefdb5b0753a99ddd4b02cebee9b88ee6d4b5f232c6d6d66d245807413e4d.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "769840a979ee956291e924d5cb95061f424adc3221b26d85e0e8e7f65777decf.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "8166dfba7fd0b4ad44c8bc91cc0e98fa06b8912e3fca2093900eb58ba79d22d4.apk",
+   "label": "Banking",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "9d767c41599325ccd0643d6f432b9075775a85c60df176a845605715be230263.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_SMS_Interception"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "9fc2e5d32b4a4e2886cd835a9dddd6a2c94c85bf175700a0655a70d422e2deb8.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "aeb59c9bee55cd1bd0fa140bf85bb423d48c964b782a32f35a83dd7b521e8c7f.apk",
+   "label": "Banking",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "afd3227c4fb790a2033f99857417061be8eb1c3c1db0cc2910f252ed0959a3cc.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "bb5c794018995f39d831214c479d96dad7d51bf34471b0613ea69489e5fc4fd5.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "c7411c0daff520468c3accff4318076a66034b2d14cbae08a5d3ecec2c6ce9ed.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "d17d2f0ab340d52c83e59d3d7d6636d92e15f23a9a70b4f402c5af54cfc291af.apk",
+   "label": "Banking",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "d501b5fa51370043e858932e895a2ceefb17f69ba12cde70eb4062bf3af522e8.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "d672cabf04369c152207eb3a2a588b28ed7a72b4634cc3807d689f1a6ef4a0a5.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_SMS_Interception",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "db5cf075c37d89667e1d08080bf69e5000ee74e5c266d6376ed1923f745dc119.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "e0631f4b6ea80583493f892448784695956dc42eaec9bf2a7a897c8d8aadd147.apk",
+   "label": "Banking",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "2ace553de3d8c370341faaff1c128effbda2777cbcd5d399b7bfb2fc98b8909c.apk",
+   "label": "Malware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "69a1d8dc61df06b5d64ddd82440e5cb921bfa5c07840d99650a980407e439018.apk",
+   "label": "Malware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "895a9274620e8d9c48ddf330df8b9d7331322ea659c35d8808c381add741a89a.apk",
+   "label": "Malware",
+   "rules": [
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ad613fc80699e19ba1c887056153c3f86ba100b6c1cd362635b60e8078da5a16.apk",
+   "label": "Malware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "cf178e04cf18b2ba30adf81d8bcddc80aedf2c40d9a503ee0c70594625f40445.apk",
+   "label": "Malware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "09702ee08682153ab1862d45e2374699a62b6b3929a34ba30778f971ed09ef26.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0cab88bb37fee06cf354d257ec5f27b0714e914b8199c03ae87987f6fa807efc.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0cf2beac5e02b311e035f0d67f7f3be01369ea963cedefccaa9cb0664f73e048.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_SMS_Interception"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d2161d34d7751955bacce39772b951b94d8c25abde4abd4aff09afbb0412ed8.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d395d675eb60676df05d1c4b1b08abcffe944da59d905428988c4ebaf4774c8.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d58db3c556fa22ebbc8fbcef9c23cfc66b291c2d9b222584d924e6916b05e54.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d79b5b899a3fc97944af0af2d7482506de6a5bec602478fce494b76f356779b.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Packer_Stub",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d7da9b7d6bce9165fa065030ed0a86b40bb52cd4a355e12dea43d496ba5aad1.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_SMS_Interception",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d8e258e20052e490d56db6ca19ea5869149b1aa9317d7dcf9798c11bcbc15fe.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0d9a5dc012078ef41ae9112554cefbc4d88133f1e40a4c4d52decf41b54fc830.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ddd254a542970a2de8ccf1b0ff5d96bd281063970522c1c90d7386d745ab517.apk",
+   "label": "Riskware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e31575bf0001d818d87aa134e728f62e7f2d27ff9437897303eb8ae1962a865.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_SMS_Interception",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e3a63d940b8104a9db9ae6474b5026752de068f992d075a22ba72a8ebc47d22.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0e8942a15cac3165c779f09e108c06671a78a047f12d4125b601ffce8e18fe44.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0ea610f34e8d3606c7b5c0a5cad85e7ab1c91ebdda260b0117757d865624ff86.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_Native_DEX_Loader"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "0eba66cda54c732645ca69949882097c2f2e69dff917e8834b6636ef00848772.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "14c47030d8220e682a1ec80c87d56c5bacf7a38abdf30df9bb532a85851259af.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "30ef5c7560a5b0db58964bf1cc7ab23ec3ce36b440b0e02fb6a7be43281749bd.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "34670aa23c3e50240fab2f820652f3f5d6eabf7177c6d6d4bba6c39a7b11aff9.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "36ee3a3ac671cfc9fe5f3346e3c11f63050f2da511dcc3eb5ad2167759af080d.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "3c0edd3c80f917d0045ac51d177e9a4768df5a66517005b0f7944423aa54b089.apk",
+   "label": "Riskware",
+   "rules": [],
+   "yara_status": "completed"
+  },
+  {
+   "file": "3cccf063b1fb20d7efb9c72185f447df01744e0bd49e48f948377ba3e9ebf812.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "3e637587ac57861f0d26f256b414c7d9ab8a35e21233da8e70a272d7fe8aad70.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "5e0eb996bb8b15c4de184678e4cc0b022529d0aaa95e6b42ccf652ff2bd30a83.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "6b1179c23a7502b4dea7f9bde7dde3d4b5b97c64f634ff3471a1d3d27390f3b1.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "8127c09ea8b0e40aa49f9f1cbf52be0ed7323720792a528d4e12746b91f9766b.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "87def7f445734b4b9b57b97cd4af8d22b2684dd4dd3e7ae8d07a120efa3b1814.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ae5483625f278378e9d8930562c3be0dc41c9132fbcaad3894c78b76eb986141.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_Frida_Detection",
+    "yara_Native_Anti_Debug"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "b2a9b559af64f0261647281f32400a7b181ba66fc0e7a0c17f937dc9a204336a.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "b5cc70d0891be5c164a28d09d090884c78c45d70cdca506ee1f1dd50ce07a40f.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "partial"
+  },
+  {
+   "file": "bf06df823a0a0b1b4618ee736f5f0bd508b315ea3c6b96a16d2a0d0e58906346.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "c19cf001efb893cfb4f3aedb1c4c3771ce8419d3838e1bc399e88a12b583b28c.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "c71ef3dd95d32d8c35e601b9c702a6e0e16de452f6d0ce8d2014cb89c537e125.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "d74ec55f29f7f8ba631ed311e8d926e53095f008e0f5d7dc738f446e7ae59ca3.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Device_Admin_Lock",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "dd7650a9cd3f853e109d2d0138ede785e1559d6c2d8c52eec2f2d9808a924f1c.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ea8d82539e042855b0179b9c6e616e5da4244ec73f3478a29c3946d4261a6c8b.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "f4abfa91fdf33bef80428431016386a68016e96f3453670e04a3c7dbb4cc68e3.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "f6bf91fd210cf04592949131b3ed1a4a10986c9bdeebb4869f511b42c54c5328.apk",
+   "label": "Riskware",
+   "rules": [
+    "yara_DEX_Accessibility_Automation",
+    "yara_DEX_Cipher_Base64",
+    "yara_Frida_Detection",
+    "yara_Native_Anti_Debug",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "165ccf772fb1e2c8892d232924855e9678505647292c44d7dfda484d1e3b298a.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "1680a3c428a3fa04d9e9b80ced24be19546aefa8c11f8120e2d30cb452487a4c.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "3cd914b7ada5ef12191e077d89b08fb2ac839c9ccfde86d7031a39b6ff8b8e3a.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "45d3513dc95750c55f733fc27f83d009d46631cc1d4494f5d842d42a3ffe9151.apk",
+   "label": "SMS",
+   "rules": [],
+   "yara_status": "partial"
+  },
+  {
+   "file": "66dc00d303cf379796529c5634401327ff739a71c3c18c8ad6f7c05b8e21bfd9.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_Frida_Detection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "831334e1e49ec7a25375562688543ee75b2b3cc7352afc019856342def52476b.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "8e24803de9d71899f4e146569462b15f42c0c2d19529482c9e67a2e9d39db374.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "a778818cc08d213d1f66db5fa8b34aabc862569ecb99fd1aea37ff6ccab48400.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "a959108ec8f93ee4c71e588236788d17372f9d61b8f71a509a776f097889f36b.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "c4290560c6776b09f188deb80d27250bddaae123c201ac29391be4aef523f48d.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "ea6776fac45c8844242fdb566a17e70569813298235567bbe9fa0dd062f1160b.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64",
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_DEX_Emulator_Checks"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "f5cf38fed1a34af3d31db293e5ce200a27e673166d35b1060478ce1fea1cb16d.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Cipher_Base64"
+   ],
+   "yara_status": "completed"
+  },
+  {
+   "file": "fe9d17cdbab9d95df5e2e10a6fcf78303cbd8b94f038471ac066657f4adf6dcd.apk",
+   "label": "SMS",
+   "rules": [
+    "yara_DEX_Dynamic_Load_Reflection",
+    "yara_Native_Dynamic_Linker"
+   ],
+   "yara_status": "completed"
+  }
+ ]
+}
