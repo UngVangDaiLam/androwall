@@ -6,9 +6,11 @@ mot nhat ky chung de kiem THU TU (snapshot/collect phai xong truoc khi go app).
 """
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import shlex
+import shutil
 import sys
 import tempfile
 import types
@@ -21,6 +23,7 @@ VM = ROOT / "sandbox" / "vm101"
 RULES = ROOT / "scanner" / "rules" / "layer2.yar"
 PKG = "com.evil.bank"
 DEV = "10.10.10.106:5555"
+RESET_CMD = ["/home/cherry/lab/revert_snapshot.sh", "clean"]
 SMS_DEX = b"dex\n035\x00createFromPdu\x00abortBroadcast\x00getMessageBody\x00"
 
 
@@ -42,40 +45,65 @@ SCREEN = ("<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation=\"0\">"
 class World:
     """adb + frida + thiet bi gia dung chung mot nhat ky su kien."""
 
-    def __init__(self, launched=True, hook_events=(), drop_files=None, snapshot_fails=False):
+    def __init__(self, launched=True, hook_events=(), drop_files=None, snapshot_fails=False,
+                 egress="unknown", reset="ok", root=True, monkey_out=None, install_ok=True):
         self.log, self.installed, self.launched = [], False, launched
         self.hook_events = list(hook_events)
         self.drop = dict(drop_files or {})          # tep app "tha ra" luc chay: path -> bytes
         self.ran, self.snapshot_fails = False, snapshot_fails
         self.frida_cmd = None
+        # egress: "open" | "blocked" | "unknown" (toybox nc khong co -> 127) | "silent" (khong in gi)
+        self.egress, self.reset, self.root = egress, reset, root
+        self.monkey_out = monkey_out
+        self.install_ok = install_ok
+        self.dropper = False
 
     # --- sh() cua run_sample: lenh adb kieu danh sach ---
     def sh(self, cmd, timeout=60):
         if cmd[:1] == ["ip"]:
             return 0, ""
+        if cmd == RESET_CMD:
+            self.log.append(("reset",))
+            if self.reset == "fail":
+                return 1, "snapshot revert failed"
+            if self.reset != "leftover":
+                self.installed, self.dropper = False, False   # quay ve snapshot sach
+            return 0, "reverted"
         if cmd[:2] == ["adb", "connect"]:
             return 0, "connected"
         assert cmd[:3] == ["adb", "-s", DEV], cmd
         args = cmd[3:]
         self.log.append(("adb",) + tuple(args))
+        if len(args) == 2 and args[0] == "shell" and "toybox nc" in args[1]:
+            self.log.append(("probe", args[1].split()[3]))
+            return 0, {"open": "NC=0\nPING=1\n", "blocked": "NC=1\nPING=1\n",
+                       "unknown": "NC=127\nPING=1\n", "silent": ""}[self.egress]
         if args[:1] == ["install"]:
+            if not self.install_ok:
+                return 1, "Failure [INSTALL_FAILED_INVALID_APK]"
             self.installed = True
+            self.dropper = self.reset == "leftover"     # mau tu cai them mot app khac
             return 0, "Success"
         if args[:1] == ["uninstall"]:
             self.installed = False
             return 0, "Success"
         if args == ["shell", "id"]:
-            return 0, "uid=0(root)"
+            return 0, "uid=0(root)" if self.root else "uid=2000(shell)"
         if args == ["shell", "pidof frida-server"]:
             return 0, "77"
         if args[:4] == ["shell", "pm", "list", "packages"]:
-            return 0, "package:com.android.chrome\n" + ("package:%s\n" % PKG if self.installed else "")
+            return 0, ("package:com.android.chrome\n" + ("package:%s\n" % PKG if self.installed else "")
+                       + ("package:com.evil.dropper\n" if self.dropper else ""))
         if args == ["shell", "date", "+%s"]:
             return 0, "1700000000"
         if args == ["shell", "pidof", PKG]:
             return 0, "4242" if self.launched else ""
         if args[:2] == ["shell", "monkey"] and "--throttle" in args:
             self.ran = True
+            count = int(args[-1])
+            out = self.monkey_out if self.monkey_out is not None else \
+                "Events injected: %d\n// Monkey finished\n" % count
+            return 0, out
         if args[:2] == ["logcat", "-d"]:
             return 0, "logcat"
         return 0, ""
@@ -174,12 +202,16 @@ class RunSampleTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_main(self, world, *args):
+    def run_main(self, world, *args, benign=True, env=None):
         script = self.lab / "agent_script.json"
         if not script.exists():
             script.write_text(json.dumps(['{"action":"tap","target":0}'] * 3 + ['{"action":"done"}']),
                               encoding="utf-8")
+        shutil.rmtree(self.lab / "reports", ignore_errors=True)   # moi lan chay: 1 bao cao
+        environ = {k: v for k, v in os.environ.items() if not k.startswith("L4_")}
+        environ.update(env or {})
         with mock.patch.object(rs, "sh", world.sh), \
+                mock.patch.dict(os.environ, environ, clear=True), \
                 mock.patch.object(rs, "make_driver", world.driver), \
                 mock.patch.object(rs.subprocess, "Popen", world.popen), \
                 mock.patch.object(rs.time, "sleep", lambda s: None), \
@@ -187,8 +219,8 @@ class RunSampleTests(unittest.TestCase):
                 mock.patch.object(rs, "RULES", str(RULES)), \
                 mock.patch.object(rs, "DEVICE", DEV):
             with self.assertRaises(SystemExit) as cm:
-                rs.main([str(self.apk), "--benign", "--duration", "30",
-                         "--script", str(script)] + list(args))
+                rs.main([str(self.apk)] + (["--benign"] if benign else []) +
+                        ["--duration", "30", "--script", str(script)] + list(args))
         reports = sorted(self.lab.glob("reports/*/report.json"))
         self.assertEqual(len(reports), 1)
         return json.loads(reports[0].read_text()), reports[0].parent, cm.exception.code
@@ -326,6 +358,271 @@ class RunSampleTests(unittest.TestCase):
         self.assertIsNone(w.index(lambda e: "com.x;reboot" in e))
 
 
+UNKNOWN_ENV = {"L4_RESET_COMMAND": json.dumps(RESET_CMD)}
+
+
+class IsolationAndResetTests(unittest.TestCase):
+    """v0.3: mau khong ro nguon (khong --benign) chi duoc cai khi Android bi chan ra ngoai
+    va co lenh khoi phuc snapshot; khoi phuc loi -> sandbox 'ban', tu choi moi luot sau."""
+    setUp, tearDown = RunSampleTests.setUp, RunSampleTests.tearDown
+    run_main, hook_and_drop = RunSampleTests.run_main, RunSampleTests.hook_and_drop
+    assert_collect_before_uninstall = RunSampleTests.assert_collect_before_uninstall
+
+    def installed_ever(self, w):
+        return w.index(lambda e: e[:2] == ("adb", "install")) is not None
+
+    # --- tu choi TRUOC khi cai ---
+    def test_unknown_sample_without_reset_command_is_refused(self):
+        w = World(egress="blocked")
+        rep, _, code = self.run_main(w, benign=False)
+        self.assertEqual((rep["status"], code), ("reset_unavailable", 1))
+        self.assertFalse(self.installed_ever(w))
+        self.assertIsNone(w.index(lambda e: e[0] == "probe"))       # chua dong toi thiet bi
+        self.assertIsNone(rep["reset"])
+
+    def test_unknown_sample_with_invalid_reset_command_is_refused(self):
+        for bad in ("not json", "[]", '["ok", ""]', '"just a string"', '[1, 2]'):
+            w = World(egress="blocked")
+            rep, _, _ = self.run_main(w, benign=False, env={"L4_RESET_COMMAND": bad})
+            self.assertEqual(rep["status"], "reset_unavailable", bad)
+            self.assertFalse(self.installed_ever(w))
+
+    def test_egress_open_unknown_or_silent_refuses_unknown_sample(self):
+        for egress in ("open", "unknown", "silent"):
+            w = World(egress=egress)
+            rep, _, _ = self.run_main(w, benign=False, env=UNKNOWN_ENV)
+            self.assertEqual(rep["status"], "isolation_failed", egress)
+            self.assertFalse(self.installed_ever(w), egress)
+            self.assertIsNone(w.index(lambda e: e[0] == "reset"), egress)   # chua cai -> khong can khoi phuc
+            self.assertEqual(rep["isolation"]["status"], egress if egress == "open" else "unknown")
+            self.assertEqual(len(rep["isolation"]["probes"]), len(rs.DEFAULT_PROBES))
+
+    def test_invalid_probe_setting_refuses_unknown_sample(self):
+        w = World(egress="blocked")
+        rep, _, _ = self.run_main(w, benign=False, env=dict(UNKNOWN_ENV, L4_EGRESS_PROBES="1.1.1.1:443;reboot"))
+        self.assertEqual(rep["status"], "isolation_failed")
+        self.assertFalse(self.installed_ever(w))
+
+    def test_device_without_root_is_reported_not_crashed(self):
+        w = World(egress="blocked", root=False)
+        rep, _, _ = self.run_main(w, benign=False, env=UNKNOWN_ENV)
+        self.assertEqual(rep["status"], "device_unavailable")
+        self.assertFalse(self.installed_ever(w))
+
+    def test_keep_is_not_allowed_for_unknown_sample(self):
+        with self.assertRaises(SystemExit) as cm, mock.patch("sys.stderr"):
+            rs.main([str(self.apk), "--keep"])
+        self.assertEqual(cm.exception.code, 2)
+
+    # --- chay du ---
+    def test_isolated_unknown_sample_runs_then_resets_after_uninstall(self):
+        w = World(egress="blocked", **self.hook_and_drop())
+        rep, _, code = self.run_main(w, benign=False, env=UNKNOWN_ENV)
+        self.assertEqual((rep["status"], code), ("completed", 0))
+        self.assertFalse(rep["benign_flag"])
+        self.assertEqual(rep["isolation"]["status"], "blocked")
+        self.assertEqual(rep["reset"], {"status": "completed"})
+        probe = w.index(lambda e: e[0] == "probe")
+        install = w.index(lambda e: e[:2] == ("adb", "install"))
+        uninstall = self.assert_collect_before_uninstall(w)
+        reset = w.index(lambda e: e[0] == "reset")
+        self.assertTrue(probe < install < uninstall < reset)
+        self.assertFalse((self.lab / rs.DIRTY_FLAG_NAME).exists())
+
+    def test_reset_also_runs_when_install_failed(self):
+        w = World(egress="blocked", install_ok=False)
+        rep, _, _ = self.run_main(w, benign=False, env=UNKNOWN_ENV)
+        self.assertEqual(rep["status"], "install_failed")
+        self.assertIsNotNone(w.index(lambda e: e[0] == "reset"))
+        self.assertEqual(rep["reset"]["status"], "completed")
+
+    def test_reset_runs_when_app_did_not_launch(self):
+        w = World(egress="blocked", launched=False)
+        rep, _, _ = self.run_main(w, benign=False, env=UNKNOWN_ENV)
+        self.assertEqual(rep["status"], "not_launched")
+        self.assertEqual(rep["reset"]["status"], "completed")
+
+    # --- khoi phuc loi -> ban ---
+    def test_failed_reset_marks_sandbox_dirty_and_refuses_next_run(self):
+        for mode in ("fail", "leftover"):
+            (self.lab / rs.DIRTY_FLAG_NAME).unlink(missing_ok=True)
+            w = World(egress="blocked", reset=mode)
+            rep, _, _ = self.run_main(w, benign=False, env=UNKNOWN_ENV)
+            self.assertEqual(rep["reset"]["status"], "failed", mode)
+            self.assertTrue((self.lab / rs.DIRTY_FLAG_NAME).exists(), mode)
+            self.assertTrue(any("reset failed" in l for l in rep["limitations"]), mode)
+            if mode == "leftover":
+                self.assertIn("com.evil.dropper", rep["reset"]["reason"])
+            # luot sau, ke ca --benign: tu choi, khong dong toi thiet bi
+            w2 = World(egress="blocked")
+            rep2, _, _ = self.run_main(w2)
+            self.assertEqual(rep2["status"], "sandbox_dirty", mode)
+            self.assertEqual(w2.log, [], mode)
+
+    # --- --benign (chay tay voi app sach) ---
+    def test_benign_run_records_isolation_and_skips_reset_when_not_configured(self):
+        w = World(egress="open")
+        rep, _, _ = self.run_main(w)
+        self.assertEqual(rep["status"], "completed")
+        self.assertEqual(rep["isolation"]["status"], "open")
+        self.assertEqual(rep["reset"], {"status": "not_configured"})
+        self.assertTrue(any("--benign while Android egress is open" in l for l in rep["limitations"]))
+
+    def test_benign_run_uses_reset_when_configured(self):
+        w = World(egress="blocked")
+        rep, _, _ = self.run_main(w, env=UNKNOWN_ENV)
+        self.assertEqual(rep["reset"]["status"], "completed")
+
+    def test_report_records_rules_hash_and_host_route(self):
+        rep, _, _ = self.run_main(World())
+        import hashlib
+        self.assertEqual(rep["yara_rules_sha256"], hashlib.sha256(RULES.read_bytes()).hexdigest())
+        self.assertIs(rep["host_default_route"], False)
+
+    # --- Monkey ---
+    def test_monkey_summary_full_run(self):
+        rep, _, _ = self.run_main(World())
+        m = rep["monkey"]
+        self.assertEqual(m["events_injected"], m["requested_events"])
+        self.assertEqual(m["requested_events"], 30 * 1000 // 400)
+        self.assertFalse(m["crashed"] or m["anr"] or m["aborted"] or m["timed_out"])
+        self.assertFalse(any("Monkey injected" in l for l in rep["limitations"]))
+
+    def test_monkey_crash_and_short_run_are_reported(self):
+        out = "// CRASH: com.evil.bank (pid 4242)\nEvents injected: 12\n** Monkey aborted due to error.\n"
+        rep, _, _ = self.run_main(World(monkey_out=out))
+        m = rep["monkey"]
+        self.assertEqual((m["events_injected"], m["crashed"], m["aborted"]), (12, True, True))
+        self.assertTrue(any("crashed" in l for l in rep["limitations"]))
+        self.assertTrue(any("Monkey injected 12 of 75" in l for l in rep["limitations"]))
+
+    def test_monkey_without_summary_line(self):
+        rep, _, _ = self.run_main(World(monkey_out=""))
+        self.assertIsNone(rep["monkey"]["events_injected"])
+        self.assertTrue(any("Monkey injected None" in l for l in rep["limitations"]))
+
+    def test_agent_driver_has_no_monkey_summary(self):
+        rep, _, _ = self.run_main(World(), "--driver", "scripted", "--steps", "6", "--min-steps", "2")
+        self.assertIsNone(rep["monkey"])
+
+
+class SelfTestTests(unittest.TestCase):
+    """--self-test: kiem cach ly + khoi phuc ma KHONG cai APK nao."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lab = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def self_test(self, world, env=None):
+        environ = {k: v for k, v in os.environ.items() if not k.startswith("L4_")}
+        environ.update(env or {})
+        out = io.StringIO()
+        with mock.patch.object(rs, "sh", world.sh), \
+                mock.patch.dict(os.environ, environ, clear=True), \
+                mock.patch.object(rs.time, "sleep", lambda s: None), \
+                mock.patch.object(rs, "LAB", str(self.lab)), \
+                mock.patch.object(rs, "DEVICE", DEV), \
+                mock.patch.object(sys, "stdout", out):
+            with self.assertRaises(SystemExit) as cm:
+                rs.main(["--self-test"])
+        self.assertIsNone(world.index(lambda e: e[:2] == ("adb", "install")), "self-test khong duoc cai APK")
+        return json.loads(out.getvalue()), cm.exception.code
+
+    def test_ready_when_blocked_and_reset_works(self):
+        w = World(egress="blocked")
+        res, code = self.self_test(w, UNKNOWN_ENV)
+        self.assertEqual(code, 0)
+        self.assertTrue(res["ready_for_unknown_samples"])
+        self.assertEqual((res["isolation"]["status"], res["reset"]["status"], res["isolation_after_reset"]["status"]),
+                         ("blocked", "completed", "blocked"))
+        probes = [i for i, e in enumerate(w.log) if e[0] == "probe"]
+        self.assertTrue(probes[0] < w.index(lambda e: e[0] == "reset") < probes[-1])   # do lai sau khoi phuc
+
+    def test_not_ready_cases(self):
+        cases = [
+            (dict(egress="open"), UNKNOWN_ENV, lambda r: r["isolation"]["status"] == "open"),
+            (dict(egress="unknown"), UNKNOWN_ENV, lambda r: r["isolation"]["status"] == "unknown"),
+            (dict(egress="blocked"), {}, lambda r: r["reset"]["status"] == "not_configured"),
+            (dict(egress="blocked"), {"L4_RESET_COMMAND": "[]"}, lambda r: r["reset"]["status"] == "invalid"),
+            (dict(egress="blocked", reset="fail"), UNKNOWN_ENV, lambda r: r["reset"]["status"] == "failed"),
+            (dict(egress="blocked", root=False), UNKNOWN_ENV, lambda r: "no root" in r["device"]),
+            (dict(egress="blocked"), dict(UNKNOWN_ENV, L4_EGRESS_PROBES="x"),
+             lambda r: r["isolation"]["status"] == "invalid"),
+        ]
+        for world_kw, env, check in cases:
+            res, code = self.self_test(World(**world_kw), env)
+            self.assertEqual(code, 1, (world_kw, env))
+            self.assertFalse(res["ready_for_unknown_samples"], (world_kw, env))
+            self.assertTrue(check(res), (world_kw, env, res))
+
+    def test_dirty_sandbox_is_not_ready(self):
+        (self.lab / rs.DIRTY_FLAG_NAME).write_text("x")
+        res, code = self.self_test(World(egress="blocked"), UNKNOWN_ENV)
+        self.assertEqual(code, 1)
+        self.assertTrue(res["sandbox_dirty"])
+
+    def test_isolation_lost_after_reset_is_not_ready(self):
+        w = World(egress="blocked")
+        orig = w.sh
+
+        def sh(cmd, timeout=60):
+            out = orig(cmd, timeout)
+            if cmd == RESET_CMD:
+                w.egress = "open"               # snapshot cu con duong ra ngoai
+            return out
+        w.sh = sh
+        res, code = self.self_test(w, UNKNOWN_ENV)
+        self.assertEqual(code, 1)
+        self.assertEqual(res["isolation_after_reset"]["status"], "open")
+
+    def test_apk_required_without_self_test(self):
+        with self.assertRaises(SystemExit) as cm, mock.patch("sys.stderr"):
+            rs.main([])
+        self.assertEqual(cm.exception.code, 2)
+
+
+class ProbeAndResetParsingTests(unittest.TestCase):
+    def test_egress_probes(self):
+        defaults = [(p.split(":")[0], int(p.split(":")[1])) for p in rs.DEFAULT_PROBES]
+        self.assertEqual(rs.egress_probes(""), defaults)
+        self.assertEqual(rs.egress_probes("10.10.10.1:22, 1.1.1.1:443"), [("10.10.10.1", 22), ("1.1.1.1", 443)])
+        for bad in ("1.1.1.1", "999.1.1.1:443", "1.1.1.1:0", "1.1.1.1:70000", "a.b.c.d:1",
+                    "1.1.1.1:443;reboot", "1.1.1.1:443 && id", ",".join(["1.1.1.1:443"] * 9), ","):
+            with self.assertRaises(ValueError, msg=bad):
+                rs.egress_probes(bad)
+
+    def test_check_egress_classification(self):
+        def fake(outputs):
+            it = iter(outputs)
+            return lambda *a, **k: (0, next(it))
+        probes = [("1.1.1.1", 443), ("8.8.8.8", 53)]
+        cases = [(["NC=1\nPING=1\n", "NC=1\nPING=1\n"], "blocked"),
+                 (["NC=1\nPING=1\n", "NC=0\nPING=1\n"], "open"),
+                 (["NC=1\nPING=0\n", "NC=1\nPING=1\n"], "open"),      # chi ICMP lot qua cung la ho
+                 (["NC=127\nPING=1\n", "NC=1\nPING=1\n"], "unknown"),  # thieu toybox nc
+                 (["", "NC=1\nPING=1\n"], "unknown"),                   # adb khong tra loi
+                 (["NC=1\nPING=1\nNC=0\n", "NC=1\nPING=1\n"], "blocked")]  # chi doc dong dau
+        for outputs, expected in cases:
+            with mock.patch.object(rs, "adb", fake(outputs)):
+                self.assertEqual(rs.check_egress(probes)["status"], expected, outputs)
+
+    def test_reset_command(self):
+        self.assertIsNone(rs.reset_command(""))
+        self.assertIsNone(rs.reset_command("   "))
+        self.assertEqual(rs.reset_command('["a", "b c"]'), ["a", "b c"])
+        for bad in ("{}", "[]", '[""]', "[null]", '"x"', '["a\\u0000"]'):
+            with self.assertRaises(ValueError, msg=bad):
+                rs.reset_command(bad)
+
+    def test_monkey_summary(self):
+        s = rs.monkey_summary(124, "Events injected: 3", 10)
+        self.assertEqual((s["events_injected"], s["timed_out"], s["requested_events"]), (3, True, 10))
+        self.assertTrue(rs.monkey_summary(0, "// NOT RESPONDING: x", 5)["anr"])
+
+
 class GateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -349,8 +646,96 @@ class GateTests(unittest.TestCase):
                 out.append(e.code)
         return out[0]
 
-    def test_benign_flag_kept(self):
-        self.assertEqual(self.g.RUNNER_FLAGS, ["--benign"])
+    def test_web_samples_are_never_declared_benign(self):
+        # v0.3: mau tu web la khong ro nguon; run_sample tu kiem cach ly roi moi cai
+        self.assertEqual(self.g.RUNNER_FLAGS, [])
+        self.assertEqual(self.g.GATE_VERSION, "0.3")
+
+    def test_dirty_flag_shared_with_runner(self):
+        self.assertEqual(os.path.basename(self.g.DIRTY_FLAG), rs.DIRTY_FLAG_NAME)
+        with tempfile.TemporaryDirectory() as d:
+            flag = os.path.join(d, rs.DIRTY_FLAG_NAME)
+            self.g.mark_dirty("runner killed", path=flag)
+            self.assertIn("runner killed", Path(flag).read_text())
+
+    def test_env_file_only_allowed_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "layer4.env")
+            Path(path).write_text("\n".join([
+                "# ghi chu",
+                'L4_RESET_COMMAND=["/home/cherry/lab/revert.sh"]',
+                "L4_LLM_URL='http://100.64.1.2:11434/v1'",
+                'L4_LLM_MODEL="qwen2.5:3b"',
+                "L4_EGRESS_PROBES = 1.1.1.1:443",
+                "LD_PRELOAD=/tmp/evil.so",
+                "PATH=/tmp",
+                "L4_DEVICE=",
+                "L4_LLM_KEY_ENV=" + "x" * 3000,
+                "khong co dau bang",
+            ]), encoding="utf-8")
+            env = self.g.load_env_file(path)
+            self.assertEqual(env, {"L4_RESET_COMMAND": '["/home/cherry/lab/revert.sh"]',
+                                   "L4_LLM_URL": "http://100.64.1.2:11434/v1",
+                                   "L4_LLM_MODEL": "qwen2.5:3b",
+                                   "L4_EGRESS_PROBES": "1.1.1.1:443"})
+            self.assertEqual(self.g.load_env_file(os.path.join(d, "khong_co.env")), {})
+
+    def test_runner_env_comes_from_file_not_caller(self):
+        seen = {}
+
+        class P:
+            pid, returncode = 1, 0
+
+            def communicate(self, timeout=None):
+                return "REPORT x\n", None
+
+        def popen(cmd, **kw):
+            seen.update(kw)
+            return P()
+        with mock.patch.object(self.g.subprocess, "Popen", popen), \
+                mock.patch.object(self.g, "load_env_file", lambda: {"L4_RESET_COMMAND": '["ok"]'}), \
+                mock.patch.dict(os.environ, {"L4_EGRESS_PROBES": "8.8.8.8:1", "L4_RESET_COMMAND": '["caller"]'}):
+            self.g.run_runner("/tmp/a.apk", 60, "monkey")
+        self.assertEqual(seen["env"]["L4_RESET_COMMAND"], '["ok"]')
+        self.assertNotIn("L4_EGRESS_PROBES", seen["env"])
+
+    def test_runner_timeout_marks_sandbox_dirty(self):
+        calls = []
+
+        def stop(code, status, note=None, **k):
+            raise SystemExit((code, status))
+        with tempfile.TemporaryDirectory() as d:
+            apk = os.path.join(d, "in.apk")
+            Path(apk).write_bytes(b"PK\x03\x04")
+            with mock.patch.object(self.g, "parse_request", lambda: (60, "monkey")), \
+                    mock.patch.object(self.g, "receive_apk", lambda: apk), \
+                    mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
+                    mock.patch.object(self.g, "run_runner", lambda *a: (124, "", True)), \
+                    mock.patch.object(self.g, "mark_dirty", lambda reason: calls.append(reason)), \
+                    mock.patch.object(self.g, "reply", stop):
+                with self.assertRaises(SystemExit) as cm:
+                    self.g.main()
+            self.assertEqual(cm.exception.code, (3, "runner_timeout"))
+            self.assertEqual(len(calls), 1)
+            self.assertFalse(os.path.exists(apk))                # APK tam luon bi xoa
+
+    def test_refusal_report_is_passed_through(self):
+        def stop(code, status, note=None, **k):
+            raise SystemExit((code, status, k.get("report", {}).get("status")))
+        with tempfile.TemporaryDirectory() as d:
+            apk = os.path.join(d, "in.apk")
+            Path(apk).write_bytes(b"PK\x03\x04")
+            rep = {"layer": 4, "status": "isolation_failed"}
+            with mock.patch.object(self.g, "parse_request", lambda: (60, "monkey")), \
+                    mock.patch.object(self.g, "receive_apk", lambda: apk), \
+                    mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
+                    mock.patch.object(self.g, "run_runner", lambda *a: (1, "STATUS isolation_failed\n", False)), \
+                    mock.patch.object(self.g, "load_report", lambda out: (rep, None)), \
+                    mock.patch.object(self.g, "mark_dirty", lambda reason: self.fail("khong duoc danh dau ban")), \
+                    mock.patch.object(self.g, "reply", stop):
+                with self.assertRaises(SystemExit) as cm:
+                    self.g.main()
+        self.assertEqual(cm.exception.code, (0, "isolation_failed", "isolation_failed"))
 
     def test_parse_driver_and_duration(self):
         self.assertEqual(self.parse(["run", "60"]), (60, "monkey"))
@@ -376,13 +761,15 @@ class GateTests(unittest.TestCase):
         with mock.patch.object(self.g.subprocess, "Popen", popen):
             self.g.run_runner("/tmp/a.apk", 300, "agent")
         cmd = seen["cmd"]
-        self.assertIn("--benign", cmd)
+        self.assertNotIn("--benign", cmd)
         self.assertEqual(cmd[cmd.index("--driver") + 1], "agent")
         self.assertEqual(cmd[cmd.index("--duration") + 1], "300")
-        # du cho: deadline agent + frida margin + phan con lai cua mot luot
-        self.assertGreaterEqual(seen["timeout"], 300 + rs.AGENT_FRIDA_MARGIN_S + rs.COLLECT_BUDGET_S + 180)
+        # du cho: deadline agent + frida margin + phan con lai cua mot luot + do cach ly + khoi phuc
+        isolation_and_reset = rs.MAX_PROBES * 20 + rs.RESET_TIMEOUT_S + rs.DEVICE_BACK_TRIES * 3
+        self.assertGreaterEqual(seen["timeout"], 300 + rs.AGENT_FRIDA_MARGIN_S + rs.COLLECT_BUDGET_S
+                                + 180 + isolation_and_reset)
         self.assertEqual(self.g.runner_timeout(60, "monkey"), 60 + self.g.RUNNER_EXTRA_S["monkey"])
-        self.assertGreater(self.g.runner_timeout(60, "monkey"), 60 + 420)
+        self.assertGreaterEqual(self.g.runner_timeout(60, "monkey"), 60 + 600 + isolation_and_reset)
 
     def test_drivers_match_runner(self):
         self.assertEqual(tuple(self.g.DRIVERS), rs.DRIVERS)

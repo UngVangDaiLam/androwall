@@ -8,6 +8,7 @@ before running it and owns sandbox checks and snapshot reset.
 
 import hashlib
 import json
+import os
 import queue
 import subprocess
 import threading
@@ -38,18 +39,45 @@ def layer4_setting(environ):
     return command, "enabled"
 
 
+# Trang thai bao cao cua run_sample.py v0.3 -> loi hien cho nguoi dung (khong phai ket luan an toan).
+REPORT_STATUS_MESSAGES = {
+    "isolation_failed": "Sandbox chưa cách ly mạng (kiểm từ trong Android), APK không được chạy.",
+    "reset_unavailable": "Sandbox chưa cấu hình khôi phục snapshot, APK không được chạy.",
+    "sandbox_dirty": "Sandbox đang chờ khôi phục thủ công sau lượt trước, APK không được chạy.",
+    "device_unavailable": "Không kết nối được thiết bị Android trong sandbox.",
+    "driver_unavailable": "Bộ điều khiển (Monkey/agent) trong sandbox chưa sẵn sàng.",
+    "install_failed": "Sandbox không cài được APK.",
+    "package_unknown": "Sandbox không xác định được gói ứng dụng sau khi cài.",
+    "not_launched": "Ứng dụng không khởi động được trong sandbox.",
+    "hooks_failed": "Hook Frida không sẵn sàng, không có dữ liệu động.",
+}
+# Ma thoat cua web/layer4_connector.py.
+CONNECTOR_EXIT_MESSAGES = {
+    2: "Cấu hình bộ kết nối sandbox không hợp lệ.",
+    3: "Sandbox không tạo được báo cáo (bận, quá giờ hoặc lỗi bộ chạy).",
+    4: "Lỗi SSH hoặc phản hồi không hợp lệ từ sandbox.",
+}
+# Du phong ngoai han chot cua bo ket noi (bo ket noi tu dung truoc).
+JOB_MARGIN_S = 60
+
+
 class Layer4ReportError(Exception):
     """An error suitable for display in the scan UI."""
 
 
 class Layer4Jobs:
-    def __init__(self, setting, statuses):
+    def __init__(self, setting, statuses, environ=None):
         self.statuses = statuses
         self.command = json.loads(setting) if setting else []
         if not isinstance(self.command, list) or any(
             not isinstance(arg, str) or not arg or "\0" in arg for arg in self.command
         ):
             raise ValueError("ANDROWALL_LAYER4_COMMAND phải là mảng JSON chứa các đối số.")
+        # Han chot = cua bo ket noi (thoi luong + phan them cua driver + truyen) + du phong.
+        # Sai LAYER4_DURATION/LAYER4_DRIVER -> ValueError ngay luc khoi dong (trang thai invalid).
+        from web.layer4_connector import budget_s
+        self.timeout = (budget_s(os.environ if environ is None else environ) + JOB_MARGIN_S
+                        if self.command else None)
 
         self.pending = queue.Queue(maxsize=4)
         if self.command:
@@ -96,10 +124,11 @@ class Layer4Jobs:
 
         result = subprocess.run(
             [*self.command, filepath, sha256],
-            capture_output=True, timeout=180, encoding="utf-8", check=False,
+            capture_output=True, timeout=self.timeout, encoding="utf-8", check=False,
         )
         if result.returncode:
-            raise Layer4ReportError("Bộ kết nối sandbox trả lỗi.")
+            raise Layer4ReportError(CONNECTOR_EXIT_MESSAGES.get(
+                result.returncode, "Bộ kết nối sandbox trả lỗi."))
 
         report = json.loads(result.stdout)
         if not isinstance(report, dict) or report.get("layer") != 4:
@@ -108,8 +137,8 @@ class Layer4Jobs:
             raise Layer4ReportError("SHA256 của báo cáo Tầng 4 không khớp với APK.")
         if report.get("status") != "completed":
             status = report.get("status")
-            if status in ("install_failed", "package_unknown", "not_launched", "hooks_failed"):
-                raise Layer4ReportError(f"Sandbox không hoàn tất lượt chạy ({status}).")
+            if status in REPORT_STATUS_MESSAGES:
+                raise Layer4ReportError(f"{REPORT_STATUS_MESSAGES[status]} ({status})")
             raise Layer4ReportError("Sandbox không hoàn tất lượt chạy.")
         if report.get("dynamic_available") != 1 or report.get("hooks_ready") is not True:
             raise Layer4ReportError("Báo cáo Tầng 4 thiếu xác nhận hook sẵn sàng.")
@@ -132,6 +161,16 @@ class Layer4Jobs:
             "family_c": family_c,
             "report": {
                 "driver": str(report.get("driver") or "")[:40],
+                "isolation": str((report.get("isolation") or {}).get("status") or "")[:20],
+                "reset": str((report.get("reset") or {}).get("status") or "")[:20],
+                "monkey": _small_dict(report.get("monkey"), (
+                    "requested_events", "events_injected", "crashed", "anr", "timed_out")),
+                "dropped_files": [
+                    {"path": str(item.get("path", ""))[:300],
+                     "yara": [str(rule)[:80] for rule in (item.get("yara") or [])][:10]}
+                    for item in (report.get("dropped_files") or [])[:20] if isinstance(item, dict)
+                ],
+                "limitations": [str(item)[:300] for item in (report.get("limitations") or [])][:12],
                 "event_count": event_count,
                 "events": [
                     {key: str(event.get(key, ""))[:500] for key in ("capability", "api", "detail")}
@@ -139,3 +178,11 @@ class Layer4Jobs:
                 ],
             },
         }
+
+
+def _small_dict(value, keys):
+    """Chi giu cac truong so/bool/None cua mot dict nho tu sandbox."""
+    if not isinstance(value, dict):
+        return None
+    return {key: value.get(key) for key in keys
+            if isinstance(value.get(key), (int, float, bool)) or value.get(key) is None}

@@ -1,21 +1,40 @@
-# Tầng 4 — chép bản v0.2 lên VM 101 (Lâm tự làm)
+# Tầng 4 — đưa bản v0.3 lên VM 101 (Lâm tự làm)
 
-Bản trong repo: `sandbox/vm101/` (run_sample.py v0.2, hooks.js v0.3, layer4_gate v0.2) cùng gói `sandbox/`
-và `scanner/rules/layer2.yar`. Chưa chép gì lên VM 101. Tầng 4 trên web vẫn tắt.
+Bản trong repo: `sandbox/vm101/` (run_sample.py **v0.3**, hooks.js v0.3, layer4_gate **v0.3**) cùng gói
+`sandbox/` và `scanner/rules/layer2.yar`. Chưa chép gì lên VM 101. **Tầng 4 trên web vẫn tắt.**
 
-**Trước khi làm:** VM 101/113 **chưa cách ly mạng**. Chỉ chạy app sạch hoặc APK tự tạo. Gate vẫn
-luôn thêm `--benign`. Không đụng ufw, Tailscale, `authorized_keys` hay snapshot.
+Thứ tự đã chốt (23/11): Monkey + YARA chạy ổn với app sạch → kiểm chứng cách ly + khôi phục
+(`--self-test`) → báo nhóm trước lượt mẫu độc đầu tiên → mới bật trên web → sau cùng mới thêm agent (Ollama).
+
+## Điểm mới của v0.3 (vì sao phải làm theo thứ tự trên)
+
+- Gate **không còn tự thêm `--benign`**: APK từ web là mẫu không rõ nguồn. Bộ chạy chỉ cài khi:
+  1. không có cờ `~/lab/.sandbox_dirty` (lần khôi phục trước bị lỗi) — nếu có: `sandbox_dirty`;
+  2. có `L4_RESET_COMMAND` (lệnh quay về snapshot sạch của máy Android) — nếu không: `reset_unavailable`;
+  3. **từ bên trong Android**, mọi đầu dò `L4_EGRESS_PROBES` (TCP bằng `toybox nc` + ICMP) đều thất bại
+     — nếu có đầu dò lọt, hoặc không đo được: `isolation_failed`.
+  Từ chối xảy ra **trước khi cài APK**, có `report.json` trả về web.
+- Sau mỗi lượt (kể cả cài lỗi, app không mở): chạy `L4_RESET_COMMAND`, chờ thiết bị có root lại, kiểm
+  danh sách gói bên thứ ba **trùng với trước khi cài** (bắt cả app do mẫu tự cài thêm). Lỗi → ghi
+  `~/lab/.sandbox_dirty`, mọi lượt sau bị từ chối tới khi bạn tự khôi phục và xoá cờ.
+- Gate giết bộ chạy vì quá giờ → cũng ghi cờ bẩn (app có thể còn trên máy).
+- Báo cáo thêm: `isolation`, `reset`, `monkey` (số sự kiện đã bơm / dự kiến, crash, ANR),
+  `yara_rules_sha256`, `host_default_route` (chỉ ghi lại: VM 101 cần đường ra cho Tailscale,
+  thứ phải cắt là đường ra của **máy Android**).
+- `--self-test`: kiểm cách ly → chạy khôi phục → kiểm cách ly lần nữa, **không cài APK**.
+- Cấu hình bộ chạy đọc từ `~/lab/layer4.env` (gate chỉ nhận các khoá `L4_RESET_COMMAND`,
+  `L4_EGRESS_PROBES`, `L4_DEVICE`, `L4_LLM_URL`, `L4_LLM_MODEL`, `L4_LLM_KEY_ENV`).
 
 ## 1. Trên VM 101: sao lưu bản đang chạy
 
 ```bash
 ssh cherry@100.108.205.41
-mkdir -p ~/lab/bak_20261116 ~/lab/sandbox ~/lab/rules
-cp -p ~/lab/run_sample.py ~/lab/hooks.js ~/lab/layer4_gate ~/lab/bak_20261116/
-sha256sum ~/lab/bak_20261116/*
+mkdir -p ~/lab/bak_20261123 ~/lab/sandbox ~/lab/rules
+cp -p ~/lab/run_sample.py ~/lab/hooks.js ~/lab/layer4_gate ~/lab/bak_20261123/
+sha256sum ~/lab/bak_20261123/*
 ```
 
-SHA256 của bản cũ (đã chép về repo, commit `580c204`):
+SHA256 bản cũ v0.1/v0.2 (đã chép về repo, commit `580c204`):
 
 ```
 b28f47f09ca66b3e4a7f2bc0914812b5b94f16bfba8c859f03ad03e8bfaf8875  run_sample.py   (v0.1)
@@ -31,59 +50,127 @@ scp sandbox\__init__.py sandbox\adb.py sandbox\agent.py sandbox\dropped_files.py
 scp scanner\rules\layer2.yar cherry@100.108.205.41:lab/rules/
 ```
 
-Các tệp này luôn là LF (`.gitattributes`: `sandbox/** text eol=lf`), nên SHA256 bên dưới đúng với
+Các tệp này luôn là LF (`.gitattributes`: `sandbox/** text eol=lf`), nên SHA256 dưới đây đúng với
 bản trong Git và bản trên đĩa.
 
 ## 3. Trên VM 101: kiểm SHA256, quyền chạy, thư viện
 
 ```bash
 cd ~/lab && chmod 755 layer4_gate && sha256sum -c <<'EOF'
-96549f750d005be873aa731d33dca00beb305deefe9098f357a84a761ed9c210  run_sample.py
+e913ae7e21f2ef102f0090667c073b58696a69f77206b0d53996e90175a0e183  run_sample.py
 6224c557ba44253c0efdab137276253c998bd58ebebaedc598ab8879e6a35bae  hooks.js
-04505147fd81e83d2bc1763ef2808f1487b134af0867a99417ce42c033bc18b5  layer4_gate
+e2821300126bc590c52eac318a46cd7de298d67eaf51a2eb99ac746f1a287582  layer4_gate
 c17a121bab3f99ba98478eb42fb568b885a3e8d9968a9e5e8b2708410065f06e  agent_script.json
 8fef58dab6b52a40e0570215223420c7d813903ac7570a86725e3e4638d05fa1  sandbox/__init__.py
 a5baa1b7ff94334aff3261f2cf2f3f4e829cc9dfb6fa7e3d6cae8a3f4147a744  sandbox/adb.py
 158dc161baa610877390cd2b2d615604239b74ffbe6b5c228ad4e1465f2ab389  sandbox/agent.py
 07a1235f5dc4bbcb612dd6ee43b73dc0e9549757d7565fa4072a03174be2caea  sandbox/dropped_files.py
-d0a015be4f4a9cf825b1d75ede429f966f5f5a05dfadf55a69abed792817c1b0  sandbox/models.py
+881ce7afeed69479e3362e95739bee19545c516183ff8427675ffca1d6782320  sandbox/models.py
 1555c1fedce1ff81e55a395aabbb9ff9ad44f3a091d7606970e71516e0304b14  sandbox/ui_tree.py
 ba9595a7cac4f3b62aac5ff81ba8ead521ab4e9619d1c65c54ab757fb74a916c  sandbox/run_agent.py
 2467564ac63f39d1bc1820290558591fb154f9b8b4028f3f4af31db198d06fa0  rules/layer2.yar
 EOF
-# YARA cho tep tha ra (thieu thi collect() van chay, ghi yara_status = "unavailable: ...")
 ~/lab-venv/bin/python -c "import yara; print(yara.__version__)" || ~/lab-venv/bin/python -m pip install yara-python
 ```
 
-## 4. Trên VM 101: kiểm tra không chạy APK nào
+## 4. Kiểm tra không chạy APK nào
 
 ```bash
 cd ~/lab
 ~/lab-venv/bin/python -m py_compile run_sample.py && python3 -c "import ast; ast.parse(open('layer4_gate').read())"
 ~/lab-venv/bin/python -c "import sys; sys.path.insert(0, '$HOME/lab'); import sandbox.agent, sandbox.dropped_files, sandbox.adb; print('sandbox ok')"
-~/lab-venv/bin/python run_sample.py --help | grep -- --driver
-./layer4_gate run 9 < /dev/null          # -> {"status": "bad_request", ... "duration must be 10..600"}
+./layer4_gate run 9 < /dev/null          # -> bad_request "duration must be 10..600"
 ./layer4_gate run 60 shell < /dev/null   # -> bad_request (driver la)
+~/lab-venv/bin/python run_sample.py --self-test; echo "exit=$?"
 ```
 
-Hai lệnh gate trên bị từ chối ở bước đọc yêu cầu, trước khi nhận APK, nên không cài gì lên VM 113.
+Lúc này `--self-test` **phải** báo `"ready_for_unknown_samples": false` (chưa cách ly, chưa có lệnh khôi phục).
+Xem `isolation.probes`: `tcp_exit: 0` ở đầu dò nào nghĩa là Android ra được tới đó.
 
-## 5. Chạy thử (chỉ app sạch / APK tự tạo, khi bạn quyết định)
+## 5. Chạy thử Monkey + YARA với app sạch (chưa cần cách ly)
 
 ```bash
-~/lab-venv/bin/python ~/lab/run_sample.py ~/lab/<app_sach>.apk --benign --duration 60                       # monkey
-~/lab-venv/bin/python ~/lab/run_sample.py ~/lab/<app_sach>.apk --benign --duration 120 --driver scripted    # kich ban co dinh
+~/lab-venv/bin/python ~/lab/run_sample.py ~/lab/<app_sach>.apk --benign --duration 60
 ```
 
-Xem `report.json` (in ở dòng `REPORT`): `driver`, `hooks_version` = `0.3`, `dropped_scan`,
-`dropped_files`, `agent_trace` (với scripted/agent; vết đầy đủ ở `agent_trace.json` cùng thư mục).
-`--driver agent` cần `--llm` (hoặc biến `L4_LLM_URL`): model nhận chữ trên màn hình. Nếu là API
-đám mây thì VM 101 phải ra được Internet. Nên dùng model cục bộ.
+Trong `report.json` (đường dẫn in ở dòng `REPORT`) cần thấy:
+`status: completed`, `hooks_version: 0.3`, `monkey.events_injected` gần bằng `monkey.requested_events`
+(thiếu nhiều → tăng `--duration` hoặc app bị treo), `dropped_scan.yara_status: completed`,
+`yara_rules_sha256` khớp `rules/layer2.yar` ở bước 3, `isolation.status` (lúc này thường là `open`,
+có ghi chú trong `limitations`). Nên chạy 3–5 app sạch khác nhau và ghi lại thời gian mỗi lượt.
 
-## 6. Quay lại bản cũ
+## 6. Cách ly máy Android + lệnh khôi phục (làm trước khi chạy mẫu lạ)
+
+Cấu trúc mạng lab mỗi máy một khác, nên phần này **bạn tự quyết cách làm**. Yêu cầu là kết quả, và
+bộ chạy tự kiểm kết quả mỗi lượt:
+
+- Máy Android (`L4_DEVICE`, hiện `10.10.10.106:5555`) **không** ra được Internet, Tailscale, máy Windows,
+  router hay máy khác trong LAN; VM 101 vẫn vào được nó qua adb (chiều VM 101 → Android).
+  Ví dụ nếu VM 101 là máy định tuyến cho `10.10.10.0/24` (sửa cho đúng giao diện/địa chỉ của bạn):
+  ```bash
+  sudo iptables -I FORWARD -s 10.10.10.106 -j DROP
+  sudo iptables -I INPUT -s 10.10.10.106 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  sudo iptables -A INPUT -s 10.10.10.106 -j DROP
+  ```
+  Nếu router/hypervisor khác định tuyến thì chặn ở đó (luật chặn nằm **ngoài** máy Android, mẫu có root
+  cũng không gỡ được).
+- `L4_RESET_COMMAND`: lệnh trên VM 101 đưa máy Android về snapshot sạch (ví dụ script gọi API
+  hypervisor). Thoát mã 0 khi xong. Bộ chạy tự chờ adb có root lại (tối đa 60 s).
+
+Tệp `~/lab/layer4.env` (quyền `600`):
 
 ```bash
-cp -p ~/lab/bak_20261116/run_sample.py ~/lab/bak_20261116/hooks.js ~/lab/bak_20261116/layer4_gate ~/lab/
+cat > ~/lab/layer4.env <<'EOF'
+L4_RESET_COMMAND=["/home/cherry/lab/revert_android.sh"]
+# Đầu dò: Internet + các máy trong LAN mà Android không được chạm tới (thêm IP Windows/router của bạn)
+L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443
+EOF
+chmod 600 ~/lab/layer4.env
+set -a; . ~/lab/layer4.env; set +a      # để chạy tay run_sample.py; gate tự đọc tệp này
+~/lab-venv/bin/python ~/lab/run_sample.py --self-test; echo "exit=$?"
 ```
 
-Bản cũ không dùng `~/lab/sandbox`, `~/lab/rules`, `agent_script.json`, nên để nguyên các tệp đó cũng không sao.
+Chỉ khi `--self-test` thoát `0` (`isolation`, `reset`, `isolation_after_reset` đều đạt) thì mới **báo nhóm**
+và chạy lượt mẫu độc đầu tiên (không `--benign`). Lỗi khôi phục → cờ `~/lab/.sandbox_dirty`: tự khôi
+phục snapshot bằng tay, chạy lại `--self-test`, rồi mới `rm ~/lab/.sandbox_dirty`.
+
+## 7. Bật Tầng 4 trên web (chỉ sau bước 6)
+
+`.env` của máy chạy Flask (chỉ khi `--self-test` đạt và nhóm đồng ý):
+
+```
+ANDROWALL_LAYER4_ENABLED=1
+ANDROWALL_LAYER4_COMMAND=["python","/app/web/layer4_connector.py"]
+LAYER4_DURATION=60
+LAYER4_DRIVER=monkey
+```
+
+Hạn chờ phía web tự tính theo thời lượng + driver (Monkey 60 s → 60 + 1120 + 240 + 60 = 1480 s, khoảng
+25 phút cho lượt tệ nhất), không còn cắt ở 180 s. Hạn này không tính thời gian xếp hàng ở gate: nếu bạn
+đang chạy tay một lượt khác, web có thể báo hết hạn dù gate vẫn chạy xong lượt đó. Các lần từ chối hiện trên thẻ Tầng 4 bằng lời (ví dụ "Sandbox chưa cách ly mạng").
+
+## 8. Thêm agent (sau cùng, dùng Ollama cục bộ)
+
+Trên máy Windows (hoặc máy nội bộ khác có GPU/CPU đủ):
+
+```powershell
+ollama pull qwen2.5:3b
+$env:OLLAMA_HOST = "0.0.0.0:11434"; ollama serve     # nghe cả trên Tailscale
+```
+
+Thêm vào `~/lab/layer4.env` (`http://` chỉ được chấp nhận với IP nội bộ/Tailscale 100.64.0.0/10/localhost):
+
+```
+L4_LLM_URL=http://<IP Tailscale máy chạy Ollama>:11434/v1
+L4_LLM_MODEL=qwen2.5:3b
+```
+
+Thứ tự thử: `--driver scripted` (không cần model) với app sạch → `--driver agent` với app sạch → mẫu lạ
+qua gate (`layer4_gate run 300 agent`). Trên web: `LAYER4_DRIVER=agent`. Model chỉ nhận **chữ trên màn hình**,
+không nhận APK hay log Frida; máy Android vẫn bị chặn mạng (Ollama do VM 101 gọi, không phải Android).
+
+## 9. Quay lại bản cũ
+
+```bash
+cp -p ~/lab/bak_20261123/run_sample.py ~/lab/bak_20261123/hooks.js ~/lab/bak_20261123/layer4_gate ~/lab/
+```

@@ -4,14 +4,36 @@ openai_compatible(): dung cho MOI may chu theo chuan /v1/chat/completions: Ollam
 server, LM Studio (cuc bo) hoac API dam may. Chi gui TEXT giao dien (khong gui APK, khong gui log
 Frida). Khoa API doc tu bien moi truong, khong in ra.
 """
+import ipaddress
 import json
 import os
+import urllib.parse
 import urllib.request
+
+# http:// chi cho may cuc bo / mang noi bo / Tailscale (100.64.0.0/10), vd Ollama
+# http://100.x.y.z:11434/v1. Moi dia chi khac phai la https://.
+TAILSCALE_NET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def check_base_url(base_url):
+    parts = urllib.parse.urlsplit(str(base_url))
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        raise ValueError("base_url phai co dang http(s)://may[:cong]/duong-dan, khong kem tai khoan")
+    if parts.scheme == "https":
+        return
+    host = parts.hostname
+    if host == "localhost":
+        return
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        raise ValueError("http:// chi dung voi dia chi IP noi bo; ten may phai dung https://") from None
+    if not (ip.is_loopback or ip.is_private or ip in TAILSCALE_NET) or ip.is_unspecified:
+        raise ValueError("http:// chi dung voi may cuc bo/mang noi bo/Tailscale")
 
 
 def openai_compatible(base_url, model, api_key_env=None, timeout=60, opener=urllib.request.urlopen):
-    if not base_url.startswith(("http://127.0.0.1", "http://localhost", "http://10.", "https://")):
-        raise ValueError("base_url phai la https:// hoac may cuc bo/mang noi bo")
+    check_base_url(base_url)
     key = os.environ.get(api_key_env, "") if api_key_env else ""
 
     def call(messages):

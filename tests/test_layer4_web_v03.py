@@ -1,0 +1,264 @@
+r"""Tang 4 phia web (v0.3): bo ket noi SSH, han chot hang doi, thong bao loi, model cho agent.
+
+Chay: .\venv\Scripts\python.exe -m unittest tests.test_layer4_web_v03
+Khong ket noi SSH that: subprocess.run luon la ban gia.
+"""
+import hashlib
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from web import layer4_connector as conn  # noqa: E402
+from web.layer4_jobs import (Layer4Jobs, Layer4ReportError, REPORT_STATUS_MESSAGES,  # noqa: E402
+                             CONNECTOR_EXIT_MESSAGES, JOB_MARGIN_S)
+from sandbox.models import check_base_url, openai_compatible  # noqa: E402
+
+
+def load_gate():
+    fake = types.ModuleType("fcntl")
+    fake.LOCK_EX, fake.LOCK_NB, fake.flock = 2, 4, lambda fd, op: None
+    with mock.patch.dict(sys.modules, {"fcntl": fake}):
+        loader = importlib.machinery.SourceFileLoader("aw_gate_web", str(ROOT / "sandbox" / "vm101" / "layer4_gate"))
+        spec = importlib.util.spec_from_loader("aw_gate_web", loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+    return mod
+
+
+GATE = load_gate()
+
+
+class ConnectorSettingsTests(unittest.TestCase):
+    def test_defaults(self):
+        self.assertEqual(conn.settings({}), (60, "monkey"))
+        self.assertEqual(conn.settings({"LAYER4_DRIVER": "  "}), (60, "monkey"))
+
+    def test_valid_values(self):
+        self.assertEqual(conn.settings({"LAYER4_DURATION": "10", "LAYER4_DRIVER": "agent"}), (10, "agent"))
+        self.assertEqual(conn.settings({"LAYER4_DURATION": "600", "LAYER4_DRIVER": "scripted"}), (600, "scripted"))
+
+    def test_invalid_values(self):
+        for env in ({"LAYER4_DURATION": "9"}, {"LAYER4_DURATION": "601"}, {"LAYER4_DURATION": "abc"},
+                    {"LAYER4_DURATION": "-5"}, {"LAYER4_DURATION": "60s"}, {"LAYER4_DRIVER": "shell"},
+                    {"LAYER4_DRIVER": "monkey;id"}, {"LAYER4_DRIVER": "Monkey"}):
+            with self.assertRaises(ValueError, msg=env):
+                conn.settings(env)
+
+    def test_drivers_and_limits_match_gate(self):
+        self.assertEqual(conn.DRIVERS, GATE.DRIVERS)
+        self.assertEqual((conn.MIN_DURATION, conn.MAX_DURATION), (GATE.MIN_DURATION, GATE.MAX_DURATION))
+
+    def test_budget_covers_gate_runner_timeout(self):
+        # bo ket noi khong duoc cat ngang mot luot ma cong van coi la hop le
+        for driver in conn.DRIVERS:
+            for duration in (10, 60, 600):
+                env = {"LAYER4_DURATION": str(duration), "LAYER4_DRIVER": driver}
+                self.assertGreater(conn.budget_s(env), GATE.runner_timeout(duration, driver), (driver, duration))
+
+
+class ConnectorMainTests(unittest.TestCase):
+    SHA = "a" * 64
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.key, self.hosts, self.apk = d / "id", d / "known_hosts", d / "s.apk"
+        for p in (self.key, self.hosts, self.apk):
+            p.write_bytes(b"x")
+        self.env = {"LAYER4_SSH_TARGET": "cherry@100.64.0.9"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def call(self, run, env=None, sha=None):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(conn, "KEY", str(self.key)), \
+                mock.patch.object(conn, "KNOWN_HOSTS", str(self.hosts)), \
+                mock.patch.object(conn.subprocess, "run", run), \
+                mock.patch.dict(os.environ, dict(self.env, **(env or {})), clear=True), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+            try:
+                conn.main([str(self.apk), sha or self.SHA])
+                code = 0
+            except SystemExit as e:
+                code = e.code
+        return code, out.getvalue(), err.getvalue()
+
+    def reply(self, report, **extra):
+        class P:
+            returncode = 0
+            stdout = json.dumps(dict({"gate_version": "0.3", "status": (report or {}).get("status"),
+                                      "report": report}, **extra)).encode()
+            stderr = b""
+        return P()
+
+    def test_command_has_driver_duration_and_strict_host_key(self):
+        seen = {}
+
+        def run(cmd, **kw):
+            seen["cmd"], seen["timeout"] = cmd, kw.get("timeout")
+            return self.reply({"layer": 4, "status": "completed", "sha256": self.SHA})
+        code, out, _ = self.call(run, {"LAYER4_DURATION": "120", "LAYER4_DRIVER": "agent"})
+        self.assertEqual(code, 0)
+        self.assertEqual(seen["cmd"][-1], "~/lab/layer4_gate run 120 agent")
+        self.assertIn("StrictHostKeyChecking=yes", seen["cmd"])
+        self.assertEqual(seen["timeout"], conn.budget_s({"LAYER4_DURATION": "120", "LAYER4_DRIVER": "agent"}))
+        self.assertEqual(json.loads(out)["status"], "completed")
+
+    def test_refusal_report_is_forwarded_with_exit_0(self):
+        code, out, _ = self.call(lambda cmd, **kw: self.reply(
+            {"layer": 4, "status": "isolation_failed", "sha256": self.SHA}))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["status"], "isolation_failed")
+
+    def test_ssh_timeout_exit_4(self):
+        def run(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+        code, _, err = self.call(run)
+        self.assertEqual(code, 4)
+        self.assertIn("han chot", err)
+
+    def test_bad_settings_exit_2_before_ssh(self):
+        run = mock.Mock()
+        for env in ({"LAYER4_DRIVER": "rm"}, {"LAYER4_DURATION": "5"}, {"LAYER4_SSH_TARGET": "root@x;id"}):
+            code, _, _ = self.call(run, env)
+            self.assertEqual(code, 2, env)
+        self.assertEqual(code, 2)
+        self.assertEqual(self.call(run, sha="ABC")[0], 2)
+        run.assert_not_called()
+
+    def test_gate_without_report_exit_3(self):
+        code, _, err = self.call(lambda cmd, **kw: self.reply(None, status="runner_timeout", note="killed"))
+        self.assertEqual(code, 3)
+        self.assertIn("runner_timeout", err)
+
+    def test_sha_mismatch_and_garbage_exit_4(self):
+        code, _, _ = self.call(lambda cmd, **kw: self.reply({"layer": 4, "status": "completed", "sha256": "b" * 64}))
+        self.assertEqual(code, 4)
+
+        class Junk:
+            returncode, stdout, stderr = 255, b"not json", b"Permission denied (publickey)"
+        code, _, err = self.call(lambda cmd, **kw: Junk())
+        self.assertEqual(code, 4)
+        self.assertIn("publickey", err)
+
+
+class JobsTests(unittest.TestCase):
+    def setUp(self):
+        f = tempfile.NamedTemporaryFile(suffix=".apk", delete=False)
+        f.write(b"PK apk")
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        self.path, self.sha = f.name, hashlib.sha256(b"PK apk").hexdigest()
+
+    def jobs(self, environ=None):
+        with mock.patch("web.layer4_jobs.threading.Thread"):
+            return Layer4Jobs('["connector"]', {}, environ=environ or {})
+
+    def run_with(self, returncode=0, stdout="", jobs=None):
+        class R:
+            pass
+        R.returncode, R.stdout = returncode, stdout
+        seen = {}
+
+        def run(cmd, **kw):
+            seen.update(kw, cmd=cmd)
+            return R()
+        with mock.patch("web.layer4_jobs.subprocess.run", run):
+            try:
+                return (jobs or self.jobs()).run(self.path, self.sha), seen
+            except Layer4ReportError as exc:
+                return str(exc), seen
+
+    def report(self, **kw):
+        rep = {"layer": 4, "status": "completed", "sha256": self.sha, "dynamic_available": 1,
+               "hooks_ready": True, "events": [], "event_count": 0, "truncated": False, "driver": "monkey"}
+        rep.update(kw)
+        return json.dumps(rep)
+
+    def test_timeout_follows_connector_budget(self):
+        for env in ({}, {"LAYER4_DURATION": "300", "LAYER4_DRIVER": "agent"}):
+            jobs = self.jobs(env)
+            self.assertEqual(jobs.timeout, conn.budget_s(env) + JOB_MARGIN_S)
+            _, seen = self.run_with(stdout=self.report(), jobs=jobs)
+            self.assertEqual(seen["timeout"], jobs.timeout)
+        self.assertGreater(self.jobs().timeout, 180)            # v0.2 cat ngang o 180 s
+
+    def test_bad_driver_is_invalid_config_only_when_enabled(self):
+        with self.assertRaises(ValueError):
+            self.jobs({"LAYER4_DRIVER": "bash"})
+        with mock.patch("web.layer4_jobs.threading.Thread"):
+            off = Layer4Jobs(None, {}, environ={"LAYER4_DRIVER": "bash"})  # tat: khong kiem, khong loi
+        self.assertIsNone(off.timeout)
+        self.assertIsNone(off.submit(self.path, self.sha))
+
+    def test_every_refusal_status_has_a_message(self):
+        for status in ("isolation_failed", "reset_unavailable", "sandbox_dirty", "device_unavailable",
+                       "driver_unavailable", "install_failed", "package_unknown", "not_launched", "hooks_failed"):
+            msg, _ = self.run_with(stdout=self.report(status=status))
+            self.assertEqual(msg, "%s (%s)" % (REPORT_STATUS_MESSAGES[status], status))
+        msg, _ = self.run_with(stdout=self.report(status="weird"))
+        self.assertEqual(msg, "Sandbox không hoàn tất lượt chạy.")
+
+    def test_connector_exit_codes(self):
+        for code, text in CONNECTOR_EXIT_MESSAGES.items():
+            self.assertEqual(self.run_with(returncode=code)[0], text)
+        self.assertEqual(self.run_with(returncode=9)[0], "Bộ kết nối sandbox trả lỗi.")
+
+    def test_completed_report_fields_are_bounded(self):
+        out, _ = self.run_with(stdout=self.report(
+            isolation={"status": "blocked", "probes": []}, reset={"status": "completed"},
+            monkey={"requested_events": 150, "events_injected": 150, "crashed": False, "anr": False,
+                    "timed_out": False, "exit": "<script>", "extra": "x"},
+            dropped_files=[{"path": "/data/data/p/" + "a" * 500, "yara": ["R%d" % i for i in range(30)]}] * 25
+            + ["not a dict"],
+            limitations=["l" * 1000] * 20))
+        r = out["report"]
+        self.assertEqual((r["isolation"], r["reset"]), ("blocked", "completed"))
+        self.assertEqual(set(r["monkey"]), {"requested_events", "events_injected", "crashed", "anr", "timed_out"})
+        self.assertEqual(len(r["dropped_files"]), 20)
+        self.assertEqual(len(r["dropped_files"][0]["path"]), 300)
+        self.assertEqual(len(r["dropped_files"][0]["yara"]), 10)
+        self.assertEqual(len(r["limitations"]), 12)
+        self.assertEqual(len(r["limitations"][0]), 300)
+        json.dumps(out, ensure_ascii=False)
+
+    def test_completed_report_without_new_fields(self):
+        out, _ = self.run_with(stdout=self.report())                # bao cao v0.2 van doc duoc
+        self.assertEqual(out["status"], "completed")
+        self.assertEqual((out["report"]["isolation"], out["report"]["monkey"], out["report"]["dropped_files"]),
+                         ("", None, []))
+
+
+class ModelUrlTests(unittest.TestCase):
+    def test_allowed(self):
+        for url in ("http://127.0.0.1:11434/v1", "http://localhost:11434/v1", "http://10.10.10.1:11434/v1",
+                    "http://192.168.1.20:11434/v1", "http://172.16.0.5/v1", "http://100.101.102.103:11434/v1",
+                    "https://api.example.com/v1"):
+            check_base_url(url)
+
+    def test_rejected(self):
+        for url in ("http://8.8.8.8/v1", "http://evil.example.com/v1", "http://127.0.0.1.evil.com/v1",
+                    "http://10.0.0.1@evil.com/v1", "http://user:pw@127.0.0.1/v1", "ftp://127.0.0.1/",
+                    "http://0.0.0.0:11434/v1", "http://100.128.0.1/v1", "file:///etc/passwd", "", "127.0.0.1:11434"):
+            with self.assertRaises(ValueError, msg=url):
+                check_base_url(url)
+            with self.assertRaises(ValueError, msg=url):
+                openai_compatible(url, "m")
+
+
+if __name__ == "__main__":
+    unittest.main()

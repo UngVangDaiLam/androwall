@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AndroWall Layer 4 gate v0.2 - the only entry point the web app may call.
+"""AndroWall Layer 4 gate v0.3 - the only entry point the web app may call.
 
   ssh cherry@VM101 '~/lab/layer4_gate run 60' < sample.apk  > result.json
   ssh cherry@VM101 '~/lab/layer4_gate run 300 agent' < sample.apk  > result.json
@@ -17,6 +17,13 @@ One sample at a time: a file lock makes concurrent callers wait in line.
 The request comes from argv, or from SSH_ORIGINAL_COMMAND when this script is
 the forced command= of an authorized_keys line. Nothing from the request is
 ever passed to a shell.
+
+v0.3: every sample from the web is treated as UNKNOWN (no --benign). run_sample.py v0.3
+refuses to install it unless Android egress is verified blocked and a snapshot reset is
+configured (report status isolation_failed / reset_unavailable / sandbox_dirty).
+Runner settings come from ~/lab/layer4.env (KEY=VALUE lines, only the keys in ENV_KEYS):
+L4_RESET_COMMAND, L4_EGRESS_PROBES, L4_DEVICE, and for the agent driver L4_LLM_URL /
+L4_LLM_MODEL / L4_LLM_KEY_ENV (e.g. a local Ollama: http://<ip>:11434/v1).
 """
 import fcntl
 import json
@@ -28,13 +35,17 @@ import subprocess
 import sys
 import time
 
-GATE_VERSION = '0.2'
+GATE_VERSION = '0.3'
 LAB = os.path.expanduser('~/lab')
 PY = os.path.expanduser('~/lab-venv/bin/python')
 RUNNER = os.path.join(LAB, 'run_sample.py')
 REPORTS = os.path.join(LAB, 'reports')
 INCOMING = os.path.join(LAB, 'incoming')
 LOCK = os.path.join(LAB, '.layer4.lock')
+ENV_FILE = os.path.join(LAB, 'layer4.env')
+ENV_KEYS = ('L4_RESET_COMMAND', 'L4_EGRESS_PROBES', 'L4_DEVICE', 'L4_LLM_URL', 'L4_LLM_MODEL',
+            'L4_LLM_KEY_ENV')
+MAX_ENV_VALUE = 2000
 MAX_APK_BYTES = 300 * 1024 * 1024
 MAX_REPORT_BYTES = 20 * 1024 * 1024
 MIN_DURATION, MAX_DURATION = 10, 600
@@ -45,11 +56,15 @@ DRIVERS = ('monkey', 'agent', 'scripted')
 # + BEFORE/AFTER snapshot (4 adb calls each, <= 30 s per call) + collect/YARA (budget 150 s)
 # + force-stop/uninstall. Agent/scripted add: the last step may overrun the deadline
 # (model call <= 60 s + adb calls) and frida stop (<= 13 s).
-RUNNER_EXTRA_S = {'monkey': 600, 'agent': 900, 'scripted': 900}
-# Until VM 101's outbound traffic is locked down, every run is declared benign:
-# only known-clean apps may be submitted. Change this together with the
-# default-route check of run_sample.py, not alone.
-RUNNER_FLAGS = ['--benign']
+# v0.3 adds the isolation probes (<= 8 x 20 s) and the snapshot reset (<= 300 s + 60 s for
+# the device to come back as root).
+ISOLATION_RESET_S = 160 + 360
+RUNNER_EXTRA_S = {'monkey': 600 + ISOLATION_RESET_S, 'agent': 900 + ISOLATION_RESET_S,
+                  'scripted': 900 + ISOLATION_RESET_S}
+DIRTY_FLAG = os.path.join(LAB, '.sandbox_dirty')
+# No --benign: the web cannot vouch for an upload. run_sample.py decides from its own
+# isolation check (from inside Android) whether the sample may run at all.
+RUNNER_FLAGS = []
 
 
 def reply(code, status, note=None, **extra):
@@ -117,15 +132,49 @@ def wait_for_lock():
             time.sleep(2)
 
 
+def mark_dirty(reason, path=None):
+    try:
+        with open(DIRTY_FLAG if path is None else path, 'w') as f:
+            f.write('%s gate: %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%S%z'), reason))
+    except OSError:
+        pass
+
+
 def runner_timeout(duration, driver):
     return duration + RUNNER_EXTRA_S[driver]
 
 
+def load_env_file(path=None):
+    """KEY=VALUE settings for the runner; unknown keys and odd lines are ignored."""
+    path = ENV_FILE if path is None else path
+    env = {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            lines = f.read(64 * 1024).splitlines()
+    except OSError:
+        return env
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        key, value = key.strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        if key in ENV_KEYS and value and len(value) <= MAX_ENV_VALUE and '\0' not in value:
+            env[key] = value
+    return env
+
+
 def run_runner(apk, duration, driver='monkey'):
     cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration), '--driver', driver]
+    env = dict(os.environ)
+    for key in ENV_KEYS:                 # only the env file decides these, not the caller
+        env.pop(key, None)
+    env.update(load_env_file())
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True, errors='replace',
-                         start_new_session=True)
+                         start_new_session=True, env=env)
     try:
         out, _ = p.communicate(timeout=runner_timeout(duration, driver))
         return p.returncode, out, False
@@ -172,8 +221,11 @@ def main():
         tail = out[-2000:]
         rep, err = load_report(out)
         if timed_out:
+            # killed mid-run: the sample may still be on the device and no reset ran
+            mark_dirty('runner killed after %d s' % runner_timeout(duration, driver))
             reply(3, 'runner_timeout', 'runner killed after %d s; the app may still be '
-                  'installed on the device' % runner_timeout(duration, driver),
+                  'installed on the device; sandbox marked dirty until reset by hand'
+                  % runner_timeout(duration, driver),
                   queue_wait_s=waited, runner_exit=rc, runner_tail=tail)
         if rep is None:
             reply(3, 'runner_error', err, queue_wait_s=waited, runner_exit=rc,

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""AndroWall Layer 4 - dynamic runner v0.2 (Monkey / agent / scripted + fixed Frida hooks
-+ YARA on files the app drops at run time).
+"""AndroWall Layer 4 - dynamic runner v0.3 (Monkey / agent / scripted + fixed Frida hooks
++ YARA on files the app drops at run time + isolation check and snapshot reset).
 
 Usage:
   ~/lab-venv/bin/python ~/lab/run_sample.py APK --benign [--duration 60] [--driver monkey]
@@ -10,13 +10,23 @@ Usage:
                       --model / L4_LLM_MODEL, --api-key-env / L4_LLM_KEY_ENV). The model sees
                       screen text only, never the APK or the Frida log.
 For agent/scripted, --duration is the agent's total deadline (seconds).
-Without --benign the runner refuses to start while this machine has a default
-route (a way out to the Internet / LAN).
+
+Isolation (v0.3). Without --benign (= every sample from the web) the runner only installs
+the APK when ALL of these hold, otherwise it writes a report with a refusal status:
+  - no ~/lab/.sandbox_dirty flag (a previous reset failed)          else sandbox_dirty
+  - L4_RESET_COMMAND is set (JSON array, e.g. reverts the Android
+    VM snapshot); it runs after the sample, success is checked      else reset_unavailable
+  - from INSIDE Android, every egress probe (L4_EGRESS_PROBES,
+    "ip:port,..."; IP literals, no DNS) fails over TCP and ICMP     else isolation_failed
+A reset that fails sets ~/lab/.sandbox_dirty: every later run is refused until an
+operator restores the snapshot by hand and deletes the flag.
+The VM's own default route is only recorded (host_default_route): VM 101 needs a route
+for Tailscale; what must be cut is the Android device's way out.
 
 Order of one run (tests/test_run_sample.py checks it):
-  install (-g only for monkey) -> snapshot BEFORE (installed, not yet opened)
+  [isolation check] -> install (-g only for monkey) -> snapshot BEFORE (installed, not yet opened)
   -> frida (spawn gating) -> launch -> driver -> stop frida -> logcat -> parse hook log
-  -> force-stop -> snapshot AFTER -> collect + YARA -> uninstall
+  -> force-stop -> snapshot AFTER -> collect + YARA -> uninstall -> [reset]
 Uninstalling deletes /data/data/<pkg>, so the AFTER snapshot and collect() always run
 first, also when the app did not launch. Pulled files are only read, hashed and
 YARA-scanned; they are never executed. Needs ~/lab/sandbox (copy of the repo's
@@ -24,8 +34,10 @@ sandbox/ package) and ~/lab/rules/layer2.yar (copy of scanner/rules/layer2.yar).
 """
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -39,8 +51,16 @@ HOOKS = os.path.join(LAB, 'hooks.js')
 RULES = os.path.join(LAB, 'rules', 'layer2.yar')
 DEVICE = os.environ.get('L4_DEVICE', '10.10.10.106:5555')
 FRIDA_SERVER = '/data/local/tmp/frida-server'
-VERSION = '0.2'
+VERSION = '0.3'
 DRIVERS = ('monkey', 'agent', 'scripted')
+DIRTY_FLAG_NAME = '.sandbox_dirty'
+# Egress probes from inside Android: public resolvers on ports that are always open, so a
+# probe that fails means the path is cut (not that the service is down).
+DEFAULT_PROBES = ('1.1.1.1:443', '8.8.8.8:53', '9.9.9.9:443')
+PROBE_RE = re.compile(r'(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})')
+MAX_PROBES = 8
+RESET_TIMEOUT_S = 300
+DEVICE_BACK_TRIES = 20
 # Agent: frida must outlive the agent. The deadline is checked between steps, so one step
 # that started just before it (model call <= 60 s + a few adb calls <= 30 s each) may overrun.
 AGENT_FRIDA_MARGIN_S = 240
@@ -84,6 +104,7 @@ def packages():
 
 
 def prepare_device():
+    """Root adb + frida-server. Returns None when ready, else a short reason."""
     sh(['adb', 'connect', DEVICE])
     rc, out = adb('shell', 'id')
     if 'uid=0' not in out:
@@ -92,12 +113,108 @@ def prepare_device():
         sh(['adb', 'connect', DEVICE])
         rc, out = adb('shell', 'id')
     if 'uid=0' not in out:
-        sys.exit('ERROR: no root adb shell on ' + DEVICE + ': ' + out.strip())
+        return 'no root adb shell on %s: %s' % (DEVICE, out.strip()[-200:])
     rc, out = adb('shell', 'pidof frida-server')
     if not out.strip():
         adb('shell', FRIDA_SERVER + ' -D')
         time.sleep(2)
     adb('forward', 'tcp:27042', 'tcp:27042')
+    return None
+
+
+def egress_probes(raw=None):
+    """[(ip, port)] from L4_EGRESS_PROBES or the defaults. Raises ValueError on bad input."""
+    raw = os.environ.get('L4_EGRESS_PROBES') if raw is None else raw
+    items = [x.strip() for x in raw.split(',')] if raw else list(DEFAULT_PROBES)
+    if not items or len(items) > MAX_PROBES:
+        raise ValueError('need 1..%d probes' % MAX_PROBES)
+    probes = []
+    for item in items:
+        m = PROBE_RE.fullmatch(item)
+        if not m:
+            raise ValueError('probe must be ip:port')
+        ip = str(ipaddress.IPv4Address(m.group(1)))      # rejects 999.1.1.1
+        port = int(m.group(2))
+        if not 1 <= port <= 65535:
+            raise ValueError('probe port out of range')
+        probes.append((ip, port))
+    return probes
+
+
+def _exit_code(out, name):
+    m = re.search(r'^%s=(\d+)\s*$' % name, out, re.M)
+    return int(m.group(1)) if m else None
+
+
+def check_egress(probes):
+    """Try every probe from INSIDE Android (TCP via toybox nc, then ICMP).
+    'open'    : at least one probe got through;
+    'blocked' : every probe was really attempted (tool present, adb answered) and failed;
+    'unknown' : anything else - never treated as isolated."""
+    results = []
+    for ip, port in probes:          # ip/port are validated literals, safe in the device shell
+        rc, out = adb('shell', 'toybox nc -w 3 %s %d </dev/null >/dev/null 2>&1; echo NC=$?; '
+                      'ping -c 1 -W 2 %s >/dev/null 2>&1; echo PING=$?' % (ip, port, ip), timeout=20)
+        results.append({'target': '%s:%d' % (ip, port), 'tcp_exit': _exit_code(out, 'NC'),
+                        'icmp_exit': _exit_code(out, 'PING')})
+    if any(r['tcp_exit'] == 0 or r['icmp_exit'] == 0 for r in results):
+        status = 'open'
+    elif all(r['tcp_exit'] not in (None, 127) for r in results):
+        status = 'blocked'
+    else:
+        status = 'unknown'
+    return {'status': status, 'probes': results}
+
+
+def reset_command(raw=None):
+    """L4_RESET_COMMAND as an argv list, or None when unset. Raises ValueError on bad input."""
+    raw = os.environ.get('L4_RESET_COMMAND') if raw is None else raw
+    if not raw or not raw.strip():
+        return None
+    cmd = json.loads(raw)
+    if (not isinstance(cmd, list) or not cmd
+            or any(not isinstance(x, str) or not x or '\0' in x for x in cmd)):
+        raise ValueError('L4_RESET_COMMAND must be a JSON array of strings')
+    return cmd
+
+
+def run_reset(cmd, baseline):
+    """Run the reset command, then check the device answers as root and its third-party
+    packages are exactly the ones present before install (the sample, and anything it
+    installed, is gone)."""
+    rc, out = sh(cmd, timeout=RESET_TIMEOUT_S)
+    if rc != 0:
+        return {'status': 'failed', 'reason': 'reset command exit %d' % rc, 'tail': out[-300:]}
+    for _ in range(DEVICE_BACK_TRIES):
+        sh(['adb', 'connect', DEVICE])
+        rc, out = adb('shell', 'id')
+        if 'uid=0' in out:
+            break
+        time.sleep(3)
+    else:
+        return {'status': 'failed', 'reason': 'device did not come back as root after reset'}
+    if baseline is not None:
+        left = sorted(packages() - baseline)
+        if left:
+            return {'status': 'failed', 'reason': 'packages left after reset: %s'
+                    % ', '.join(p[:80] for p in left[:5])}
+    return {'status': 'completed'}
+
+
+def monkey_summary(rc, out, requested):
+    m = re.search(r'Events injected:\s*(\d+)', out)
+    injected = int(m.group(1)) if m else None
+    return {'exit': rc, 'requested_events': requested, 'events_injected': injected,
+            'crashed': '// CRASH' in out, 'anr': '// NOT RESPONDING' in out,
+            'aborted': 'Monkey aborted' in out, 'timed_out': rc == 124}
+
+
+def file_sha256(path):
+    try:
+        with open(path, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
 
 
 def parse_log(text):
@@ -215,9 +332,45 @@ def scan_dropped(dev, pkg, before, before_err, events, report, out_dir):
     report['dropped_scan'] = scan
 
 
+def self_test():
+    """Checks everything an unknown sample needs, without installing any APK.
+    The egress check runs again after the reset: a snapshot revert may also restore a
+    network setting that the isolation depends on."""
+    result = {'version': VERSION, 'host_default_route': has_default_route(),
+              'sandbox_dirty': os.path.exists(os.path.join(LAB, DIRTY_FLAG_NAME)),
+              'isolation': None, 'reset': None, 'isolation_after_reset': None}
+    try:
+        probes = egress_probes()
+    except ValueError as exc:
+        probes, result['isolation'] = None, {'status': 'invalid', 'error': str(exc)}
+    try:
+        cmd = reset_command()
+    except ValueError as exc:
+        cmd, result['reset'] = None, {'status': 'invalid', 'error': str(exc)}
+    err = prepare_device()
+    if err:
+        result['device'] = err
+    else:
+        if probes:
+            result['isolation'] = check_egress(probes)
+        if cmd:
+            result['reset'] = run_reset(cmd, packages())
+            if probes:
+                result['isolation_after_reset'] = check_egress(probes)
+        elif result['reset'] is None:
+            result['reset'] = {'status': 'not_configured'}
+    ready = (not err and not result['sandbox_dirty']
+             and (result['isolation'] or {}).get('status') == 'blocked'
+             and (result['reset'] or {}).get('status') == 'completed'
+             and (result['isolation_after_reset'] or {}).get('status') == 'blocked')
+    result['ready_for_unknown_samples'] = ready
+    print(json.dumps(result, indent=1, ensure_ascii=True))
+    return 0 if ready else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('apk')
+    ap.add_argument('apk', nargs='?')
     ap.add_argument('--benign', action='store_true',
                     help='sample is known clean; allow running while online')
     ap.add_argument('--duration', type=int, default=60,
@@ -232,17 +385,23 @@ def main(argv=None):
     ap.add_argument('--package', default=None)
     ap.add_argument('--seed', type=int, default=42)
     ap.add_argument('--keep', action='store_true', help='do not uninstall afterwards')
+    ap.add_argument('--self-test', action='store_true',
+                    help='no APK: check Android egress, run the snapshot reset, check egress again; '
+                         'print JSON; exit 0 only if unknown samples would be allowed')
     a = ap.parse_args(argv)
+    if a.self_test:
+        sys.exit(self_test())
+    if not a.apk:
+        ap.error('the APK path is required (or use --self-test)')
     if not 1 <= a.min_steps <= a.steps <= 200:
         ap.error('need 1 <= --min-steps <= --steps <= 200')
     if a.duration < 1:
         ap.error('--duration must be >= 1')
+    if a.keep and not a.benign:
+        ap.error('--keep is only allowed with --benign (an unknown sample must be reset)')
 
     if not os.path.isfile(a.apk):
         sys.exit('ERROR: no such file: ' + a.apk)
-    if not a.benign and has_default_route():
-        sys.exit('REFUSED: this machine still has a default route. Cut the outside '
-                 'network first, or pass --benign for a known-clean app.')
 
     with open(a.apk, 'rb') as f:
         sha = hashlib.sha256(f.read()).hexdigest()
@@ -255,17 +414,57 @@ def main(argv=None):
               'host_start': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'status': 'error',
               'dynamic_available': 0, 'hooks_ready': False, 'events': [], 'event_count': 0,
               'truncated': False, 'dropped_files': [], 'dropped_scan': None,
-              'agent_trace': None, 'limitations': []}
+              'agent_trace': None, 'monkey': None, 'isolation': None, 'reset': None,
+              'host_default_route': has_default_route(),
+              'yara_rules_sha256': file_sha256(RULES), 'limitations': []}
+    # touched: the APK may be on the device -> finish() must reset (when configured)
+    state = {'touched': False, 'baseline': None, 'reset_cmd': None}
+    dirty_flag = os.path.join(LAB, DIRTY_FLAG_NAME)
 
     def finish(status, note=None):
-        report['status'] = status
         if note:
             report['limitations'].append(note)
+        if state['touched'] and not a.keep:
+            if state['reset_cmd'] is None:
+                report['reset'] = {'status': 'not_configured'}
+            else:
+                res = run_reset(state['reset_cmd'], state['baseline'])
+                report['reset'] = res
+                if res['status'] != 'completed':
+                    try:
+                        with open(dirty_flag, 'w') as f:
+                            f.write('%s %s %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%S%z'), sha,
+                                                    res.get('reason')))
+                    except OSError:
+                        pass
+                    report['limitations'].append(
+                        'sandbox reset failed (%s): later runs are refused until an operator '
+                        'restores the snapshot and deletes %s' % (res.get('reason'), DIRTY_FLAG_NAME))
+        report['status'] = status
         with open(os.path.join(out_dir, 'report.json'), 'w') as f:
             json.dump(report, f, indent=1, ensure_ascii=True)
         print('STATUS', status, '| dynamic_available', report['dynamic_available'])
         print('REPORT', os.path.join(out_dir, 'report.json'))
         sys.exit(0 if status == 'completed' else 1)
+
+    if os.path.exists(dirty_flag):
+        finish('sandbox_dirty', 'a previous reset failed; restore the snapshot by hand, then '
+               'delete %s' % DIRTY_FLAG_NAME)
+    try:
+        state['reset_cmd'] = reset_command()
+    except ValueError as exc:
+        if not a.benign:
+            finish('reset_unavailable', 'L4_RESET_COMMAND invalid: %s' % exc)
+        report['limitations'].append('L4_RESET_COMMAND invalid, no reset: %s' % exc)
+    if not a.benign and state['reset_cmd'] is None:
+        finish('reset_unavailable', 'unknown sample refused: L4_RESET_COMMAND (snapshot '
+               'revert) is not configured')
+    try:
+        probes = egress_probes()
+    except ValueError as exc:
+        probes = None
+        if not a.benign:
+            finish('isolation_failed', 'L4_EGRESS_PROBES invalid: %s' % exc)
 
     try:                                   # fail before installing anything
         import sandbox.adb, sandbox.agent, sandbox.dropped_files  # noqa: F401
@@ -278,8 +477,19 @@ def main(argv=None):
         except (OSError, ValueError) as exc:
             finish('driver_unavailable', '%s driver not usable: %s' % (a.driver, type(exc).__name__))
 
-    prepare_device()
+    err = prepare_device()
+    if err:
+        finish('device_unavailable', err)
+    if probes:
+        report['isolation'] = check_egress(probes)
+    if not a.benign and (report['isolation'] or {}).get('status') != 'blocked':
+        finish('isolation_failed', 'unknown sample refused: egress from Android is %s '
+               '(must be blocked for every probe)' % (report['isolation'] or {}).get('status'))
+    if a.benign and (report['isolation'] or {}).get('status') != 'blocked':
+        report['limitations'].append('run with --benign while Android egress is %s'
+                                     % (report['isolation'] or {}).get('status'))
     before_pkgs = packages()
+    state['baseline'], state['touched'] = before_pkgs, True
     # -g pre-grants every runtime permission: fine for Monkey (it cannot answer dialogs);
     # the agent must meet the permission dialogs and grant them like a user would.
     install = ['install', '-r'] + (['-g'] if a.driver == 'monkey' else []) + [a.apk]
@@ -326,9 +536,17 @@ def main(argv=None):
             fr.wait()
         elif a.driver == 'monkey':
             count = max(10, a.duration * 1000 // 400)
-            adb('shell', 'monkey', '-p', pkg, '--throttle', '400', '--pct-syskeys', '0',
-                '--ignore-crashes', '--ignore-timeouts', '--ignore-security-exceptions',
-                '-s', str(a.seed), str(count), timeout=a.duration + 5)
+            rc, out = adb('shell', 'monkey', '-p', pkg, '--throttle', '400', '--pct-syskeys', '0',
+                          '--ignore-crashes', '--ignore-timeouts', '--ignore-security-exceptions',
+                          '-s', str(a.seed), str(count), timeout=a.duration + 5)
+            report['monkey'] = monkey_summary(rc, out, count)
+            if report['monkey']['crashed'] or report['monkey']['anr']:
+                report['limitations'].append('the app crashed or stopped responding under Monkey; '
+                                             'behaviour after that point was not observed')
+            injected = report['monkey']['events_injected']
+            if injected is None or injected < count:
+                report['limitations'].append('Monkey injected %s of %d planned events (cut by the '
+                                             'time limit or aborted)' % (injected, count))
             try:
                 fr.wait(timeout=a.duration + 60)
             except subprocess.TimeoutExpired:
