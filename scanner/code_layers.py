@@ -298,7 +298,8 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
         technique = finding.get('technique', finding['rule_id'])
         if technique == 'loader_with_encoding':
             technique = 'dynamic_dex'
-        totals[technique] = max(totals.get(technique, 0), weight * factor)
+        if not finding.get("display_only"):  # luat YARA chi hien thi: van liet ke, khong cong diem
+            totals[technique] = max(totals.get(technique, 0), weight * factor)
         counts[finding["origin"]] += 1
         if len(target) < MAX_FINDINGS:
             target.append(finding)

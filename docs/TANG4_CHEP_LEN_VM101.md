@@ -68,7 +68,7 @@ a5baa1b7ff94334aff3261f2cf2f3f4e829cc9dfb6fa7e3d6cae8a3f4147a744  sandbox/adb.py
 881ce7afeed69479e3362e95739bee19545c516183ff8427675ffca1d6782320  sandbox/models.py
 1555c1fedce1ff81e55a395aabbb9ff9ad44f3a091d7606970e71516e0304b14  sandbox/ui_tree.py
 ba9595a7cac4f3b62aac5ff81ba8ead521ab4e9619d1c65c54ab757fb74a916c  sandbox/run_agent.py
-2467564ac63f39d1bc1820290558591fb154f9b8b4028f3f4af31db198d06fa0  rules/layer2.yar
+7770f2215cb39409535b9b92a99c391a534318ea81d073ee099ae3b8709bdb68  rules/layer2.yar
 EOF
 ~/lab-venv/bin/python -c "import yara; print(yara.__version__)" || ~/lab-venv/bin/python -m pip install yara-python
 ```

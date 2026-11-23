@@ -162,7 +162,9 @@ class ArtifactTests(unittest.TestCase):
 
     def test_scans_uncompressed_members_not_zip_container(self):
         self.write_zip({'AndroidManifest.xml': b'fixture', 'classes.dex': b'dex\n035\0Ldalvik/system/DexClassLoader;Ljava/lang/reflect/Method;',
-                        'assets/renamed.png': b'dex\n035\0payload', 'lib/arm64-v8a/libx.so': b'\x7fELFdlopen dlsym'})
+                        # Native_Dynamic_Linker da bo (24/11): dung luat ELF con hieu luc de kiem tep .so duoc quet.
+                        'assets/renamed.png': b'dex\n035\0payload',
+                        'lib/arm64-v8a/libx.so': b'\x7fELF TracerPid ptrace /proc/self/status'})
         report = scan_artifacts(self.path)
         self.assertEqual(report['yara_status'], 'completed')
         self.assertEqual(report['counts']['yara_matches'], 2)
@@ -171,7 +173,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertTrue(any(f['matches'][0]['offset'] >= 0 for f in report['findings']))
 
     def test_native_magic_required_not_just_extension(self):
-        self.write_zip({'lib/x.so': b'dlopen dlsym'})
+        self.write_zip({'lib/x.so': b'TracerPid ptrace /proc/self/status'})
         self.assertFalse(scan_artifacts(self.path)['findings'])
 
     def test_dex_entropy_is_reported_as_indicator(self):

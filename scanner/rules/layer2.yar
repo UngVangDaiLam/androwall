@@ -25,17 +25,8 @@ rule DEX_Cipher_Base64 {
         uint32(0) == 0x0a786564 and $cipher and 1 of ($base64*)
 }
 
-rule Native_Dynamic_Linker {
-    meta:
-        title = "Thư viện native có chỉ báo liên kết động"
-        severity = "info"
-        technique = "native_loading"
-    strings:
-        $open = "dlopen" ascii
-        $symbol = "dlsym" ascii
-    condition:
-        uint32(0) == 0x464c457f and $open and $symbol
-}
+// Native_Dynamic_Linker (dlopen + dlsym) da bo 24/11/2026: khop 18/75 app sach, chi 14/118 app doc
+// (moi thu vien native deu dung). Nap native van duoc bao boi native_loading (Tang 2) va Native_DEX_Loader.
 
 rule Native_DEX_Loader {
     meta:
@@ -130,9 +121,11 @@ rule DEX_Telegram_Bot_API {
         uint32(0) == 0x0a786564 and $bot
 }
 
+// Do may ao tach 2 muc (24/11/2026). Ca 5/75 app sach khop ban cu deu la app tai chinh (SDK chong gian lan);
+// $f/$g/$h gap o 0-1/75 sach nhung 4-8/118 doc. Ban manh: tinh diem. Ban yeu: chi hien thi (display_only).
 rule DEX_Emulator_Checks {
     meta:
-        title = "DEX kiểm tra nhiều dấu hiệu máy ảo/giả lập"
+        title = "DEX kiểm tra nhiều dấu hiệu máy ảo/giả lập (có dấu hiệu QEMU chuyên sâu)"
         severity = "info"
         technique = "anti_analysis"
     strings:
@@ -145,7 +138,26 @@ rule DEX_Emulator_Checks {
         $g = "/system/lib/libc_malloc_debug_qemu.so" ascii
         $h = "generic_x86" ascii
     condition:
-        uint32(0) == 0x0a786564 and 3 of them
+        uint32(0) == 0x0a786564 and 3 of them and 1 of ($f, $g, $h)
+}
+
+rule DEX_Emulator_Checks_Weak {
+    meta:
+        title = "DEX có vài dấu hiệu dò máy ảo (thường gặp ở SDK chống gian lận; chỉ hiển thị, không tính điểm)"
+        severity = "info"
+        technique = "anti_analysis_weak"
+        display_only = true
+    strings:
+        $a = "goldfish" ascii
+        $b = "ranchu" ascii
+        $c = "init.svc.qemud" ascii
+        $d = "ro.kernel.qemu" ascii
+        $e = "genymotion" ascii nocase
+        $f = "/dev/socket/qemud" ascii
+        $g = "/system/lib/libc_malloc_debug_qemu.so" ascii
+        $h = "generic_x86" ascii
+    condition:
+        uint32(0) == 0x0a786564 and 3 of them and not ($f or $g or $h)
 }
 
 rule Frida_Detection {
