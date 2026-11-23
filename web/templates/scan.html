@@ -63,6 +63,8 @@
     </div>
 </div>
 
+<script src="{{ url_for('static', filename='js/evidence_network.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analysis_journey.js') }}"></script>
 <script>
 // Chuyển giữa APK / CSV và xử lý kéo-thả file
 (function () {
@@ -163,6 +165,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     async function scanFile(file, endpoint, type) {
+        if (window._scanInFlight) return;
+        window._scanInFlight = true;
+        document.getElementById('apkScanBtn').disabled = true;
+        document.getElementById('csvScanBtn').disabled = true;
+        window._evidenceNetwork?.destroy();
+        window._evidenceNetwork = null;
         const resultDiv = document.getElementById('resultContainer');
         const isApk = type === 'apk';
 
@@ -274,11 +282,14 @@ document.addEventListener('DOMContentLoaded', function() {
             const resultDiv = document.getElementById('resultContainer');
             resultDiv.innerHTML = `
                 <div class="callout callout--danger">
-                    <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Không kết nối được máy chủ</h3>
+                    <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Phân tích bị gián đoạn</h3>
                     <p class="mb-2">${escapeHtml(err.message)}</p>
                     <p class="text-muted small mb-0">Kiểm tra xem Flask còn đang chạy không rồi thử lại.</p>
                 </div>`;
         } finally {
+            window._scanInFlight = false;
+            document.getElementById('apkScanBtn').disabled = false;
+            document.getElementById('csvScanBtn').disabled = false;
             clearInterval(clock);
             if (livePoll) clearInterval(livePoll);
         }
@@ -341,6 +352,18 @@ document.addEventListener('DOMContentLoaded', function() {
         resultDiv.innerHTML = html;
     }
 
+    // Nhóm tệp trong APK (apk_inventory) + nhánh bằng chứng Tầng 2/3 + mạng bằng chứng (của An),
+    // dựng lại từ báo cáo đã nhận; không gửi thêm yêu cầu, không chạy APK.
+    function mountEvidenceViews(report) {
+        window._evidenceNetwork?.destroy();
+        window._evidenceNetwork = null;
+        const host = document.getElementById('evidenceViews');
+        if (!host || !window.AnalysisJourney) { if (host) host.remove(); return; }
+        const controller = AnalysisJourney.attach(host, { name: report.filename || 'APK' });
+        controller.complete(report);
+        window._evidenceNetwork = controller;
+    }
+
     function displayApkResult(data) {
         const layer4TaskId = data.layer4_task_id;
         const layer4Info = data.layer4 || null;
@@ -390,6 +413,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let html = `
             ${timeline.length ? `<div class="mb-4">${ProcessFlow.renderShell('resultFlow', 'Quá trình xử lý — bấm từng bước để xem chi tiết')}</div>` : ''}
+            <div class="mb-4" id="evidenceViews">
+                <details class="journey-fold">
+                    <summary><span>Danh sách nhóm của APK và nhánh bằng chứng</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                    <section class="journey-adaptive" aria-label="Các nhánh phân tích của APK"></section>
+                </details>
+                <details class="journey-fold" id="journeyInspectorFold">
+                    <summary><span>Thông tin nhánh đang chọn</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                    <section class="journey-inspector" id="journeyInspector" aria-label="Chi tiết nhánh bằng chứng"></section>
+                </details>
+                <details class="journey-fold network-fold">
+                    <summary><span>Mạng bằng chứng · kiểu Obsidian</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                    <section class="evidence-network" aria-label="Mạng bằng chứng của APK đang quét"></section>
+                </details>
+            </div>
             <section class="verdict verdict--${tone} mb-4">
                 <div class="verdict-main">
                     <div class="verdict-icon">${data.icon || '🤖'}</div>
@@ -661,6 +698,7 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>`;
 
         document.getElementById('resultContainer').innerHTML = html;
+        mountEvidenceViews(data);
         const resultFlowEl = document.getElementById('resultFlow');
         window._resultFlow = resultFlowEl
             ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4'] : [],

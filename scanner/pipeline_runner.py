@@ -100,7 +100,7 @@ def _analyze_in_worker(path, filename):
     _emit_worker_progress("preflight_started", "Đang kiểm tra cấu trúc và giới hạn tệp APK",
                           "preflight", None, "started")
     try:
-        preflight(path)
+        inventory = preflight(path)
     except Exception as exc:
         _emit_worker_progress("preflight_failed", "APK không vượt qua kiểm tra đầu vào",
                               "preflight", None, "failed", error_type=type(exc).__name__)
@@ -152,6 +152,7 @@ def _analyze_in_worker(path, filename):
                               **facts)
     _emit_worker_progress("layers_completed", "Tầng 2 và Tầng 3 đã hoàn tất đối chiếu bằng chứng")
     result["deep"] = deep
+    result["apk_inventory"] = inventory
     result["sha256"] = deep["info"]["sha256"]
     result["version"] = deep["info"]["version_name"]
     reliable = not (result.get("unreliable") or result.get("analysis_incomplete"))

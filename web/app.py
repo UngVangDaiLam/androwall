@@ -409,11 +409,14 @@ def scan_apk():
         return jsonify({'success': False, 'error': 'Chưa chọn tệp APK.'}), 400
     if not file.filename.lower().endswith('.apk'):
         return jsonify({'success': False, 'error': 'Chỉ hỗ trợ tệp APK.'}), 400
-    # Giu ten file (giao dien so khop dong nay voi file.name), chi bo ky tu dieu khien/duong dan
-    _log(f"=== BẮT ĐẦU PHÂN TÍCH: {_log_safe(file.filename, 200)} ===", new_scan=True)
     result = None  # de _crash_safe dung duoc ca khi loi xay ra som
     timeline = Timeline()
+    # scan_id hop le cua trinh duyet -> dung cho ca /api/scan-progress lan dong SCAN_ID:: trong log;
+    # khong hop le/trung -> khong co tien trinh song, log van co ma rieng de khong nham voi luot khac.
+    # Ten file trong log chi bo ky tu dieu khien/duong dan.
     scan_id = _register_scan(request.form.get('scan_id', ''), timeline)
+    _log(f"=== BẮT ĐẦU PHÂN TÍCH: {_log_safe(file.filename, 200)} === "
+         f"SCAN_ID::{scan_id or uuid.uuid4()}", new_scan=True)
     try:
         timeline.mark('upload_received', 'Máy chủ đã nhận tệp tải lên', 'file', None, 'completed')
         timeline.mark('receive_started', 'Đang lưu tệp vào vùng quét cục bộ', 'receive', None, 'started')
