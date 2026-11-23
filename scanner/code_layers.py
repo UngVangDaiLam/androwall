@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from scanner.string_constants import reversed_name_evidence
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 
 MAX_FINDINGS = 100
 MAX_CALLS_PER_FINDING = 20
@@ -65,6 +65,9 @@ SOURCES = {
     ("Landroid/location/Location;", "getLatitude"): "Vị trí",
     ("Landroid/location/Location;", "getLongitude"): "Vị trí",
     ("Landroid/location/LocationManager;", "getLastKnownLocation"): "Vị trí",
+    # Ma vung/ma tram phat (LAC/CID) cho phep suy ra vi tri gan dung ma khong can GPS.
+    ("Landroid/telephony/gsm/GsmCellLocation;", "getLac"): "Vị trí",
+    ("Landroid/telephony/gsm/GsmCellLocation;", "getCid"): "Vị trí",
     ("Landroid/hardware/Camera;", "takePicture"): "Camera",
     ("Landroid/content/ClipboardManager;", "getPrimaryClip"): "Clipboard",
     ("Landroid/telephony/TelephonyManager;", "getMeid"): "Định danh thiết bị",

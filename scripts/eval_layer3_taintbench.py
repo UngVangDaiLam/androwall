@@ -51,10 +51,15 @@ def sink_kind(flow):
 
 
 def method_key(class_name, method_sig):
-    """('com.a.B', 'public void onCreate()') -> ('com.a.B', 'onCreate'); ham dung -> <init>."""
+    """('com.a.B', 'public void onCreate()') -> ('com.a.B', 'onCreate'); ham dung -> <init>.
+
+    Lop long: TaintBench viet kieu Java 'A.B', Androguard viet kieu Dalvik 'LA$B;'.
+    Ca hai ve 'A.B' (truoc 23/11 khong chuan hoa '$' nen phat hien dung trong lop long bi tinh la truot).
+    """
     cls = class_name.strip()
     if cls.startswith("L") and cls.endswith(";"):
         cls = cls[1:-1].replace("/", ".")
+    cls = cls.replace("$", ".")
     m = re.search(r"([\w$<>]+)\s*\(", method_sig or "")
     name = m.group(1) if m else (method_sig or "").strip()
     if name == cls.rsplit(".", 1)[-1]:

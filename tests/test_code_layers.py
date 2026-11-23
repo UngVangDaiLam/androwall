@@ -65,6 +65,22 @@ class CodeLayerTests(unittest.TestCase):
         self.assertEqual(hit["data_types"], ["Vị trí"])
         self.assertEqual(hit["evidence_family"], "code_behavior")
 
+    def test_cell_location_lac_cid_are_location_sources(self):
+        for name in ("getLac", "getCid"):
+            cell = call("Landroid/telephony/gsm/GsmCellLocation;", name)
+            report = analyze([Method("Lorg/example/Main;", "send", [cell, SINK])])
+            hit = report["layer3"]["findings"][0]
+            self.assertEqual(hit["data_types"], ["Vị trí"])
+            self.assertEqual(hit["sources"][0]["method_name"], name)
+
+    def test_cell_location_lookalikes_are_not_sources(self):
+        # Cung ten ham nhung khac lop, hoac ham khac cua GsmCellLocation -> khong phai nguon.
+        for cls, name in (("Lorg/example/GsmCellLocation;", "getLac"),
+                          ("Landroid/telephony/gsm/GsmCellLocation;", "getPsc"),
+                          ("Landroid/telephony/gsm/GsmCellLocation;", "setLacAndCid")):
+            report = analyze([Method("Lorg/example/Main;", "send", [call(cls, name), SINK])])
+            self.assertEqual(report["layer3"]["finding_count"], 0, (cls, name))
+
     def test_separate_methods_do_not_match(self):
         report = analyze([Method("Lorg/example/Main;", "read", [SOURCE]),
                           Method("Lorg/example/Main;", "send", [SINK])])
