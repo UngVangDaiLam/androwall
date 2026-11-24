@@ -174,3 +174,66 @@ không nhận APK hay log Frida; máy Android vẫn bị chặn mạng (Ollama d
 ```bash
 cp -p ~/lab/bak_20261123/run_sample.py ~/lab/bak_20261123/hooks.js ~/lab/bak_20261123/layer4_gate ~/lab/
 ```
+
+## 10. Kết quả 24/11/2026 và khôi phục snapshot tự động
+
+Hạ tầng thật: **VM 101** (Ubuntu, `10.10.10.1` trên `vmbr7`, `ufw` chặn chiều ra, `routed: disabled`,
+`dnsmasq` cấp DHCP dải `.100–.110`) và **VM 113** (BlissOS 16.9.7 / Android 13, bản `user`, chỉ nối `vmbr7`).
+Root và `frida-server` 17.26.2 có trong snapshot **`clean`** (10/11, có RAM) — khởi động lại thường sẽ mất IP/root,
+nên luôn dùng Rollback về `clean` (sáng 24/11 đã Rollback tay: `TASK OK`).
+
+Bộ v0.3 đã chép và kiểm SHA256 (12/12 `OK`). Bản cũ trên VM (`run_sample.py` `92d7a10a…`, `layer4_gate`
+`8b829b2a…` — không có trong repo) lưu ở `~/lab/bak_20261124/`.
+
+Chạy thử 5 app sạch F-Droid, `--benign --duration 60`, Monkey:
+
+| App | Trạng thái | Monkey | Sự kiện hook | YARA tệp thả | Thời gian |
+|---|---|---|---|---|---|
+| com.aka.alarm | completed | 150/150 | 0 | completed, 0 tệp | 100 s |
+| com.gluege.nightlight | completed | 150/150 | 0 | completed, 0 tệp | 100 s |
+| com.oF2pks.applicationsinfo | completed | 150/150 | 0 | completed, 0 tệp | 100 s |
+| exe.bbllw8.anemo | completed | 150/150 | 0 | completed, 0 tệp | 99 s |
+| nl.hansdezwart.bgclock | completed | 150/150 | `clipboard_read` ×2 | completed, 0 tệp | 100 s |
+
+Không crash/ANR; hook v0.3; bộ luật `7770f221…`. `--self-test`: cách ly **`blocked`** (1.1.1.1:443,
+8.8.8.8:53, 9.9.9.9:443 đều thất bại cả TCP lẫn ICMP từ trong Android); `reset: not_configured` → `false`.
+
+### 10.1 Lệnh khôi phục: `revert_android.py`
+
+`sandbox/vm101/revert_android.py` (v0.1, SHA256 `7c267b78bf3163c915ac293d743dad6fc42e0f13eb486d8d0552841d642c1bb7`)
+gọi API Proxmox: Rollback VM 113 về `clean` → chờ tác vụ `OK` → chờ VM `running`, hết khoá (tổng ≤ 280 s,
+trong hạn 300 s của bộ chạy). **Ghim chứng chỉ** Proxmox (SHA-256): token chỉ gửi khi chứng chỉ khớp.
+Cấu hình `~/lab/revert_android.json` phải `chmod 600`; secret không bao giờ in ra.
+
+1. **API token** (Proxmox → Datacenter → Permissions → API Tokens → Add): user `DaiLam@pve`, Token ID `l4revert`.
+   Nên bật *Privilege Separation* và cấp quyền **chỉ trên `/vms/113`** (Permissions → Add → API Token Permission,
+   role có `VM.Snapshot.Rollback`, `VM.PowerMgmt`, `VM.Audit`, vd `PVEVMAdmin`). Nếu tài khoản không tự cấp quyền
+   được, tắt Privilege Separation (token mang đúng quyền của user: chỉ VM 101 và 113). Secret chỉ hiện một lần.
+2. **ufw trên VM 101** — hiện chặn cả `100.64.0.0/10`; mở đúng một đích:
+   ```bash
+   sudo ufw insert 1 allow out on tailscale0 to 100.107.28.55 port 8006 proto tcp comment 'Proxmox API: rollback VM 113'
+   ```
+3. **Vân tay chứng chỉ** (trên VM 101), đối chiếu với trình duyệt (biểu tượng ổ khoá/“Không bảo mật” → chứng chỉ → SHA-256):
+   ```bash
+   openssl s_client -connect 100.107.28.55:8006 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+   ```
+4. **Ghim IP Android** (bản sao lưu để NGOÀI `/etc/dnsmasq.d/` vì dnsmasq đọc mọi tệp trong đó):
+   ```bash
+   cp -p /etc/dnsmasq.d/labnet.conf ~/lab/bak_20261124/labnet.conf
+   echo 'dhcp-host=bc:24:11:e0:ce:f7,10.10.10.106' | sudo tee -a /etc/dnsmasq.d/labnet.conf
+   sudo dnsmasq --test && sudo systemctl restart dnsmasq
+   ```
+5. **Cấu hình** `~/lab/revert_android.json` (chmod 600) và `~/lab/layer4.env` (chmod 600):
+   ```
+   {"host": "100.107.28.55", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
+    "token_id": "DaiLam@pve!l4revert", "token_secret": "<secret>", "cert_sha256": "<vân tay bước 3>"}
+   ```
+   ```
+   L4_RESET_COMMAND=["/home/cherry/lab-venv/bin/python","/home/cherry/lab/revert_android.py"]
+   L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,192.168.2.1:53,100.107.28.55:8006,100.108.205.41:22,100.124.52.26:445
+   ```
+   Không đưa `10.10.10.1` vào đầu dò: VM 101 (ufw) trả lời ICMP nên đầu dò sẽ báo `open` dù Android không ra
+   được ngoài; cổng dịch vụ của VM 101 đã bị `ufw` chặn chiều vào (chỉ mở 67/udp).
+6. **Kiểm**: `revert_android.py --check` → `"status": "ok", "snapshot_has_ram": true`; rồi chạy thật một lần
+   (ghi thời gian); rồi `run_sample.py --self-test` phải `"ready_for_unknown_samples": true` → báo nhóm trước
+   lượt mẫu độc đầu tiên.
