@@ -290,6 +290,13 @@ def arbitrate(layer1=None, family_b=None, layer4=None, context=None, thresholds=
             if f["available"]:
                 _rescore(f, f["raw_score"] + delta)
 
+    return _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, bool(context),
+                     sorted(k for k in CONTEXT_DELTA if (context or {}).get(k) is None)
+                     if context else sorted(CONTEXT_DELTA))
+
+
+def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_applied, context_unknown):
+    """Ket luan tu danh sach ho DA CHAM DIEM (dung chung cho arbitrate va add_family_c)."""
     by_key = {f["key"]: f for f in fams}
     over = [f for f in fams if f["over"]]
     absent = [f["key"] for f in fams if not f["available"]]
@@ -333,9 +340,39 @@ def arbitrate(layer1=None, family_b=None, layer4=None, context=None, thresholds=
         "recommend_dynamic": level in ("warning", "caution", "unknown") and "C" in absent,
         "thresholds_calibrated": calibrated,
         "thresholds_meta": th_meta,
-        "context_applied": bool(context),
+        "context_applied": context_applied,
         "context_delta": delta,
         "context_items": ctx_items,
-        "context_unknown": sorted(k for k in CONTEXT_DELTA if (context or {}).get(k) is None)
-        if context else sorted(CONTEXT_DELTA),
+        "context_unknown": context_unknown,
+        "tampered": tampered,
     }
+
+
+def add_family_c(arbiter, layer4, analysis_incomplete=None):
+    """Ket luan lai khi Tang 4 xong SAU lan trong tai dau (web: Tang 4 chay bat dong bo).
+
+    arbiter: dict do arbitrate() tra (ho A/B da cham, ngu canh da ap). layer4: hop dong
+    family_c_from_layer4 (score_family_c). Ho A/B giu nguyen; ho C thay bang Tang 4, cong
+    cung muc dieu chinh ngu canh nhu A/B. Khong sua `arbiter` dau vao.
+    analysis_incomplete: None -> doc arbiter['analysis_incomplete'] (pipeline_runner ghi).
+    """
+    th, _, _ = load_thresholds()
+    fams = [json.loads(json.dumps(f)) for f in arbiter["families"] if f["key"] != "C"]
+    fam_c = family_c_from_layer4(layer4, th)
+    delta = arbiter.get("context_delta") or 0.0
+    if delta and fam_c["available"]:
+        _rescore(fam_c, fam_c["raw_score"] + delta)
+    fams = sorted(fams + [fam_c], key=lambda f: FAMILY_KEYS.index(f["key"]))
+    tampered = arbiter.get("tampered")
+    if tampered is None:   # ban cu chua ghi 'tampered': suy tu ghi chu ho A
+        tampered = any("làm méo" in n for f in fams if f["key"] == "A" for n in f.get("notes") or [])
+    out = _conclude(fams, bool(tampered), delta, list(arbiter.get("context_items") or []),
+                    arbiter.get("thresholds_calibrated"), arbiter.get("thresholds_meta"),
+                    arbiter.get("context_applied"), arbiter.get("context_unknown"))
+    if analysis_incomplete is None:
+        analysis_incomplete = bool(arbiter.get("analysis_incomplete"))
+    if analysis_incomplete and out["level"] == "safe":
+        out.update(level="unknown", verdict="CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm")
+    out["analysis_incomplete"] = analysis_incomplete
+    out["layer4_included"] = True
+    return out

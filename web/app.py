@@ -40,7 +40,7 @@ from scanner.detect_and_classify import MalwareDetector
 from scanner.pipeline_runner import run_apk_analysis as analyze_apk_pipeline
 from scanner.meta_arbiter import arbitrate_from_results, UNKNOWN as T5_UNKNOWN
 from scanner.progress import Timeline
-from web.layer4_jobs import Layer4Jobs, LAYER4_STATES, layer4_setting
+from web.layer4_jobs import Layer4Jobs, LAYER4_STATES, layer4_setting, rearbitrate_callback
 
 # Tầng 4 mặc định TẮT (chưa đưa vào sử dụng cho tới khi xong Monkey + YARA + agent).
 # Chỉ bật khi .env có ANDROWALL_LAYER4_ENABLED=1 VÀ ANDROWALL_LAYER4_COMMAND hợp lệ.
@@ -466,7 +466,8 @@ def scan_apk():
         # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
         # Khi công tắc tắt (mặc định), layer4_jobs không có lệnh nên submit trả None: không gửi gì đi.
         with open(filepath, 'rb') as saved_apk:
-            layer4_task_id = layer4_jobs.submit(filepath, hashlib.file_digest(saved_apk, 'sha256').hexdigest())
+            layer4_task_id = layer4_jobs.submit(filepath, hashlib.file_digest(saved_apk, 'sha256').hexdigest(),
+                                                on_complete=rearbitrate_callback(result))
         layer4_state = 'queued' if layer4_task_id else LAYER4_STATE
         if layer4_state == 'enabled':   # bật nhưng submit không nhận (không xảy ra với cấu hình hợp lệ)
             layer4_state = 'not_configured'

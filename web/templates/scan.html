@@ -789,6 +789,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (state.status === 'completed' || state.status === 'error') window._resultFlow.setBackground([]);
                 }
                 if (state.status === 'completed') {
+                    refreshTang5AfterLayer4(state);
                     const { event_count: count, events } = state.report;
                     status.textContent += ` ${count} sự kiện quan sát được.`;
                     const fc = state.family_c;
@@ -816,6 +817,23 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
         poll();
+    }
+
+    // Tang 4 xong sau Tang 5 (bat dong bo): may chu tinh lai Tang 5 voi diem ho C va tra
+    // 'arbiter' / 'tang5' moi trong trang thai Tang 4. Cap nhat 2 khung Tang 5 + du lieu cho PDF.
+    function refreshTang5AfterLayer4(state) {
+        const data = window._lastScanData;
+        if (!data) return;
+        if (state.arbiter) {
+            data.arbiter = state.arbiter;
+            const el = document.getElementById('family-arbiter-area');
+            if (el) el.innerHTML = renderArbiterSummary(data);
+        }
+        if (state.tang5) {
+            data.tang5 = state.tang5;
+            const el = document.getElementById('tang5-area');
+            if (el) el.innerHTML = renderTang5(data);
+        }
     }
 
     // ===== POLLING MOBSF STATUS =====
@@ -961,7 +979,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const present = t.layers_present || [], ev = t.evidence_by_layer || {};
         const layersHtml = ['L1', 'L2', 'L3', 'L4'].map(k => `<li class="list-group-item bg-transparent border-secondary text-white small">
                 <strong>${escapeHtml(names[k])}</strong>
-                ${present.includes(k) ? '<span class="badge bg-success ms-1">có mặt</span>' : '<span class="badge bg-secondary ms-1">vắng</span>'}
+                ${k === 'L4' && t.l4_family_only && present.includes(k) ? '<span class="badge bg-success ms-1">có mặt (họ C)</span>'
+                  : present.includes(k) ? '<span class="badge bg-success ms-1">có mặt</span>' : '<span class="badge bg-secondary ms-1">vắng</span>'}
                 ${(ev[k] || []).map(e => `<div style="opacity:.75;overflow-wrap:anywhere;">${escapeHtml(e)}</div>`).join('')}
             </li>`).join('');
         const errs = (t.layer_errors || []).length

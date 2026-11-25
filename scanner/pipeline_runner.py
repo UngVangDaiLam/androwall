@@ -181,6 +181,7 @@ def _analyze_in_worker(path, filename):
                             context=build_context(deep))
         if incomplete and arbiter["level"] == "safe":
             arbiter.update(level="unknown", verdict="CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm")
+        arbiter["analysis_incomplete"] = bool(incomplete)   # add_family_c ap lai khi Tang 4 xong
         result["arbiter"] = arbiter
         _emit_worker_progress("arbiter_completed", "Tầng 5: xác nhận chéo theo họ bằng chứng",
                               "layer5", "family", "completed", level=arbiter.get("level"),

@@ -101,26 +101,35 @@ class Layer4Jobs:
         if self.command:
             threading.Thread(target=self.work, daemon=True, name="androwall-layer4").start()
 
-    def submit(self, filepath, sha256):
+    def submit(self, filepath, sha256, on_complete=None):
+        """on_complete(trang_thai_hoan_tat) -> dict them vao trang thai (vd. Tang 5 tinh lai).
+        Loi trong on_complete khong lam hong ket qua Tang 4."""
         if not self.command:
             return None
 
         task_id = str(uuid.uuid4())
         self.statuses[task_id] = {"status": "queued", "message": "Đã xếp hàng phân tích động."}
         try:
-            self.pending.put_nowait((task_id, filepath, sha256))
+            self.pending.put_nowait((task_id, filepath, sha256, on_complete))
         except queue.Full:
             self.statuses[task_id] = {"status": "error", "message": "Hàng đợi Tầng 4 đã đầy."}
         return task_id
 
     def work(self):
         while True:
-            task_id, filepath, sha256 = self.pending.get()
+            task_id, filepath, sha256, on_complete = self.pending.get()
             try:
                 self.statuses[task_id] = {
                     "status": "running", "message": "Đang chạy APK trong sandbox."
                 }
-                self.statuses[task_id] = self.run(filepath, sha256)
+                state = self.run(filepath, sha256)
+                if on_complete is not None:
+                    try:
+                        state.update(on_complete(state) or {})
+                    except Exception as exc:     # Tang 5 tinh lai hong: van giu ket qua Tang 4
+                        state["rearbitrate_error"] = ("Không tính lại được Tầng 5 (%s)."
+                                                     % type(exc).__name__)
+                self.statuses[task_id] = state
             except subprocess.TimeoutExpired:
                 self.statuses[task_id] = {
                     "status": "error", "message": "Tầng 4 hết thời gian chờ báo cáo."
@@ -210,6 +219,38 @@ class Layer4Jobs:
                 ],
             },
         }
+
+
+def rearbitrate_callback(result):
+    """Ham goi lai cho Layer4Jobs: khi Tang 4 xong (bat dong bo, sau khi bao cao tinh da tra),
+    tinh lai Tang 5 voi diem ho C. Giu ban sao dau vao de lan quet sau khong anh huong."""
+    import copy
+    arbiter = copy.deepcopy(result.get('arbiter'))
+    tang5 = copy.deepcopy(result.get('tang5'))
+
+    def on_complete(state):
+        family_c = state.get('family_c')
+        if not family_c:
+            return {}
+        out = {}
+        if arbiter and arbiter.get('families') and not arbiter.get('error'):
+            from scanner.family_arbiter import add_family_c
+            out['arbiter'] = add_family_c(arbiter, family_c)
+        if tang5 and not tang5.get('error'):
+            t = copy.deepcopy(tang5)
+            count = (state.get('report') or {}).get('event_count')
+            if family_c.get('available') and family_c.get('score') is not None:
+                note = ("Tang 4: diem ho C (hanh vi dong) = %.2f, %s su kien. Da dua vao khung "
+                        "'Xac nhan cheo theo ho bang chung'; khong vao phep bo phieu lop vi Tang 4 "
+                        "khong cho xac suat theo lop." % (family_c['score'], count))
+                t['l4_family_only'] = True
+                t['layers_present'] = list(t.get('layers_present') or []) + ['L4']
+            else:
+                note = "Tang 4: da chay nhung " + str((family_c.get('notes') or ['khong co diem'])[0])
+            t.setdefault('evidence_by_layer', {})['L4'] = [note]
+            out['tang5'] = t
+        return out
+    return on_complete
 
 
 def _small_dict(value, keys):
