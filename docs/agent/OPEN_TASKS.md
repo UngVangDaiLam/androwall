@@ -1,5 +1,51 @@
 # Công việc còn mở và điều kiện hoàn thành
 
+**23/11 cập nhật nhị phân:** đã bổ sung 200 Benign mới, 156 Banking pass, train
+binary_v1 riêng và verify, 24 tests đạt. Không còn chờ đủ 5 nhóm để train pilot.
+Còn: SMS/Riskware (archive/chấp thuận truy cập CIC hợp lệ), mở rộng Banking
+ngoài tập chọn 200 và review mẫu lỗi; benign cùng thời kỳ/nguồn để giảm thiên lệch;
+review nhãn malware/benign; review mù thứ hai T2/3; T4 thật và đối chứng T5 cùng test.
+Ngưỡng v1 0,994 làm mất Recall Banking mà không giảm FP so với 0,5: không deploy,
+không chỉnh bằng test đã xem. Chính sách sau phải chốt bằng development và
+đánh giá trên holdout mới. Model triển khai cũ vẫn giữ nguyên, chưa push.
+
+**23/11 mới nhất:** đã hoàn tất nối trainer/OOF với leakage_group và outer holdout;
+hai dry-run giống hệt/không overlap, 14 tests liên quan đạt, model không đổi.
+Không còn cần sửa row split. Còn bổ sung 3 lớp/review Benign, audit nhóm toàn tập
+và khóa split phiên bản trước train; review mù thứ hai Tầng 2/3 vẫn chưa có.
+Chi tiết docs/GROUP_SPLIT_20261123.md; các yêu cầu wire trainer bên dưới là lịch sử.
+
+**23/11 cập nhật:** batch 1.514 và audit/CSV đã xong (1.507 Adware + 20 F-Droid theo nguồn).
+Không cần chạy lại toàn bộ. Còn:
+- Lấy Banking/SMS/Riskware có nguồn/manifest; chưa có ở vị trí đã biết, đã hỏi đường dẫn.
+- Review nhãn Benign theo nguồn và cân bằng/đại diện, tránh chỉ dùng 20 app nhỏ F-Droid.
+- Wire trainer/OOF vào leakage_group/split_manifest trước train; hiện row split cũ.
+- Phân tích 3 mẫu opcode 0 và 4 lỗi I/O trong môi trường phù hợp; giữ ngoài train khi chưa đạt.
+- Review mù thứ hai nhãn thực 7 APK, mở rộng 41 unknown/thêm âm đủ phạm vi;
+  giữ freeze 8 Có trước detector, chưa công bố F1/Recall từ tập sơ bộ.
+- QA browser lịch sử lỗi vẫn còn; chưa push những thay đổi local.
+
+23/11 mới nhất: pilot 20 Adware đã hoàn tất và read-back kiểm chứng đạt,
+không còn cần chạy pilot này lại. Bước dữ liệu tiếp theo: batch có resume/timeout/
+quality, thêm Benign/Banking/SMS/Riskware, nhãn độc lập kỹ thuật Tầng 2/3.
+Chưa khôi phục CSV training lịch sử hoặc huấn luyện mới; pilot chỉ nhãn nguồn Adware.
+
+23/11: ZIP nguồn để gửi kiểm tra đã hoàn tất ở exports/DACN_Source_20261123.zip.
+Không cần nén lại trừ khi nguồn đổi; gói có cả sửa UI chưa commit. Việc còn lại
+là kiểm tra dữ liệu/pilot và QA browser đã ghi bên dưới, không phải tạo ZIP.
+
+Manifest Adware đã tìm thấy/đọc ngày 23/11 tại D:\DACN\Dataset_Analysis;
+không còn cần người dùng gửi lại CSV. Tiếp theo kiểm liên kết với archive,
+pilot extractor có SHA/size/timeout/warning trước batch; chưa xác minh kỹ thuật.
+
+Adware: lấy đúng adware_manifest.csv người dùng đã kiểm kê; pilot extractor
+có timeout/quality log trước batch. Chú ý CSV nguồn 73 đặc trưng, model 71.
+Không tự coi warning/fallback DEX là mẫu đầy đủ; chưa có batch 1.514 trong phiên này.
+
+23/11: đã sửa lưu/hiển thị lượt quét lỗi và thống kê không đếm unknown là malware.
+Còn QA browser với lịch sử sẵn có, lỗi/timeout/mất mạng/đóng tab; trạng thái chưa
+nhận kết quả sau đóng tab chưa tự đồng bộ server. Thay đổi local, chưa push.
+
 Xuất bản code 22/11 đã hoàn tất: `2991e5b` trên androwall/gop-an-20261111,
 SHA remote đã kiểm. Không còn chờ push code; tiếp theo là QA trực quan các
 khối sơ đồ và các việc dữ liệu/thực nghiệm đã liệt kê bên dưới.

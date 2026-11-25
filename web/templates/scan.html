@@ -110,39 +110,8 @@
 
 <script>
 // Logic lưu lịch sử đã được vá lỗi
-function saveToHistory(rawData, type) {
-    try {
-        // Bóc lớp vỏ ai_result nếu là file APK, nếu là CSV thì giữ nguyên
-        const data = rawData.ai_result ? rawData.ai_result : rawData;
-
-        let history = JSON.parse(localStorage.getItem('malware_scan_history') || '[]');
-        
-        const firstSample = data.first_sample && Object.keys(data.first_sample).length
-            ? data.first_sample
-            : (data.class ? { class: data.class, name: data.name, confidence: data.confidence, icon: data.icon, risk_level: data.risk_level } : {});
-
-        let statistics = data.statistics;
-        if (!statistics || !Object.keys(statistics).length) {
-            statistics = data.class ? { [data.class]: { count: 1, percentage: 100 } } : {};
-        }
-
-        const newRecord = {
-            id: Date.now(),
-            timestamp: new Date().toISOString(),
-            filename: data.filename,
-            total_samples: data.total_samples || 1,
-            statistics: statistics,
-            first_sample: firstSample,
-            type: type
-        };
-
-        history.unshift(newRecord);
-        history = history.slice(0, 50); // Giữ lại 50 bản ghi mới nhất
-        localStorage.setItem('malware_scan_history', JSON.stringify(history));
-        window.dispatchEvent(new CustomEvent('malware-history-updated', { detail: { count: history.length } }));
-    } catch(e) {
-        console.error('Lỗi lưu lịch sử:', e);
-    }
+function saveToHistory(rawData, type, context) {
+    return ScanHistory.save(rawData, type, context);
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -178,6 +147,15 @@ document.addEventListener('DOMContentLoaded', function() {
         const scanId = 'scan-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID()
             : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
         let flow = null;
+        // Lich su (ScanHistory): ghi ngay tu dau, cap nhat khi xong/loi; lastStage = so thu tu
+        // nut ProcessFlow cua moc cuoi cung nhan duoc (1..9).
+        let historyFinalized = false, lastNode = null;
+        const stageNo = () => {
+            const i = ProcessFlow.NODES.findIndex(n => n.key === lastNode);
+            return i >= 0 ? i + 1 : null;
+        };
+        const noteNodes = events => (events || []).forEach(e => { if (e && e.node) lastNode = e.node; });
+        saveToHistory({}, type, {scanId, filename:file.name, status:'running'});
 
         if (isApk) {
             resultDiv.innerHTML = `
@@ -225,6 +203,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (r.ok) {
                     const d = await r.json();
                     if (Array.isArray(d.events) && d.events.length) {
+                        noteNodes(d.events);
                         if (nextSeq === 0) flow.update(d.events, false); else flow.append(d.events, false);
                     }
                     if (typeof d.next === 'number') nextSeq = d.next;
@@ -247,6 +226,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Kiểm tra lỗi từ server
             if (!res.ok || data.success === false) {
+                historyFinalized = true;
+                noteNodes(timeline);
+                saveToHistory(data, type, {scanId, filename:file.name, httpStatus:res.status,
+                    status:(data.ai_result || data).analysis_status || 'failed', lastStage:isApk?stageNo():null});
                 const resultDiv = document.getElementById('resultContainer');
                 resultDiv.innerHTML = `
                     ${isApk && timeline ? ProcessFlow.renderShell('failFlow', 'Quá trình xử lý — dừng ở bước màu đỏ') : ''}
@@ -268,7 +251,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            saveToHistory(data, type);
+            historyFinalized = true;
+            saveToHistory(data, type, {scanId, filename:file.name, httpStatus:res.status});
             if (data.task_id) window._currentTaskId = data.task_id;
 
             if (type === 'csv') displayCsvResult(data);
@@ -279,6 +263,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
         } catch (err) {
+            if (!historyFinalized) saveToHistory({success:false,error:err.message}, type,
+                {scanId,filename:file.name,status:'interrupted',lastStage:isApk?stageNo():null});
             const resultDiv = document.getElementById('resultContainer');
             resultDiv.innerHTML = `
                 <div class="callout callout--danger">
