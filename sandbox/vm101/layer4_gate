@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""AndroWall Layer 4 gate v0.3 - the only entry point the web app may call.
+"""AndroWall Layer 4 gate v0.4 - the only entry point the web app may call.
 
   ssh cherry@VM101 '~/lab/layer4_gate run 60' < sample.apk  > result.json
   ssh cherry@VM101 '~/lab/layer4_gate run 300 agent' < sample.apk  > result.json
+  ~/lab/layer4_gate verify-reset      (after rolling the Android VM back to clean)
+
+verify-reset (v0.4): no stdin; runs `run_sample.py --verify-reset` under the same lock and
+replies {"gate_version", "status", "note", "verify"}; exit 0 = verified (the sandbox takes
+the next sample), 1 = not verified (read "status"), 3 = runner error / timeout.
 
 driver (optional, default monkey): monkey | agent | scripted. For agent/scripted the
 duration is the agent's total deadline. Duration is always 10..600 seconds.
@@ -21,6 +26,8 @@ ever passed to a shell.
 v0.3: every sample from the web is treated as UNKNOWN (no --benign). run_sample.py v0.3
 refuses to install it unless Android egress is verified blocked and a snapshot reset is
 configured (report status isolation_failed / reset_unavailable / sandbox_dirty).
+v0.4: without L4_RESET_COMMAND the reset is external (an operator rolls the Android VM
+back); until verify-reset passes every run is refused with status awaiting_reset.
 Runner settings come from ~/lab/layer4.env (KEY=VALUE lines, only the keys in ENV_KEYS):
 L4_RESET_COMMAND, L4_EGRESS_PROBES, L4_DEVICE, and for the agent driver L4_LLM_URL /
 L4_LLM_MODEL / L4_LLM_KEY_ENV (e.g. a local Ollama: http://<ip>:11434/v1).
@@ -35,7 +42,7 @@ import subprocess
 import sys
 import time
 
-GATE_VERSION = '0.3'
+GATE_VERSION = '0.4'
 LAB = os.path.expanduser('~/lab')
 PY = os.path.expanduser('~/lab-venv/bin/python')
 RUNNER = os.path.join(LAB, 'run_sample.py')
@@ -62,6 +69,10 @@ ISOLATION_RESET_S = 160 + 360
 RUNNER_EXTRA_S = {'monkey': 600 + ISOLATION_RESET_S, 'agent': 900 + ISOLATION_RESET_S,
                   'scripted': 900 + ISOLATION_RESET_S}
 DIRTY_FLAG = os.path.join(LAB, '.sandbox_dirty')
+# verify-reset: prepare (adb root, <= ~10 s + 60 s per adb call) + packages + canary
+# + egress probes (<= 8 x 20 s).
+VERIFY_TIMEOUT_S = 420
+MAX_VERIFY_BYTES = 64 * 1024
 # No --benign: the web cannot vouch for an upload. run_sample.py decides from its own
 # isolation check (from inside Android) whether the sample may run at all.
 RUNNER_FLAGS = []
@@ -85,14 +96,17 @@ def parse_request():
         reply(2, 'bad_request', 'unparsable command')
     if tokens and os.path.basename(tokens[0]) == 'layer4_gate':
         tokens = tokens[1:]
+    if tokens == ['verify-reset']:
+        return 'verify-reset', None, None
     if (len(tokens) not in (2, 3) or tokens[0] != 'run' or not re.fullmatch(r'[0-9]{1,4}', tokens[1])
             or (len(tokens) == 3 and tokens[2] not in DRIVERS)):
-        reply(2, 'bad_request', 'usage: layer4_gate run <duration_seconds> [%s]' % '|'.join(DRIVERS))
+        reply(2, 'bad_request', 'usage: layer4_gate run <duration_seconds> [%s] | '
+              'layer4_gate verify-reset' % '|'.join(DRIVERS))
     duration = int(tokens[1])
     if not MIN_DURATION <= duration <= MAX_DURATION:
         reply(2, 'bad_request', 'duration must be %d..%d' % (MIN_DURATION, MAX_DURATION))
     driver = tokens[2] if len(tokens) == 3 else 'monkey'
-    return duration, driver
+    return 'run', duration, driver
 
 
 def receive_apk():
@@ -168,6 +182,10 @@ def load_env_file(path=None):
 
 def run_runner(apk, duration, driver='monkey'):
     cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration), '--driver', driver]
+    return run_cmd(cmd, runner_timeout(duration, driver))
+
+
+def run_cmd(cmd, timeout):
     env = dict(os.environ)
     for key in ENV_KEYS:                 # only the env file decides these, not the caller
         env.pop(key, None)
@@ -176,7 +194,7 @@ def run_runner(apk, duration, driver='monkey'):
                          stderr=subprocess.STDOUT, text=True, errors='replace',
                          start_new_session=True, env=env)
     try:
-        out, _ = p.communicate(timeout=runner_timeout(duration, driver))
+        out, _ = p.communicate(timeout=timeout)
         return p.returncode, out, False
     except subprocess.TimeoutExpired:
         try:
@@ -209,8 +227,32 @@ def load_report(runner_out):
     return rep, None
 
 
+def verify_reset():
+    """Same lock as a run: a check never overlaps a sample on the device."""
+    fd, waited = wait_for_lock()
+    if fd is None:
+        reply(3, 'busy_timeout', 'sandbox still busy after %d s' % waited, queue_wait_s=waited)
+    rc, out, timed_out = run_cmd([PY, RUNNER, '--verify-reset'], VERIFY_TIMEOUT_S)
+    tail = out[-2000:]
+    if timed_out:
+        reply(3, 'runner_timeout', 'verify-reset killed after %d s; flag kept, retry'
+              % VERIFY_TIMEOUT_S, queue_wait_s=waited, runner_exit=rc, runner_tail=tail)
+    try:
+        res = json.loads(out) if len(out) <= MAX_VERIFY_BYTES else None
+    except ValueError:
+        res = None
+    if not isinstance(res, dict) or not isinstance(res.get('status'), str):
+        reply(3, 'runner_error', 'verify-reset printed no JSON result', queue_wait_s=waited,
+              runner_exit=rc, runner_tail=tail)
+    ok = rc == 0 and res['status'] == 'verified'
+    reply(0 if ok else 1, res['status'][:40], str(res.get('reason') or '')[:500] or None,
+          queue_wait_s=waited, runner_exit=rc, verify=res)
+
+
 def main():
-    duration, driver = parse_request()
+    action, duration, driver = parse_request()
+    if action == 'verify-reset':
+        verify_reset()
     apk = receive_apk()
     try:
         fd, waited = wait_for_lock()

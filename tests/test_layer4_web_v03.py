@@ -206,12 +206,20 @@ class JobsTests(unittest.TestCase):
         self.assertIsNone(off.submit(self.path, self.sha))
 
     def test_every_refusal_status_has_a_message(self):
-        for status in ("isolation_failed", "reset_unavailable", "sandbox_dirty", "device_unavailable",
+        for status in ("isolation_failed", "reset_unavailable", "sandbox_dirty", "awaiting_reset", "device_unavailable",
                        "driver_unavailable", "install_failed", "package_unknown", "not_launched", "hooks_failed"):
             msg, _ = self.run_with(stdout=self.report(status=status))
             self.assertEqual(msg, "%s (%s)" % (REPORT_STATUS_MESSAGES[status], status))
         msg, _ = self.run_with(stdout=self.report(status="weird"))
         self.assertEqual(msg, "Sandbox không hoàn tất lượt chạy.")
+
+    def test_completed_run_awaiting_external_reset_says_so(self):
+        out, _ = self.run_with(stdout=self.report(reset={"status": "awaiting_external", "canary_set": True}))
+        self.assertEqual(out["status"], "completed")
+        self.assertIn("chờ khôi phục", out["message"])
+        self.assertEqual(out["report"]["reset"], "awaiting_external")
+        out, _ = self.run_with(stdout=self.report(reset={"status": "completed"}))
+        self.assertEqual(out["message"], "Đã hoàn tất phân tích động.")
 
     def test_connector_exit_codes(self):
         for code, text in CONNECTOR_EXIT_MESSAGES.items():

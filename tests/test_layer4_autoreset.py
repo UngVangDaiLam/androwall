@@ -1,0 +1,317 @@
+r"""Phuong an B: web tu rollback VM 113 qua Proxmox roi goi layer4_gate verify-reset.
+
+Chay: .\venv\Scripts\python.exe -m unittest tests.test_layer4_autoreset
+Khong goi Proxmox hay SSH that: API va subprocess.run deu la ban gia.
+"""
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from web import layer4_autoreset as AR  # noqa: E402
+from web import layer4_connector as conn  # noqa: E402
+from web.layer4_jobs import Layer4Jobs, Layer4ReportError  # noqa: E402
+
+R = AR.revert_module()
+SECRET = "0f1e2d3c-aaaa-bbbb-cccc-1234567890ab"
+CFG = {"host": "100.107.28.55", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
+       "token_id": "l4revert@pve!web", "token_secret": SECRET, "cert_sha256": ":".join(["AB"] * 32)}
+UPID = "UPID:arya:0001:0002:0003:qmrollback:113:l4revert@pve!web:"
+
+
+class FakeApi:
+    """Rollback thanh cong ngay (hoac nem loi), ghi lai lenh goi."""
+
+    def __init__(self, cfg, error=None):
+        self.cfg, self.error, self.calls = cfg, error, []
+
+    def call(self, method, path, params=None):
+        self.calls.append((method, path, params))
+        if self.error:
+            raise self.error
+        if method == "POST" and path.endswith("/snapshot/clean/rollback"):
+            return UPID
+        if "/tasks/" in path:
+            return {"status": "stopped", "exitstatus": "OK"}
+        if path.endswith("/status/current"):
+            return {"status": "running", "lock": None}
+        raise AssertionError(path)
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+def gate(status, note=None):
+    return {"gate_version": "0.4", "status": status, "note": note}
+
+
+class AutoResetTests(unittest.TestCase):
+    def go(self, replies, error=None):
+        clock, apis, seen = Clock(), [], []
+        replies = list(replies)
+
+        def factory(cfg):
+            apis.append(FakeApi(cfg, error))
+            return apis[-1]
+
+        def verify(timeout):
+            seen.append(timeout)
+            clock.t += 5
+            return replies.pop(0) if replies else gate("retry")
+        res = AR.auto_reset(CFG, verify, api_factory=factory, sleep=clock.sleep, clock=clock)
+        return res, apis, seen
+
+    def test_rollback_then_verified(self):
+        res, apis, seen = self.go([gate("verified")])
+        self.assertEqual(res["status"], "verified")
+        self.assertEqual(res["tries"], 1)
+        self.assertEqual(apis[0].calls[0][0:2], ("POST", "/nodes/arya/qemu/113/snapshot/clean/rollback"))
+        self.assertEqual(apis[0].calls[0][2], {"start": 1})
+        self.assertLessEqual(seen[0], AR.VERIFY_SSH_S)
+        self.assertNotIn(SECRET, json.dumps(res))
+
+    def test_device_not_up_yet_is_retried(self):
+        res, _, seen = self.go([gate("device_unavailable"), None, gate("busy_timeout"), gate("verified")])
+        self.assertEqual(res["status"], "verified")
+        self.assertEqual(len(seen), 4)
+
+    def test_failed_verify_stops_at_once(self):
+        for st in ("failed", "sandbox_dirty", "error", "bad_request"):
+            res, _, seen = self.go([gate(st, "canary still present"), gate("verified")])
+            self.assertEqual(res["status"], "verify_failed", st)
+            self.assertEqual(res["gate_status"], st)
+            self.assertEqual(len(seen), 1, st)
+
+    def test_rollback_failure_never_calls_verify(self):
+        for err in (R.RevertError("rollback task ended: snapshot locked"), OSError("down")):
+            res, _, seen = self.go([gate("verified")], error=err)
+            self.assertEqual(res["status"], "rollback_failed")
+            self.assertEqual(seen, [])
+            self.assertNotIn(SECRET, json.dumps(res))
+
+    def test_never_verified_gives_up(self):
+        res, _, seen = self.go([])
+        self.assertEqual(res["status"], "verify_timeout")
+        self.assertEqual(len(seen), AR.MAX_VERIFY_TRIES)
+        self.assertEqual(res["gate_status"], "retry")
+
+    def test_config_errors_are_valueerror_without_secret(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "proxmox.json"
+            p.write_text(json.dumps(dict(CFG, cert_sha256="nope")), encoding="utf-8")
+            if os.name == "posix":
+                os.chmod(p, 0o600)
+            with self.assertRaises(ValueError) as cm:
+                AR.load_config({"LAYER4_PROXMOX_CONFIG": str(p)})
+            self.assertNotIn(SECRET, str(cm.exception))
+            p.write_text(json.dumps(CFG), encoding="utf-8")
+            self.assertEqual(AR.load_config({"LAYER4_PROXMOX_CONFIG": str(p)})["vmid"], 113)
+        with self.assertRaises(ValueError):
+            AR.load_config({"LAYER4_PROXMOX_CONFIG": "/khong/co.json"})
+
+    def test_switch_only_exact_1(self):
+        for v, want in (("1", True), ("0", False), ("true", False), ("", False)):
+            self.assertIs(AR.enabled({"LAYER4_AUTO_RESET": v}), want, v)
+        self.assertFalse(AR.enabled({}))
+
+
+class ConnectorAutoResetTests(unittest.TestCase):
+    SHA = "a" * 64
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.key, self.hosts, self.apk = d / "id", d / "known_hosts", d / "s.apk"
+        for p in (self.key, self.hosts, self.apk):
+            p.write_bytes(b"x")
+        self.env = {"LAYER4_SSH_TARGET": "cherry@100.64.0.9", "LAYER4_AUTO_RESET": "1"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def proc(self, obj):
+        class P:
+            returncode = 0
+            stdout = json.dumps(obj).encode()
+            stderr = b""
+        return P()
+
+    def report(self, status="completed", **kw):
+        return dict({"layer": 4, "status": status, "sha256": self.SHA}, **kw)
+
+    def call(self, runs, verifies, env=None, api_error=None, cfg_error=None):
+        """runs: cac report cho moi phien 'run'; verifies: tra loi cho moi 'verify-reset'."""
+        runs, verifies, log, apis = list(runs), list(verifies), [], []
+
+        def run(cmd, **kw):
+            log.append((cmd[-1], kw))
+            if cmd[-1].endswith("verify-reset"):
+                return self.proc(verifies.pop(0) if verifies else gate("retry"))
+            rep = runs.pop(0)
+            return self.proc({"gate_version": "0.4", "status": rep.get("status"), "report": rep})
+
+        def factory(cfg):
+            apis.append(FakeApi(cfg, api_error))
+            return apis[-1]
+
+        clock = Clock()
+        real = AR.auto_reset
+
+        def fake_auto_reset(cfg, verify):
+            return real(cfg, verify, api_factory=factory, sleep=clock.sleep, clock=clock)
+
+        def fake_load(environ=None):
+            if cfg_error:
+                raise ValueError(cfg_error)
+            return dict(CFG)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(conn, "KEY", str(self.key)), \
+                mock.patch.object(conn, "KNOWN_HOSTS", str(self.hosts)), \
+                mock.patch.object(conn.subprocess, "run", run), \
+                mock.patch.object(conn.autoreset, "auto_reset", fake_auto_reset), \
+                mock.patch.object(conn.autoreset, "load_config", fake_load), \
+                mock.patch.dict(os.environ, dict(self.env, **(env or {})), clear=True), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+            try:
+                conn.main([str(self.apk), self.SHA])
+                code = 0
+            except SystemExit as e:
+                code = e.code
+        return code, (json.loads(out.getvalue()) if out.getvalue() else None), log, apis, err.getvalue()
+
+    def test_run_then_rollback_and_verify(self):
+        code, rep, log, apis, _ = self.call(
+            [self.report(reset={"status": "awaiting_external", "canary_set": True})], [gate("verified")])
+        self.assertEqual(code, 0)
+        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey", "~/lab/layer4_gate verify-reset"])
+        self.assertIs(log[1][1]["stdin"], subprocess.DEVNULL)
+        self.assertEqual(len(apis), 1)
+        self.assertEqual(rep["reset"]["status"], "auto_verified")
+        self.assertTrue(rep["reset"]["canary_set"])
+        self.assertEqual(rep["reset"]["auto"]["status"], "verified")
+
+    def test_verify_command_keeps_strict_host_key(self):
+        _, _, log, _, _ = self.call([self.report(reset={"status": "awaiting_external"})], [gate("verified")])
+        cmd_seen = []
+        with mock.patch.object(conn.subprocess, "run", lambda cmd, **kw: cmd_seen.append(cmd) or self.proc(gate("verified"))):
+            conn.verifier(["ssh", "-o", "StrictHostKeyChecking=yes", "-T", "u@h"])(30)
+        self.assertEqual(cmd_seen[0][-1], "~/lab/layer4_gate verify-reset")
+        self.assertIn("StrictHostKeyChecking=yes", cmd_seen[0])
+
+    def test_failed_verify_reported_not_hidden(self):
+        code, rep, _, _, _ = self.call(
+            [self.report(reset={"status": "awaiting_external"})], [gate("failed", "canary still present")])
+        self.assertEqual(code, 0)
+        self.assertEqual(rep["reset"]["status"], "auto_failed")
+        self.assertEqual(rep["reset"]["auto"]["gate_status"], "failed")
+
+    def test_no_reset_needed_no_proxmox_call(self):
+        for reset in ({"status": "completed"}, None):
+            code, rep, log, apis, _ = self.call([self.report(reset=reset)], [])
+            self.assertEqual((code, len(log), apis), (0, 1, []))
+        code, rep, log, apis, _ = self.call([self.report("isolation_failed")], [])
+        self.assertEqual((rep["status"], len(log), apis), ("isolation_failed", 1, []))
+
+    def test_awaiting_reset_is_recovered_then_rerun(self):
+        code, rep, log, apis, _ = self.call(
+            [self.report("awaiting_reset"), self.report(reset={"status": "awaiting_external"})],
+            [gate("device_unavailable"), gate("verified"), gate("verified")])
+        self.assertEqual(code, 0)
+        self.assertEqual([c.split()[-1] for c, _ in log],
+                         ["monkey", "verify-reset", "verify-reset", "monkey", "verify-reset"])
+        self.assertEqual(len(apis), 2)
+        self.assertEqual(rep["status"], "completed")
+        self.assertEqual(rep["auto_pre_reset"]["status"], "verified")
+        self.assertEqual(rep["reset"]["status"], "auto_verified")
+
+    def test_awaiting_reset_not_rerun_if_recovery_fails(self):
+        code, rep, log, _, _ = self.call([self.report("awaiting_reset")], [gate("sandbox_dirty")])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(log), 2)                       # khong chay lai APK
+        self.assertEqual(rep["status"], "awaiting_reset")
+        self.assertEqual(rep["reset"]["status"], "auto_failed")
+
+    def test_rollback_error_no_verify(self):
+        code, rep, log, _, _ = self.call([self.report(reset={"status": "awaiting_external"})], [],
+                                         api_error=R.RevertError("HTTP 403"))
+        self.assertEqual(len(log), 1)
+        self.assertEqual(rep["reset"]["auto"]["status"], "rollback_failed")
+
+    def test_disabled_keeps_old_behaviour(self):
+        code, rep, log, apis, _ = self.call(
+            [self.report(reset={"status": "awaiting_external"})], [], env={"LAYER4_AUTO_RESET": "0"})
+        self.assertEqual((len(log), apis, rep["reset"]["status"]), (1, [], "awaiting_external"))
+
+    def test_bad_proxmox_config_exit_2_before_ssh(self):
+        code, rep, log, _, err = self.call([self.report()], [], cfg_error="cau hinh Proxmox: chmod 600")
+        self.assertEqual((code, log, rep), (2, [], None))
+        self.assertIn("Proxmox", err)
+
+    def test_budget_includes_two_resets_only_when_enabled(self):
+        off, on = conn.budget_s({}), conn.budget_s({"LAYER4_AUTO_RESET": "1"})
+        self.assertEqual(on - off, 2 * AR.RESET_BUDGET_S)
+        self.assertEqual(conn.run_budget_s({"LAYER4_AUTO_RESET": "1"}), off)
+
+
+class JobsMessageTests(unittest.TestCase):
+    def setUp(self):
+        f = tempfile.NamedTemporaryFile(suffix=".apk", delete=False)
+        f.write(b"PK apk")
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        self.path, self.sha = f.name, hashlib.sha256(b"PK apk").hexdigest()
+
+    def run_with(self, **kw):
+        rep = {"layer": 4, "status": "completed", "sha256": self.sha, "dynamic_available": 1,
+               "hooks_ready": True, "events": [], "event_count": 0, "truncated": False}
+        rep.update(kw)
+
+        class Res:
+            returncode, stdout = 0, json.dumps(rep)
+        with mock.patch("web.layer4_jobs.threading.Thread"):
+            jobs = Layer4Jobs('["connector"]', {}, environ={})
+        with mock.patch("web.layer4_jobs.subprocess.run", lambda cmd, **k: Res()):
+            try:
+                return jobs.run(self.path, self.sha)
+            except Layer4ReportError as exc:
+                return str(exc)
+
+    def test_auto_verified(self):
+        out = self.run_with(reset={"status": "auto_verified", "auto": {"status": "verified"}})
+        self.assertIn("kiểm chứng sạch", out["message"])
+        self.assertEqual(out["report"]["reset"], "auto_verified")
+
+    def test_auto_failed_after_run(self):
+        out = self.run_with(reset={"status": "auto_failed", "auto": {"status": "verify_failed",
+                                                                     "gate_status": "failed"}})
+        self.assertEqual(out["status"], "completed")
+        self.assertIn("thất bại (verify_failed / failed)", out["message"])
+        self.assertIn("thủ công", out["message"])
+
+    def test_awaiting_reset_with_failed_recovery(self):
+        msg = self.run_with(status="awaiting_reset",
+                            reset={"status": "auto_failed", "auto": {"status": "rollback_failed"}})
+        self.assertIn("rollback_failed", msg)
+        self.assertTrue(msg.endswith("(awaiting_reset)"))
+
+
+if __name__ == "__main__":
+    unittest.main()

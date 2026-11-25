@@ -162,7 +162,9 @@ class WebProgressTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.boot = tempfile.TemporaryDirectory()
-        cls.environment = patch.dict(os.environ, {'SCAN_FOLDER': cls.boot.name, 'MOBSF_API_KEY': ''})
+        cls.environment = patch.dict(os.environ, {'SCAN_FOLDER': cls.boot.name, 'MOBSF_API_KEY': '',
+                                                       # .env tren may co the bat Tang 4; load_dotenv khong ghi de bien da co
+                                                       'ANDROWALL_LAYER4_ENABLED': ''})
         cls.environment.start()
         import web.app as webapp
         cls.webapp = webapp

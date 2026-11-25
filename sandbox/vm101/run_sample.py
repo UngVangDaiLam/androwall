@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AndroWall Layer 4 - dynamic runner v0.3 (Monkey / agent / scripted + fixed Frida hooks
+"""AndroWall Layer 4 - dynamic runner v0.4 (Monkey / agent / scripted + fixed Frida hooks
 + YARA on files the app drops at run time + isolation check and snapshot reset).
 
 Usage:
@@ -14,14 +14,26 @@ For agent/scripted, --duration is the agent's total deadline (seconds).
 Isolation (v0.3). Without --benign (= every sample from the web) the runner only installs
 the APK when ALL of these hold, otherwise it writes a report with a refusal status:
   - no ~/lab/.sandbox_dirty flag (a previous reset failed)          else sandbox_dirty
-  - L4_RESET_COMMAND is set (JSON array, e.g. reverts the Android
-    VM snapshot); it runs after the sample, success is checked      else reset_unavailable
+  - no ~/lab/.needs_reset flag (previous sample not yet cleaned
+    up and verified; applies to --benign runs too)                  else awaiting_reset
   - from INSIDE Android, every egress probe (L4_EGRESS_PROBES,
     "ip:port,..."; IP literals, no DNS) fails over TCP and ICMP     else isolation_failed
 A reset that fails sets ~/lab/.sandbox_dirty: every later run is refused until an
 operator restores the snapshot by hand and deletes the flag.
 The VM's own default route is only recorded (host_default_route): VM 101 needs a route
 for Tailscale; what must be cut is the Android device's way out.
+
+Reset (v0.4), two modes:
+  - L4_RESET_COMMAND set (JSON array): run after the sample, then checked (as in v0.3).
+  - L4_RESET_COMMAND unset = EXTERNAL reset (VM 101 cannot reach the hypervisor). Before an
+    unknown sample is installed, ~/lab/.needs_reset is written (third-party packages before
+    install); after the run a random canary file is left in /data/local/tmp on the device.
+    Every later run is refused until an operator rolls the Android VM back to its clean
+    snapshot and `run_sample.py --verify-reset` (gate: `layer4_gate verify-reset`) checks:
+    root adb, no package beyond the pre-install list, canary gone (= the disk really went
+    back), egress still blocked. Pass -> flag removed, ~/lab/.last_reset_verified written.
+    Definite failure (canary still there, extra package, egress open, unreadable flag) ->
+    ~/lab/.sandbox_dirty. Device not reachable / not measurable -> flag kept, retry later.
 
 Order of one run (tests/test_run_sample.py checks it):
   [isolation check] -> install (-g only for monkey) -> snapshot BEFORE (installed, not yet opened)
@@ -38,6 +50,7 @@ import ipaddress
 import json
 import os
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -51,9 +64,13 @@ HOOKS = os.path.join(LAB, 'hooks.js')
 RULES = os.path.join(LAB, 'rules', 'layer2.yar')
 DEVICE = os.environ.get('L4_DEVICE', '10.10.10.106:5555')
 FRIDA_SERVER = '/data/local/tmp/frida-server'
-VERSION = '0.3'
+VERSION = '0.4'
 DRIVERS = ('monkey', 'agent', 'scripted')
 DIRTY_FLAG_NAME = '.sandbox_dirty'
+NEEDS_RESET_NAME = '.needs_reset'
+VERIFIED_NAME = '.last_reset_verified'
+CANARY_RE = re.compile(r'/data/local/tmp/\.l4_canary_[0-9a-f]{16}')
+MAX_FLAG_BYTES = 256 * 1024
 # Egress probes from inside Android: public resolvers on ports that are always open, so a
 # probe that fails means the path is cut (not that the service is down).
 DEFAULT_PROBES = ('1.1.1.1:443', '8.8.8.8:53', '9.9.9.9:443')
@@ -201,6 +218,149 @@ def run_reset(cmd, baseline):
     return {'status': 'completed'}
 
 
+# --- external reset (v0.4) ---
+
+def lab_file(name):
+    return os.path.join(LAB, name)
+
+
+def write_json(path, obj):
+    """Write via a temp file + rename, so a reader never sees half a file."""
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(obj, f, indent=1, ensure_ascii=True)
+    os.replace(tmp, path)
+
+
+def read_json(path):
+    """dict from a flag file; raises OSError/ValueError when missing, too big or malformed."""
+    if os.path.getsize(path) > MAX_FLAG_BYTES:
+        raise ValueError('file too large')
+    with open(path) as f:
+        obj = json.load(f)
+    if not isinstance(obj, dict):
+        raise ValueError('not a JSON object')
+    return obj
+
+
+def mark_dirty(reason, sha=None):
+    try:
+        with open(lab_file(DIRTY_FLAG_NAME), 'w') as f:
+            f.write('%s %s %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%S%z'), sha or '-', reason))
+    except OSError:
+        pass
+
+
+def needs_reset_record(path):
+    """Validated content of ~/lab/.needs_reset. Raises ValueError when it cannot be trusted."""
+    rec = read_json(path)
+    base = rec.get('baseline_packages')
+    if not isinstance(base, list) or not all(isinstance(p, str) for p in base):
+        raise ValueError('baseline_packages missing')
+    canary = rec.get('canary')
+    if canary is not None and (not isinstance(canary, str) or not CANARY_RE.fullmatch(canary)):
+        raise ValueError('bad canary path')
+    pkg = rec.get('package')
+    if pkg is not None and not isinstance(pkg, str):
+        raise ValueError('bad package')
+    return rec
+
+
+def plant_canary():
+    """Leave a random file on the device's /data; a real snapshot rollback removes it.
+    Returns its path, or None when it could not be written and read back."""
+    nonce = secrets.token_hex(8)
+    path = '/data/local/tmp/.l4_canary_' + nonce          # hex only: safe in the device shell
+    rc, out = adb('shell', 'echo %s > %s && cat %s' % (nonce, path, path), timeout=30)
+    return path if rc == 0 and nonce in out else None
+
+
+def canary_state(path):
+    """'present' | 'gone' | 'unknown' (adb did not answer)."""
+    rc, out = adb('shell', 'test -e %s; echo E=$?' % path, timeout=30)
+    code = _exit_code(out, 'E')
+    return {0: 'present', 1: 'gone'}.get(code, 'unknown')
+
+
+def verify_reset():
+    """After the operator rolled the Android VM back: check, then clear ~/lab/.needs_reset.
+    Prints JSON; exit 0 only when verified."""
+    result = {'version': VERSION, 'status': None, 'pending_sample': None, 'checks': {}}
+    flag = lab_file(NEEDS_RESET_NAME)
+
+    def done(status, reason=None, code=1):
+        result['status'] = status
+        if reason:
+            result['reason'] = reason
+        print(json.dumps(result, indent=1, ensure_ascii=True))
+        return code
+
+    if os.path.exists(lab_file(DIRTY_FLAG_NAME)):
+        return done('sandbox_dirty', 'roll the Android VM back to clean, delete %s by hand, '
+                    'then run verify-reset again' % DIRTY_FLAG_NAME)
+    rec = None
+    if os.path.exists(flag):
+        try:
+            rec = needs_reset_record(flag)
+        except (OSError, ValueError) as exc:
+            mark_dirty('needs_reset flag unreadable (%s)' % exc)
+            return done('failed', '%s unreadable (%s); sandbox marked dirty' % (NEEDS_RESET_NAME, exc))
+        result['pending_sample'] = {k: rec.get(k) for k in ('sha256', 'package', 'since')}
+    try:
+        probes = egress_probes()
+    except ValueError as exc:
+        return done('error', 'L4_EGRESS_PROBES invalid: %s' % exc)
+    err = prepare_device()
+    if err:
+        return done('device_unavailable', err + '; the VM may still be starting, retry')
+    checks = result['checks']
+    checks['root'] = 'ok'
+    bad, unsure = [], []
+
+    now = packages()
+    checks['packages'] = {'count': len(now)}
+    if rec is not None:
+        left = sorted(now - set(rec['baseline_packages']))
+        checks['packages']['left'] = [p[:80] for p in left[:10]]
+        if left:
+            bad.append('packages not in the pre-install list: %s' % ', '.join(p[:80] for p in left[:5]))
+        if rec.get('canary') is None:
+            checks['canary'] = 'not_set'
+            bad.append('no canary was left after the run, so the rollback cannot be proven')
+        else:
+            state = canary_state(rec['canary'])
+            checks['canary'] = state
+            if state == 'present':
+                bad.append('canary file still on the device: the disk was not rolled back')
+            elif state != 'gone':
+                unsure.append('canary not checkable')
+    else:
+        checks['canary'] = 'not_applicable'
+
+    iso = check_egress(probes)
+    checks['isolation'] = iso
+    if iso['status'] == 'open':
+        bad.append('egress from Android is open')
+    elif iso['status'] != 'blocked':
+        unsure.append('egress not measurable')
+
+    if bad:
+        reason = '; '.join(bad)
+        mark_dirty('verify-reset failed: ' + reason, (rec or {}).get('sha256'))
+        return done('failed', reason + '; sandbox marked dirty')
+    if unsure:
+        return done('retry', '; '.join(unsure) + '; flag kept, nothing may run yet')
+    try:
+        write_json(lab_file(VERIFIED_NAME), {
+            'verified_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
+            'sample_sha256': (rec or {}).get('sha256'), 'packages': sorted(now)})
+        if rec is not None:
+            os.unlink(flag)
+    except OSError as exc:
+        return done('error', 'cannot update flag files: %s' % exc)
+    return done('verified', None if rec is not None else 'no sample was pending; state recorded', 0)
+
+
 def monkey_summary(rc, out, requested):
     m = re.search(r'Events injected:\s*(\d+)', out)
     injected = int(m.group(1)) if m else None
@@ -332,12 +492,25 @@ def scan_dropped(dev, pkg, before, before_err, events, report, out_dir):
     report['dropped_scan'] = scan
 
 
+def last_verified():
+    try:
+        rec = read_json(lab_file(VERIFIED_NAME))
+    except (OSError, ValueError):
+        return None
+    return {'verified_at': str(rec.get('verified_at'))[:40],
+            'sample_sha256': str(rec.get('sample_sha256'))[:64]}
+
+
 def self_test():
     """Checks everything an unknown sample needs, without installing any APK.
-    The egress check runs again after the reset: a snapshot revert may also restore a
-    network setting that the isolation depends on."""
+    With L4_RESET_COMMAND: the egress check runs again after the reset (a snapshot revert
+    may also restore a network setting that the isolation depends on).
+    External reset: no reset is run here; ready needs no pending reset and a recorded
+    verify-reset (which itself checked egress after the rollback) plus egress blocked now."""
     result = {'version': VERSION, 'host_default_route': has_default_route(),
-              'sandbox_dirty': os.path.exists(os.path.join(LAB, DIRTY_FLAG_NAME)),
+              'sandbox_dirty': os.path.exists(lab_file(DIRTY_FLAG_NAME)),
+              'needs_reset': os.path.exists(lab_file(NEEDS_RESET_NAME)),
+              'last_reset_verified': last_verified(), 'reset_mode': None,
               'isolation': None, 'reset': None, 'isolation_after_reset': None}
     try:
         probes = egress_probes()
@@ -345,6 +518,7 @@ def self_test():
         probes, result['isolation'] = None, {'status': 'invalid', 'error': str(exc)}
     try:
         cmd = reset_command()
+        result['reset_mode'] = 'command' if cmd else 'external'
     except ValueError as exc:
         cmd, result['reset'] = None, {'status': 'invalid', 'error': str(exc)}
     err = prepare_device()
@@ -353,16 +527,21 @@ def self_test():
     else:
         if probes:
             result['isolation'] = check_egress(probes)
-        if cmd:
+        if cmd and not result['needs_reset']:
             result['reset'] = run_reset(cmd, packages())
             if probes:
                 result['isolation_after_reset'] = check_egress(probes)
-        elif result['reset'] is None:
-            result['reset'] = {'status': 'not_configured'}
-    ready = (not err and not result['sandbox_dirty']
-             and (result['isolation'] or {}).get('status') == 'blocked'
-             and (result['reset'] or {}).get('status') == 'completed'
-             and (result['isolation_after_reset'] or {}).get('status') == 'blocked')
+        elif result['reset_mode'] == 'external':
+            result['reset'] = {'status': 'external' if result['last_reset_verified']
+                               else 'never_verified'}
+    blocked = (result['isolation'] or {}).get('status') == 'blocked'
+    if result['reset_mode'] == 'command':
+        reset_ok = ((result['reset'] or {}).get('status') == 'completed'
+                    and (result['isolation_after_reset'] or {}).get('status') == 'blocked')
+    else:
+        reset_ok = result['reset_mode'] == 'external' and result['last_reset_verified'] is not None
+    ready = (not err and not result['sandbox_dirty'] and not result['needs_reset']
+             and blocked and reset_ok)
     result['ready_for_unknown_samples'] = ready
     print(json.dumps(result, indent=1, ensure_ascii=True))
     return 0 if ready else 1
@@ -388,11 +567,16 @@ def main(argv=None):
     ap.add_argument('--self-test', action='store_true',
                     help='no APK: check Android egress, run the snapshot reset, check egress again; '
                          'print JSON; exit 0 only if unknown samples would be allowed')
+    ap.add_argument('--verify-reset', action='store_true',
+                    help='no APK: after the Android VM was rolled back by hand, check it and '
+                         'clear %s; exit 0 only if verified' % NEEDS_RESET_NAME)
     a = ap.parse_args(argv)
     if a.self_test:
         sys.exit(self_test())
+    if a.verify_reset:
+        sys.exit(verify_reset())
     if not a.apk:
-        ap.error('the APK path is required (or use --self-test)')
+        ap.error('the APK path is required (or use --self-test / --verify-reset)')
     if not 1 <= a.min_steps <= a.steps <= 200:
         ap.error('need 1 <= --min-steps <= --steps <= 200')
     if a.duration < 1:
@@ -418,25 +602,36 @@ def main(argv=None):
               'host_default_route': has_default_route(),
               'yara_rules_sha256': file_sha256(RULES), 'limitations': []}
     # touched: the APK may be on the device -> finish() must reset (when configured)
-    state = {'touched': False, 'baseline': None, 'reset_cmd': None}
-    dirty_flag = os.path.join(LAB, DIRTY_FLAG_NAME)
+    # external: unknown sample without L4_RESET_COMMAND -> an operator rolls back, verify-reset
+    state = {'touched': False, 'baseline': None, 'reset_cmd': None, 'external': False,
+             'record': None}
+    dirty_flag = lab_file(DIRTY_FLAG_NAME)
+    needs_flag = lab_file(NEEDS_RESET_NAME)
 
     def finish(status, note=None):
         if note:
             report['limitations'].append(note)
         if state['touched'] and not a.keep:
-            if state['reset_cmd'] is None:
+            if state['external']:
+                # the flag already exists (written before install); add what verify-reset checks
+                canary = plant_canary()
+                state['record'].update(package=report.get('package'), canary=canary,
+                                       run_status=status)
+                try:
+                    write_json(needs_flag, state['record'])
+                except OSError:
+                    canary = None          # flag keeps canary=null -> verify-reset fails closed
+                report['reset'] = {'status': 'awaiting_external', 'canary_set': canary is not None}
+                report['limitations'].append(
+                    'sandbox not reset yet: roll the Android VM back to its clean snapshot, then '
+                    'run layer4_gate verify-reset; every run is refused until it passes')
+            elif state['reset_cmd'] is None:
                 report['reset'] = {'status': 'not_configured'}
             else:
                 res = run_reset(state['reset_cmd'], state['baseline'])
                 report['reset'] = res
                 if res['status'] != 'completed':
-                    try:
-                        with open(dirty_flag, 'w') as f:
-                            f.write('%s %s %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%S%z'), sha,
-                                                    res.get('reason')))
-                    except OSError:
-                        pass
+                    mark_dirty(res.get('reason'), sha)
                     report['limitations'].append(
                         'sandbox reset failed (%s): later runs are refused until an operator '
                         'restores the snapshot and deletes %s' % (res.get('reason'), DIRTY_FLAG_NAME))
@@ -450,15 +645,16 @@ def main(argv=None):
     if os.path.exists(dirty_flag):
         finish('sandbox_dirty', 'a previous reset failed; restore the snapshot by hand, then '
                'delete %s' % DIRTY_FLAG_NAME)
+    if os.path.exists(needs_flag):
+        finish('awaiting_reset', 'the previous unknown sample is not cleaned up yet: roll the '
+               'Android VM back to its clean snapshot, then run layer4_gate verify-reset')
     try:
         state['reset_cmd'] = reset_command()
     except ValueError as exc:
         if not a.benign:
             finish('reset_unavailable', 'L4_RESET_COMMAND invalid: %s' % exc)
         report['limitations'].append('L4_RESET_COMMAND invalid, no reset: %s' % exc)
-    if not a.benign and state['reset_cmd'] is None:
-        finish('reset_unavailable', 'unknown sample refused: L4_RESET_COMMAND (snapshot '
-               'revert) is not configured')
+    state['external'] = not a.benign and state['reset_cmd'] is None
     try:
         probes = egress_probes()
     except ValueError as exc:
@@ -489,6 +685,16 @@ def main(argv=None):
         report['limitations'].append('run with --benign while Android egress is %s'
                                      % (report['isolation'] or {}).get('status'))
     before_pkgs = packages()
+    if state['external']:
+        # written BEFORE install: a crash or kill from here on still blocks the next run
+        state['record'] = {'version': VERSION, 'since': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
+                           'sha256': sha, 'package': None, 'canary': None,
+                           'baseline_packages': sorted(before_pkgs)}
+        try:
+            write_json(needs_flag, state['record'])
+        except OSError as exc:
+            finish('reset_unavailable', 'cannot write %s (%s); unknown sample refused'
+                   % (NEEDS_RESET_NAME, type(exc).__name__))
     state['baseline'], state['touched'] = before_pkgs, True
     # -g pre-grants every runtime permission: fine for Monkey (it cannot answer dialogs);
     # the agent must meet the permission dialogs and grant them like a user would.

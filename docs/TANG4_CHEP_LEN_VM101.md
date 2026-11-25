@@ -1,6 +1,14 @@
 # Tầng 4 — đưa bản v0.3 lên VM 101 (Lâm tự làm)
 
-Bản trong repo: `sandbox/vm101/` (run_sample.py **v0.3**, hooks.js v0.3, layer4_gate **v0.3**) cùng gói
+> **Cập nhật 24/11 — v0.4, phương án A (khôi phục bên ngoài + kiểm lại).** VM 101 **không** nói chuyện với
+> Proxmox, nên `L4_RESET_COMMAND` để trống: sau mỗi mẫu lạ, Lâm Rollback VM 113 bằng tay rồi chạy
+> `layer4_gate verify-reset`. Xem **mục 11**. Các mục 1–10 bên dưới giữ nguyên làm lịch sử v0.3.
+>
+> **Cập nhật 24/11 (tối) — phương án B trên web (tự khôi phục).** Bộ kết nối web trên laptop có thể tự
+> Rollback VM 113 qua API Proxmox rồi gọi `layer4_gate verify-reset`; VM 101 vẫn không có token và vẫn
+> không tới được Proxmox. Mặc định **tắt**; bật theo **mục 12**.
+
+Bản trong repo: `sandbox/vm101/` (run_sample.py **v0.4**, hooks.js v0.3, layer4_gate **v0.4**) cùng gói
 `sandbox/` và `scanner/rules/layer2.yar`. Chưa chép gì lên VM 101. **Tầng 4 trên web vẫn tắt.**
 
 Thứ tự đã chốt (23/11): Monkey + YARA chạy ổn với app sạch → kiểm chứng cách ly + khôi phục
@@ -57,9 +65,9 @@ bản trong Git và bản trên đĩa.
 
 ```bash
 cd ~/lab && chmod 755 layer4_gate && sha256sum -c <<'EOF'
-e913ae7e21f2ef102f0090667c073b58696a69f77206b0d53996e90175a0e183  run_sample.py
+7c99e38b565b312ee0620c6ac5ba46a1fc53b44446c77f3a5433bd1d206937ab  run_sample.py
 6224c557ba44253c0efdab137276253c998bd58ebebaedc598ab8879e6a35bae  hooks.js
-e2821300126bc590c52eac318a46cd7de298d67eaf51a2eb99ac746f1a287582  layer4_gate
+c3dfeba104da9e6e5786bb9fdbe91ef365a9f3e635dccc80bf2e7d39a8769a52  layer4_gate
 c17a121bab3f99ba98478eb42fb568b885a3e8d9968a9e5e8b2708410065f06e  agent_script.json
 8fef58dab6b52a40e0570215223420c7d813903ac7570a86725e3e4638d05fa1  sandbox/__init__.py
 a5baa1b7ff94334aff3261f2cf2f3f4e829cc9dfb6fa7e3d6cae8a3f4147a744  sandbox/adb.py
@@ -198,7 +206,11 @@ Chạy thử 5 app sạch F-Droid, `--benign --duration 60`, Monkey:
 Không crash/ANR; hook v0.3; bộ luật `7770f221…`. `--self-test`: cách ly **`blocked`** (1.1.1.1:443,
 8.8.8.8:53, 9.9.9.9:443 đều thất bại cả TCP lẫn ICMP từ trong Android); `reset: not_configured` → `false`.
 
-### 10.1 Lệnh khôi phục: `revert_android.py`
+### 10.1 Lệnh khôi phục: `revert_android.py` (KHÔNG dùng trên VM 101 — xem mục 11)
+
+> Quyết định 24/11: VM 101 không được nói chuyện với Proxmox (không mở ufw tới `:8006`, không để token
+> trên VM 101). Phần dưới chỉ còn là tài liệu cho **phương án B** sau này: cùng phần gọi API + ghim chứng
+> chỉ, nhưng chạy **trên laptop**, không phải trên VM 101.
 
 `sandbox/vm101/revert_android.py` (v0.1, SHA256 `7c267b78bf3163c915ac293d743dad6fc42e0f13eb486d8d0552841d642c1bb7`)
 gọi API Proxmox: Rollback VM 113 về `clean` → chờ tác vụ `OK` → chờ VM `running`, hết khoá (tổng ≤ 280 s,
@@ -230,10 +242,212 @@ Cấu hình `~/lab/revert_android.json` phải `chmod 600`; secret không bao gi
    ```
    ```
    L4_RESET_COMMAND=["/home/cherry/lab-venv/bin/python","/home/cherry/lab/revert_android.py"]
-   L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,192.168.2.1:53,100.107.28.55:8006,100.108.205.41:22,100.124.52.26:445
+   L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,192.168.2.1:53,100.107.28.55:8006,100.124.52.26:445
    ```
-   Không đưa `10.10.10.1` vào đầu dò: VM 101 (ufw) trả lời ICMP nên đầu dò sẽ báo `open` dù Android không ra
-   được ngoài; cổng dịch vụ của VM 101 đã bị `ufw` chặn chiều vào (chỉ mở 67/udp).
+   Không đưa **địa chỉ nào của chính VM 101** vào đầu dò (`10.10.10.1`, `192.168.2.194`, `100.108.205.41`):
+   gói tới đó là chiều vào VM 101, ufw cho phép ping nên đầu dò báo `open` dù Android không ra được ngoài;
+   cổng dịch vụ của VM 101 đã bị `ufw` chặn chiều vào từ `10.10.10.0/24` (chỉ mở 67/udp).
 6. **Kiểm**: `revert_android.py --check` → `"status": "ok", "snapshot_has_ram": true`; rồi chạy thật một lần
    (ghi thời gian); rồi `run_sample.py --self-test` phải `"ready_for_unknown_samples": true` → báo nhóm trước
    lượt mẫu độc đầu tiên.
+
+## 11. Phương án A: khôi phục bên ngoài + kiểm lại (v0.4, chốt 24/11)
+
+VM 101 tách hẳn khỏi hypervisor. Chỉ Lâm (trên Proxmox) mới Rollback được VM 113. Nguyên tắc giữ nguyên:
+**không mẫu lạ nào được chạy khi mẫu trước chưa được dọn sạch và kiểm chứng.**
+
+### 11.1 Bộ chạy làm gì
+
+- `~/lab/layer4.env` **không** có dòng `L4_RESET_COMMAND` → chế độ khôi phục bên ngoài.
+- Mẫu lạ (không `--benign`) qua được kiểm cách ly → **trước khi cài** ghi `~/lab/.needs_reset` (JSON: SHA256,
+  danh sách gói bên thứ ba trước khi cài). Bộ chạy có chết giữa chừng thì cờ vẫn còn.
+- Chạy xong (kể cả cài lỗi, app không mở): gỡ app như thường, rồi để một **tệp mốc** ngẫu nhiên
+  `/data/local/tmp/.l4_canary_<16 hex>` trên Android và ghi đường dẫn vào cờ. Báo cáo có
+  `reset: {"status": "awaiting_external"}`; web hiện "Sandbox đang chờ khôi phục … trước lượt kế tiếp".
+- Còn cờ `.needs_reset` → **mọi** lượt (kể cả `--benign`) bị từ chối ngay, không chạm tới thiết bị:
+  trạng thái `awaiting_reset`, web hiện "Sandbox đang chờ khôi phục: cần rollback VM 113 về clean rồi chạy
+  layer4_gate verify-reset".
+
+### 11.2 Sau mỗi mẫu lạ (Lâm làm)
+
+1. Proxmox → VM 113 → Snapshots → `clean` → **Rollback** (chờ `TASK OK`).
+2. Trên VM 101:
+   ```bash
+   ~/lab/layer4_gate verify-reset; echo "exit=$?"
+   ```
+   Gate giữ cùng khoá với lượt chạy, gọi `run_sample.py --verify-reset` và in một dòng JSON
+   (`status`, `note`, `verify.checks`). Kiểm: adb có **root**; **không còn gói** nào ngoài danh sách trước khi
+   cài; **tệp mốc đã mất** (đĩa thật sự quay về snapshot — chỉ gỡ app thì tệp mốc vẫn còn); vẫn **chặn mạng**
+   (mọi đầu dò `L4_EGRESS_PROBES` thất bại).
+
+| `status` | exit | Nghĩa | Làm gì |
+|---|---|---|---|
+| `verified` | 0 | Đạt: xoá `.needs_reset`, ghi `~/lab/.last_reset_verified` | Chạy mẫu tiếp được |
+| `device_unavailable` / `retry` | 1 | Android chưa lên / adb chưa trả lời; cờ **giữ nguyên** | Đợi 30 s, chạy lại |
+| `failed` | 1 | Tệp mốc còn, gói lạ còn, mạng mở hoặc cờ hỏng → ghi `.sandbox_dirty` (cờ `.needs_reset` vẫn giữ) | Rollback lại, `rm ~/lab/.sandbox_dirty`, chạy lại `verify-reset` |
+| `sandbox_dirty` | 1 | Đang có cờ bẩn | Như dòng trên |
+
+Quên Rollback mà chạy `verify-reset` → `failed` (tệp mốc còn) → sandbox bẩn: đây là chủ ý.
+
+### 11.3 Lần đầu / kiểm tổng
+
+```bash
+# sau khi chép bản v0.4 (SHA256 ở mục 3) và Rollback VM 113 về clean
+# layer4.env KHÔNG có L4_RESET_COMMAND = chế độ khôi phục bên ngoài.
+# Đầu dò: không dùng địa chỉ của chính VM 101 (xem 10.1 bước 5).
+cat > ~/lab/layer4.env <<'EOF'
+L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,192.168.2.1:53,100.107.28.55:8006,100.124.52.26:445
+EOF
+chmod 600 ~/lab/layer4.env
+~/lab/layer4_gate verify-reset                       # chưa có mẫu nào chờ: chỉ kiểm root + mạng, ghi mốc
+set -a; . ~/lab/layer4.env; set +a
+~/lab-venv/bin/python ~/lab/run_sample.py --self-test; echo "exit=$?"
+```
+
+`--self-test` ở chế độ này **không** chạy khôi phục; báo `"reset_mode": "external"` và
+`"ready_for_unknown_samples": true` khi: cách ly `blocked`, không có `.sandbox_dirty`, không có `.needs_reset`,
+và đã có `.last_reset_verified` (`reset.status: "external"`; chưa từng kiểm → `"never_verified"`).
+
+### 11.4 Giới hạn đã biết
+
+- Mỗi mẫu lạ cần một lần Rollback tay → hợp với demo, chạy ít mẫu. Chạy nhiều mẫu liên tục: phương án B
+  (laptop gọi API Proxmox qua Tailscale rồi gọi `layer4_gate verify-reset` qua SSH; dùng lại phần gọi API
+  và ghim chứng chỉ của `revert_android.py`). Gate đã nhận lệnh `verify-reset` qua `SSH_ORIGINAL_COMMAND`,
+  nên B chỉ cần thêm bước rollback phía laptop.
+- Tệp mốc chứng minh `/data` đã quay về, không chứng minh mọi phân vùng. Mẫu có root có thể tự xoá tệp
+  mốc (nó được đặt sau khi gỡ app, nhưng tiến trình nền có root có thể còn) — kiểm gói và chặn mạng bù một phần.
+- `--benign` khi không có `L4_RESET_COMMAND`: không ghi cờ, không khôi phục (như v0.3).
+
+### 11.5 Kết quả chạy thử trên VM 101 (24/11/2026, 17:15–17:30)
+
+Bản v0.4 đã chép lên VM 101, SHA256 khớp (`run_sample.py` `7c99e38b…`, `layer4_gate` `c3dfeba1…`);
+`~/lab/revert_android.py` đã xoá; `~/lab/layer4.env` chỉ có `L4_EGRESS_PROBES` (6 đầu dò, xem 11.3).
+
+| Bước | Kết quả |
+|---|---|
+| `verify-reset` lần đầu (chưa có mẫu chờ) | `verified`, 6/6 đầu dò `blocked` (cả `192.168.2.1:53`, `100.107.28.55:8006`, `100.124.52.26:445`) |
+| `--self-test` | `version 0.4`, `reset_mode external`, `ready_for_unknown_samples: true` |
+| Lượt 1 qua gate, không `--benign` (`com.aka.alarm`) | `completed`, `reset: awaiting_external`, `canary_set: true`, có `.needs_reset` |
+| Lượt 2 ngay sau (`com.gluege.nightlight`) | `awaiting_reset`, không chạm thiết bị |
+| `verify-reset` khi **chưa** Rollback | `failed`: tệp mốc `present` → `.sandbox_dirty` (đúng chủ ý; lặp lại 3 lần, lần nào cũng chặn) |
+| Rollback VM 113 về `clean` (uptime Android 83132 s → 82558 s), `rm .sandbox_dirty`, `verify-reset` | `verified`, tệp mốc `gone`, không gói sót (5 gói = như trước khi cài), `.needs_reset` đã xoá |
+
+Lưu ý khi Rollback trên Proxmox: phải **bấm chọn dòng `clean`** trước, nút Rollback mới sáng. Đồng hồ Android
+quay về giờ chụp snapshot (10/11) sau mỗi lần Rollback — không ảnh hưởng gì, chỉ đừng đọc nhầm giờ trên máy.
+Lỗi hiển thị nhỏ: `last_reset_verified.sample_sha256` in `"None"` thay vì `null` khi chưa có mẫu (sửa ở bản sau).
+
+## 12. Phương án B: web tự Rollback + verify-reset (thêm 24/11, mặc định tắt)
+
+Không đổi gì trên VM 101 (vẫn v0.4, vẫn `L4_RESET_COMMAND` trống). Chỉ container web trên laptop
+giữ token Proxmox. Mỗi lượt quét:
+
+1. Web gửi APK qua `layer4_gate run …` như cũ → bộ chạy ghi `.needs_reset`, đặt tệp mốc, trả báo cáo
+   `reset: awaiting_external`.
+2. `web/layer4_autoreset.py` gọi API Proxmox: Rollback VM 113 về `clean` (kèm `start=1`), chờ task xong
+   và VM `running` (ghim chứng chỉ, dùng lại `sandbox/vm101/revert_android.py`).
+3. Gọi `layer4_gate verify-reset` qua SSH (cùng khoá bị khoá vào cổng), thử lại tối đa 6 lần khi Android
+   chưa lên (`device_unavailable`/`retry`/`busy_timeout`).
+4. Báo cáo trên web đổi `reset` thành `auto_verified` (sạch, lượt sau chạy được ngay) hoặc `auto_failed`
+   (hiện lý do; cần Lâm làm tay như mục 11.2). `failed`/`sandbox_dirty` dừng ngay, **không** thử lại và
+   **không** xoá cờ bẩn.
+5. Nếu lượt quét gặp `awaiting_reset` (lượt trước chưa khôi phục), web khôi phục một lần rồi chạy lại APK;
+   khôi phục hỏng → không chạy APK.
+
+Cổng vẫn là nơi duy nhất quyết định sandbox sạch: Rollback mà tệp mốc còn thì vẫn `failed`.
+
+### 12.1 Tạo token Proxmox chỉ có quyền trên VM 113 (Lâm làm, shell của node `arya`, quyền root)
+
+```bash
+pveum role add AndroWallL4Revert --privs "VM.Audit VM.PowerMgmt VM.Snapshot.Rollback"
+pveum user add l4revert@pve --comment "AndroWall Tang 4: chi rollback VM 113"
+pveum acl modify /vms/113 --users l4revert@pve --roles AndroWallL4Revert
+pveum user token add l4revert@pve web --privsep 1
+pveum acl modify /vms/113 --tokens 'l4revert@pve!web' --roles AndroWallL4Revert
+```
+
+- Lệnh `token add` in `value` (bí mật) **một lần duy nhất** — chép ngay vào bước 12.3, không dán vào chat/nhóm.
+- Proxmox cũ không có `VM.Snapshot.Rollback` → dùng `VM.Snapshot` thay thế.
+- User `l4revert@pve` không cần mật khẩu (chỉ dùng token). Không dùng token của `DaiLam@pve`.
+
+Vân tay chứng chỉ (để ghim), cũng trên node `arya`:
+
+```bash
+openssl x509 -in /etc/pve/local/pveproxy-ssl.pem -noout -fingerprint -sha256 2>/dev/null \
+  || openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256
+```
+
+### 12.2 Cấu hình `proxmox.json`
+
+```json
+{"host": "100.107.28.55", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
+ "token_id": "l4revert@pve!web", "token_secret": "<value ở 12.1>", "cert_sha256": "<AB:CD:… ở 12.1>"}
+```
+
+### 12.3 Đặt vào volume Docker `androwall_layer4_ssh` (PowerShell trên laptop)
+
+```powershell
+docker run --rm -it -v androwall_layer4_ssh:/v alpine sh -c "cat > /v/proxmox.json && chmod 600 /v/proxmox.json && ls -l /v"
+```
+
+Dán JSON ở 12.2, Enter, rồi **Ctrl+D**. Phải thấy `-rw-------` cho `proxmox.json` (không phải 600 → bị từ chối).
+Volume được gắn chỉ đọc vào `/run/layer4_ssh/` trong container, đường dẫn mặc định `/run/layer4_ssh/proxmox.json`
+(đổi bằng `LAYER4_PROXMOX_CONFIG`).
+
+### 12.4 Kiểm token mà không Rollback
+
+```powershell
+docker compose exec web python sandbox/vm101/revert_android.py --check --config /run/layer4_ssh/proxmox.json
+```
+
+Mong đợi: `"status": "ok"`, `"snapshot_has_ram": true`, `"vm_status": "running"`. Lỗi `certificate does not
+match` → sai vân tay; `HTTP 401` → sai token; `HTTP 403` → thiếu quyền ở 12.1.
+
+### 12.5 Bật
+
+Thêm vào `.env` rồi tạo lại container (đổi `.env` cần `up -d`, `restart` không đọc lại):
+
+```
+LAYER4_AUTO_RESET=1
+```
+
+```powershell
+docker compose up -d
+```
+
+Quét thử một app sạch trên web: thông báo phải có "đã tự rollback VM 113 về clean và kiểm chứng sạch".
+Quét app thứ hai ngay sau phải chạy được (không còn `awaiting_reset`). Bật mà thiếu/sai `proxmox.json`
+→ mọi lượt quét báo "Cấu hình bộ kết nối sandbox không hợp lệ" và **không** gửi APK.
+
+Tắt lại: xoá dòng `LAYER4_AUTO_RESET=1` (hoặc đặt `0`) rồi `docker compose up -d` → quay về mục 11.2.
+Thu hồi token: `pveum user token remove l4revert@pve web`.
+
+### 12.6 Giới hạn
+
+- Mỗi lượt quét dài thêm khoảng 1 phút (Rollback + Android tiếp tục từ RAM + verify-reset); hạn chót của
+  job web cộng thêm tối đa 2 × 790 s.
+- Chỉ chạy khi laptop đang bật web; quét bằng tay trên VM 101 vẫn phải khôi phục theo mục 11.2.
+- Chứng chỉ Proxmox là Let's Encrypt (`trungtamanninhmang.xyz`, hết hạn 20/02/2027, vân tay chứng chỉ
+  `b6a26787…eeb633` lấy 24/11): tự gia hạn khoảng 21/01/2027 → vân tay đổi → tự khôi phục báo `auto_failed`
+  (an toàn, không gửi token). **14/01/2027 (trước buổi báo cáo 15/01)**: chạy lại 12.4; nếu `certificate does
+  not match` thì lấy vân tay mới trên Chrome (ổ khoá → Chi tiết về chứng chỉ → Vân tay SHA-256 → Chứng chỉ)
+  và ghi lại `proxmox.json` (12.3).
+- Token nằm trên laptop: ai chiếm được laptop/container có thể Rollback/bật/tắt VM 113 (không hơn), không
+  chạm được VM 101 hay VM khác.
+
+### 12.7 Kết quả bật thật (25/11/2026, sáng)
+
+Token `l4revert@pve!web` (privsep, chỉ `/vms/113`: `VM.Audit`, `VM.PowerMgmt`, `VM.Snapshot.Rollback`, hết hạn
+31/01/2027) do người có root trên `arya` tạo; `--check` → `ok`, `snapshot_has_ram: true`. `.env` thêm
+`LAYER4_AUTO_RESET=1` (sao lưu `.env.bak-20261125`), `docker compose up -d`.
+
+| Bước | Kết quả |
+|---|---|
+| Lượt 1 (`com.aka.alarm`) | `device_unavailable`: Android chạy liền ~16 h sau Rollback tay hôm trước, adb từ VM 101 mất kết nối. Không cài APK |
+| Một vòng tự khôi phục (Rollback + verify-reset) | `verified`, Rollback 49 s, cả vòng 91 s |
+| Lượt 1 chạy lại | `completed`, cách ly `blocked`, Monkey 150/150, 0 sự kiện, `reset: auto_verified` (Rollback 53 s, vòng 95 s), tổng 214 s |
+| Lượt 2 ngay sau (`au.id.colby.nfcquicksettings`) | chạy được ngay (không `awaiting_reset`), `completed`, `auto_verified` (vòng 91 s), tổng 210 s |
+
+Chỉ **một** web được bật Tầng 4 + tự khôi phục: hai nơi cùng ra lệnh Rollback có thể cắt ngang lượt của nhau
+(cổng vẫn chặn, sandbox bị đánh dấu bẩn). Nhóm dùng chung một web (Tailscale Serve hoặc LXC riêng), máy còn lại
+để Tầng 4 tắt. **Sau buổi báo cáo 15/01**: `pveum user token remove l4revert@pve web` (secret đã lộ trong chat).
+

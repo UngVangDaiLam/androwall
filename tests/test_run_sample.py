@@ -57,6 +57,13 @@ class World:
         self.monkey_out = monkey_out
         self.install_ok = install_ok
         self.dropper = False
+        self.canaries = set()             # tep moc trong /data/local/tmp (v0.4)
+        self.canary_ok = True
+
+    def rollback(self):
+        """Rollback VM Android ve snapshot sach (lam tay tren Proxmox)."""
+        self.installed, self.dropper = False, False
+        self.canaries.clear()
 
     # --- sh() cua run_sample: lenh adb kieu danh sach ---
     def sh(self, cmd, timeout=60):
@@ -67,7 +74,7 @@ class World:
             if self.reset == "fail":
                 return 1, "snapshot revert failed"
             if self.reset != "leftover":
-                self.installed, self.dropper = False, False   # quay ve snapshot sach
+                self.rollback()
             return 0, "reverted"
         if cmd[:2] == ["adb", "connect"]:
             return 0, "connected"
@@ -78,6 +85,18 @@ class World:
             self.log.append(("probe", args[1].split()[3]))
             return 0, {"open": "NC=0\nPING=1\n", "blocked": "NC=1\nPING=1\n",
                        "unknown": "NC=127\nPING=1\n", "silent": ""}[self.egress]
+        if len(args) == 2 and args[0] == "shell" and ".l4_canary_" in args[1]:
+            path = args[1].split()[-1] if args[1].startswith("echo") else args[1].split()[2].rstrip(";")
+            if args[1].startswith("echo"):
+                self.log.append(("canary_set", path))
+                if not self.canary_ok:
+                    return 1, "read-only"
+                self.canaries.add(path)
+                return 0, args[1].split()[1] + "\n"
+            self.log.append(("canary_check", path))
+            if self.egress == "silent":
+                return 0, ""
+            return 0, "E=%d\n" % (0 if path in self.canaries else 1)
         if args[:1] == ["install"]:
             if not self.install_ok:
                 return 1, "Failure [INSTALL_FAILED_INVALID_APK]"
@@ -372,14 +391,6 @@ class IsolationAndResetTests(unittest.TestCase):
         return w.index(lambda e: e[:2] == ("adb", "install")) is not None
 
     # --- tu choi TRUOC khi cai ---
-    def test_unknown_sample_without_reset_command_is_refused(self):
-        w = World(egress="blocked")
-        rep, _, code = self.run_main(w, benign=False)
-        self.assertEqual((rep["status"], code), ("reset_unavailable", 1))
-        self.assertFalse(self.installed_ever(w))
-        self.assertIsNone(w.index(lambda e: e[0] == "probe"))       # chua dong toi thiet bi
-        self.assertIsNone(rep["reset"])
-
     def test_unknown_sample_with_invalid_reset_command_is_refused(self):
         for bad in ("not json", "[]", '["ok", ""]', '"just a string"', '[1, 2]'):
             w = World(egress="blocked")
@@ -545,7 +556,7 @@ class SelfTestTests(unittest.TestCase):
         cases = [
             (dict(egress="open"), UNKNOWN_ENV, lambda r: r["isolation"]["status"] == "open"),
             (dict(egress="unknown"), UNKNOWN_ENV, lambda r: r["isolation"]["status"] == "unknown"),
-            (dict(egress="blocked"), {}, lambda r: r["reset"]["status"] == "not_configured"),
+            (dict(egress="blocked"), {}, lambda r: r["reset"]["status"] == "never_verified"),
             (dict(egress="blocked"), {"L4_RESET_COMMAND": "[]"}, lambda r: r["reset"]["status"] == "invalid"),
             (dict(egress="blocked", reset="fail"), UNKNOWN_ENV, lambda r: r["reset"]["status"] == "failed"),
             (dict(egress="blocked", root=False), UNKNOWN_ENV, lambda r: "no root" in r["device"]),
@@ -582,6 +593,207 @@ class SelfTestTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm, mock.patch("sys.stderr"):
             rs.main([])
         self.assertEqual(cm.exception.code, 2)
+
+
+class ExternalResetTests(unittest.TestCase):
+    """v0.4, phuong an A: khong co L4_RESET_COMMAND (VM 101 khong goi duoc Proxmox).
+    Mau la chay xong -> co .needs_reset; moi luot sau bi tu choi toi khi rollback tay
+    + --verify-reset dat."""
+    setUp, tearDown = RunSampleTests.setUp, RunSampleTests.tearDown
+    run_main, hook_and_drop = RunSampleTests.run_main, RunSampleTests.hook_and_drop
+    assert_collect_before_uninstall = RunSampleTests.assert_collect_before_uninstall
+    self_test = SelfTestTests.self_test
+
+    @property
+    def flag(self):
+        return self.lab / rs.NEEDS_RESET_NAME
+
+    @property
+    def dirty(self):
+        return self.lab / rs.DIRTY_FLAG_NAME
+
+    def verify(self, world, env=None):
+        environ = {k: v for k, v in os.environ.items() if not k.startswith("L4_")}
+        environ.update(env or {})
+        out = io.StringIO()
+        start = len(world.log)
+        with mock.patch.object(rs, "sh", world.sh), \
+                mock.patch.dict(os.environ, environ, clear=True), \
+                mock.patch.object(rs.time, "sleep", lambda s: None), \
+                mock.patch.object(rs, "LAB", str(self.lab)), \
+                mock.patch.object(rs, "DEVICE", DEV), \
+                mock.patch.object(sys, "stdout", out):
+            with self.assertRaises(SystemExit) as cm:
+                rs.main(["--verify-reset"])
+        self.assertFalse([e for e in world.log[start:] if e[:2] in (("adb", "install"), ("adb", "uninstall"))])
+        return json.loads(out.getvalue()), cm.exception.code
+
+    def run_unknown(self, w):
+        return self.run_main(w, benign=False)
+
+    def test_unknown_sample_runs_and_leaves_flag_with_canary(self):
+        w = World(egress="blocked", **self.hook_and_drop())
+        rep, _, code = self.run_unknown(w)
+        self.assertEqual((rep["status"], code), ("completed", 0))
+        self.assertEqual(rep["reset"], {"status": "awaiting_external", "canary_set": True})
+        self.assertIsNone(w.index(lambda e: e[0] == "reset"))         # khong tu goi lenh khoi phuc
+        self.assertTrue(any("verify-reset" in l for l in rep["limitations"]))
+        rec = json.loads(self.flag.read_text())
+        self.assertEqual((rec["sha256"], rec["package"], rec["run_status"]), (rep["sha256"], PKG, "completed"))
+        self.assertEqual(rec["baseline_packages"], ["com.android.chrome"])
+        self.assertRegex(rec["canary"], rs.CANARY_RE)
+        self.assertIn(rec["canary"], w.canaries)
+        # canary dat SAU khi go app
+        uninstall = self.assert_collect_before_uninstall(w)
+        self.assertLess(uninstall, w.index(lambda e: e[0] == "canary_set"))
+
+    def test_flag_is_written_before_install(self):
+        w = World(egress="blocked")
+        orig = w.sh
+        seen = {}
+
+        def sh(cmd, timeout=60):
+            if cmd[3:4] == ["install"]:
+                seen["flag"] = self.flag.exists()
+            return orig(cmd, timeout)
+        w.sh = sh
+        self.run_unknown(w)
+        self.assertTrue(seen["flag"])
+
+    def test_flag_also_after_failed_install_or_no_launch(self):
+        for kw in (dict(install_ok=False), dict(launched=False)):
+            self.flag.unlink(missing_ok=True)
+            rep, _, _ = self.run_unknown(World(egress="blocked", **kw))
+            self.assertEqual(rep["reset"]["status"], "awaiting_external", kw)
+            self.assertTrue(self.flag.exists(), kw)
+
+    def test_refusal_before_install_leaves_no_flag(self):
+        rep, _, _ = self.run_unknown(World(egress="open"))
+        self.assertEqual(rep["status"], "isolation_failed")
+        self.assertFalse(self.flag.exists())
+
+    def test_cannot_write_flag_refuses_before_install(self):
+        w = World(egress="blocked")
+        with mock.patch.object(rs, "write_json", side_effect=OSError("ro")):
+            rep, _, _ = self.run_unknown(w)
+        self.assertEqual(rep["status"], "reset_unavailable")
+        self.assertIsNone(w.index(lambda e: e[:2] == ("adb", "install")))
+
+    def test_next_run_refused_until_verified_even_benign(self):
+        self.run_unknown(World(egress="blocked"))
+        for benign in (False, True):
+            w2 = World(egress="blocked")
+            rep, _, code = self.run_main(w2, benign=benign)
+            self.assertEqual((rep["status"], code), ("awaiting_reset", 1))
+            self.assertEqual(w2.log, [])                                 # khong dong toi thiet bi
+            self.assertTrue(any("verify-reset" in l for l in rep["limitations"]))
+
+    def test_full_cycle_rollback_then_verify_then_next_sample(self):
+        w = World(egress="blocked", **self.hook_and_drop())
+        self.run_unknown(w)
+        w.rollback()                                                     # bam Rollback tren Proxmox
+        res, code = self.verify(w)
+        self.assertEqual((res["status"], code), ("verified", 0))
+        self.assertEqual(res["checks"]["canary"], "gone")
+        self.assertEqual(res["checks"]["packages"]["left"], [])
+        self.assertEqual(res["checks"]["isolation"]["status"], "blocked")
+        self.assertEqual(res["pending_sample"]["package"], PKG)
+        self.assertFalse(self.flag.exists())
+        self.assertFalse(self.dirty.exists())
+        ver = json.loads((self.lab / rs.VERIFIED_NAME).read_text())
+        self.assertEqual(ver["packages"], ["com.android.chrome"])
+        rep, _, _ = self.run_unknown(World(egress="blocked"))
+        self.assertEqual(rep["status"], "completed")
+
+    def test_verify_without_rollback_marks_dirty(self):
+        w = World(egress="blocked")
+        self.run_unknown(w)                    # app da go nhung chua rollback: canary con
+        res, code = self.verify(w)
+        self.assertEqual((res["status"], code), ("failed", 1))
+        self.assertEqual(res["checks"]["canary"], "present")
+        self.assertTrue(self.dirty.exists())
+        self.assertTrue(self.flag.exists())   # van giu: sau khi xoa co ban van phai verify lai
+        res, _ = self.verify(w)
+        self.assertEqual(res["status"], "sandbox_dirty")
+
+    def test_verify_leftover_package_or_open_egress_marks_dirty(self):
+        cases = [("pkg", lambda w: setattr(w, "dropper", True), "packages not in"),
+                 ("egress", lambda w: setattr(w, "egress", "open"), "egress from Android is open")]
+        for name, spoil, text in cases:
+            self.flag.unlink(missing_ok=True)
+            self.dirty.unlink(missing_ok=True)
+            w = World(egress="blocked")
+            self.run_unknown(w)
+            w.rollback()
+            spoil(w)
+            res, code = self.verify(w)
+            self.assertEqual((res["status"], code), ("failed", 1), name)
+            self.assertIn(text, res["reason"], name)
+            self.assertTrue(self.dirty.exists(), name)
+
+    def test_no_canary_fails_closed(self):
+        w = World(egress="blocked")
+        w.canary_ok = False
+        rep, _, _ = self.run_unknown(w)
+        self.assertEqual(rep["reset"], {"status": "awaiting_external", "canary_set": False})
+        w.rollback()
+        res, _ = self.verify(w)
+        self.assertEqual((res["status"], res["checks"]["canary"]), ("failed", "not_set"))
+        self.assertTrue(self.dirty.exists())
+
+    def test_device_down_or_unmeasurable_keeps_flag_without_dirty(self):
+        w = World(egress="blocked")
+        self.run_unknown(w)
+        w.rollback()
+        for spoil, status in ((dict(root=False), "device_unavailable"), (dict(egress="silent"), "retry")):
+            for k, v in spoil.items():
+                setattr(w, k, v)
+            res, code = self.verify(w)
+            self.assertEqual((res["status"], code), (status, 1))
+            self.assertTrue(self.flag.exists())
+            self.assertFalse(self.dirty.exists())
+            w.root, w.egress = True, "blocked"
+        self.assertEqual(self.verify(w)[0]["status"], "verified")
+
+    def test_corrupt_flag_marks_dirty(self):
+        for content in ("not json", "[]", '{"baseline_packages": "x"}',
+                        '{"baseline_packages": [], "canary": "/data/local/tmp/x; reboot"}'):
+            self.dirty.unlink(missing_ok=True)
+            self.flag.write_text(content)
+            w = World(egress="blocked")
+            res, code = self.verify(w)
+            self.assertEqual((res["status"], code), ("failed", 1), content)
+            self.assertTrue(self.dirty.exists(), content)
+            self.assertEqual(w.log, [], content)                        # khong chay lenh tu co
+
+    def test_verify_without_pending_sample_records_state(self):
+        res, code = self.verify(World(egress="blocked"))
+        self.assertEqual((res["status"], code), ("verified", 0))
+        self.assertEqual(res["checks"]["canary"], "not_applicable")
+        self.assertTrue((self.lab / rs.VERIFIED_NAME).exists())
+
+    def test_self_test_external_mode(self):
+        res, code = self.self_test(World(egress="blocked"))
+        self.assertEqual((code, res["reset_mode"], res["reset"]["status"]), (1, "external", "never_verified"))
+        self.verify(World(egress="blocked"))
+        res, code = self.self_test(World(egress="blocked"))
+        self.assertEqual(code, 0)
+        self.assertTrue(res["ready_for_unknown_samples"])
+        self.assertEqual(res["reset"]["status"], "external")
+        self.assertIsNotNone(res["last_reset_verified"])
+        self.assertIsNone(res["isolation_after_reset"])
+        # dang cho khoi phuc -> chua san sang
+        self.run_unknown(World(egress="blocked"))
+        res, code = self.self_test(World(egress="blocked"))
+        self.assertEqual(code, 1)
+        self.assertTrue(res["needs_reset"])
+        res, code = self.self_test(World(egress="open"))
+        self.assertFalse(res["ready_for_unknown_samples"])
+
+    def test_benign_run_without_reset_command_leaves_no_flag(self):
+        rep, _, _ = self.run_main(World(egress="blocked"))
+        self.assertEqual(rep["reset"], {"status": "not_configured"})
+        self.assertFalse(self.flag.exists())
 
 
 class ProbeAndResetParsingTests(unittest.TestCase):
@@ -649,7 +861,7 @@ class GateTests(unittest.TestCase):
     def test_web_samples_are_never_declared_benign(self):
         # v0.3: mau tu web la khong ro nguon; run_sample tu kiem cach ly roi moi cai
         self.assertEqual(self.g.RUNNER_FLAGS, [])
-        self.assertEqual(self.g.GATE_VERSION, "0.3")
+        self.assertEqual(self.g.GATE_VERSION, "0.4")
 
     def test_dirty_flag_shared_with_runner(self):
         self.assertEqual(os.path.basename(self.g.DIRTY_FLAG), rs.DIRTY_FLAG_NAME)
@@ -707,7 +919,7 @@ class GateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             apk = os.path.join(d, "in.apk")
             Path(apk).write_bytes(b"PK\x03\x04")
-            with mock.patch.object(self.g, "parse_request", lambda: (60, "monkey")), \
+            with mock.patch.object(self.g, "parse_request", lambda: ("run", 60, "monkey")), \
                     mock.patch.object(self.g, "receive_apk", lambda: apk), \
                     mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
                     mock.patch.object(self.g, "run_runner", lambda *a: (124, "", True)), \
@@ -726,7 +938,7 @@ class GateTests(unittest.TestCase):
             apk = os.path.join(d, "in.apk")
             Path(apk).write_bytes(b"PK\x03\x04")
             rep = {"layer": 4, "status": "isolation_failed"}
-            with mock.patch.object(self.g, "parse_request", lambda: (60, "monkey")), \
+            with mock.patch.object(self.g, "parse_request", lambda: ("run", 60, "monkey")), \
                     mock.patch.object(self.g, "receive_apk", lambda: apk), \
                     mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
                     mock.patch.object(self.g, "run_runner", lambda *a: (1, "STATUS isolation_failed\n", False)), \
@@ -738,11 +950,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(cm.exception.code, (0, "isolation_failed", "isolation_failed"))
 
     def test_parse_driver_and_duration(self):
-        self.assertEqual(self.parse(["run", "60"]), (60, "monkey"))
-        self.assertEqual(self.parse(ssh="~/lab/layer4_gate run 300 agent"), (300, "agent"))
-        self.assertEqual(self.parse(ssh="run 600 scripted"), (600, "scripted"))
+        self.assertEqual(self.parse(["run", "60"]), ("run", 60, "monkey"))
+        self.assertEqual(self.parse(ssh="~/lab/layer4_gate run 300 agent"), ("run", 300, "agent"))
+        self.assertEqual(self.parse(ssh="run 600 scripted"), ("run", 600, "scripted"))
+        self.assertEqual(self.parse(["verify-reset"]), ("verify-reset", None, None))
+        self.assertEqual(self.parse(ssh="~/lab/layer4_gate verify-reset"), ("verify-reset", None, None))
         for bad in ("run 9", "run 601", "run 60 shell", "run 60 agent x", "run 60 --benign",
-                    "run 60 'agent;id'", "run abc"):
+                    "run 60 'agent;id'", "run abc", "verify-reset now", "verify-reset;id"):
             self.assertEqual(self.parse(ssh=bad)[0], 2, bad)
 
     def test_runner_command_and_timeout(self):
@@ -770,6 +984,38 @@ class GateTests(unittest.TestCase):
                                 + 180 + isolation_and_reset)
         self.assertEqual(self.g.runner_timeout(60, "monkey"), 60 + self.g.RUNNER_EXTRA_S["monkey"])
         self.assertGreaterEqual(self.g.runner_timeout(60, "monkey"), 60 + 600 + isolation_and_reset)
+
+    def gate_verify(self, run_cmd):
+        def stop(code, status, note=None, **k):
+            raise SystemExit((code, status, k.get("verify")))
+        seen = {}
+
+        def fake(cmd, timeout):
+            seen.update(cmd=cmd, timeout=timeout)
+            return run_cmd()
+        with mock.patch.object(self.g, "parse_request", lambda: ("verify-reset", None, None)), \
+                mock.patch.object(self.g, "receive_apk", lambda: self.fail("verify khong doc APK")), \
+                mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
+                mock.patch.object(self.g, "run_cmd", fake), \
+                mock.patch.object(self.g, "mark_dirty", lambda reason: self.fail("gate khong tu danh dau")), \
+                mock.patch.object(self.g, "reply", stop):
+            with self.assertRaises(SystemExit) as cm:
+                self.g.main()
+        return cm.exception.code, seen
+
+    def test_gate_verify_reset(self):
+        ok = json.dumps({"status": "verified", "checks": {}})
+        code, seen = self.gate_verify(lambda: (0, ok, False))
+        self.assertEqual(code[:2], (0, "verified"))
+        self.assertEqual(seen["cmd"][1:], [self.g.RUNNER, "--verify-reset"])
+        self.assertEqual(seen["timeout"], self.g.VERIFY_TIMEOUT_S)
+        self.assertGreaterEqual(self.g.VERIFY_TIMEOUT_S, rs.MAX_PROBES * 20 + 60 * 3)
+        bad = json.dumps({"status": "failed", "reason": "canary file still on the device"})
+        self.assertEqual(self.gate_verify(lambda: (1, bad, False))[0][:2], (1, "failed"))
+        self.assertEqual(self.gate_verify(lambda: (1, "Traceback", False))[0][:2], (3, "runner_error"))
+        self.assertEqual(self.gate_verify(lambda: (124, "", True))[0][:2], (3, "runner_timeout"))
+        # exit 0 nhung status khac verified -> khong tinh la dat
+        self.assertEqual(self.gate_verify(lambda: (0, json.dumps({"status": "retry"}), False))[0][:2], (1, "retry"))
 
     def test_drivers_match_runner(self):
         self.assertEqual(tuple(self.g.DRIVERS), rs.DRIVERS)

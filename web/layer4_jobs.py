@@ -44,6 +44,8 @@ REPORT_STATUS_MESSAGES = {
     "isolation_failed": "Sandbox chưa cách ly mạng (kiểm từ trong Android), APK không được chạy.",
     "reset_unavailable": "Sandbox chưa cấu hình khôi phục snapshot, APK không được chạy.",
     "sandbox_dirty": "Sandbox đang chờ khôi phục thủ công sau lượt trước, APK không được chạy.",
+    "awaiting_reset": "Sandbox đang chờ khôi phục: cần rollback VM 113 về clean rồi chạy "
+                      "layer4_gate verify-reset. APK không được chạy.",
     "device_unavailable": "Không kết nối được thiết bị Android trong sandbox.",
     "driver_unavailable": "Bộ điều khiển (Monkey/agent) trong sandbox chưa sẵn sàng.",
     "install_failed": "Sandbox không cài được APK.",
@@ -51,6 +53,22 @@ REPORT_STATUS_MESSAGES = {
     "not_launched": "Ứng dụng không khởi động được trong sandbox.",
     "hooks_failed": "Hook Frida không sẵn sàng, không có dữ liệu động.",
 }
+# Khoi phuc ngoai (run_sample.py v0.4, khong co L4_RESET_COMMAND): luot nay xong nhung sandbox
+# cho rollback tay + verify-reset truoc luot ke tiep.
+AWAITING_RESET_NOTE = ("Sandbox đang chờ khôi phục (rollback VM 113 về clean rồi chạy "
+                       "layer4_gate verify-reset) trước lượt kế tiếp.")
+# Tu khoi phuc (web/layer4_autoreset.py, LAYER4_AUTO_RESET=1).
+AUTO_RESET_OK_NOTE = "Sandbox đã tự rollback VM 113 về clean và kiểm chứng sạch (verify-reset)."
+AUTO_RESET_FAILED_NOTE = ("Tự khôi phục sandbox thất bại ({reason}): cần rollback VM 113 thủ công "
+                          "rồi chạy layer4_gate verify-reset.")
+
+
+def _auto_reset_reason(reset):
+    auto = reset.get("auto") if isinstance(reset, dict) else None
+    if not isinstance(auto, dict):
+        return "không rõ"
+    parts = [str(auto.get("status") or "")[:30], str(auto.get("gate_status") or "")[:30]]
+    return " / ".join(part for part in parts if part and part != "None") or "không rõ"
 # Ma thoat cua web/layer4_connector.py.
 CONNECTOR_EXIT_MESSAGES = {
     2: "Cấu hình bộ kết nối sandbox không hợp lệ.",
@@ -137,6 +155,12 @@ class Layer4Jobs:
             raise Layer4ReportError("SHA256 của báo cáo Tầng 4 không khớp với APK.")
         if report.get("status") != "completed":
             status = report.get("status")
+            reset = report.get("reset")
+            if (status == "awaiting_reset" and isinstance(reset, dict)
+                    and reset.get("status") == "auto_failed"):
+                raise Layer4ReportError(
+                    AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
+                    + " APK không được chạy. (awaiting_reset)")
             if status in REPORT_STATUS_MESSAGES:
                 raise Layer4ReportError(f"{REPORT_STATUS_MESSAGES[status]} ({status})")
             raise Layer4ReportError("Sandbox không hoàn tất lượt chạy.")
@@ -155,9 +179,17 @@ class Layer4Jobs:
 
         from scanner.dynamic_features import score_family_c
         family_c = score_family_c(report)
+        message = "Đã hoàn tất phân tích động."
+        reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
+        if reset.get("status") == "awaiting_external":
+            message += " " + AWAITING_RESET_NOTE
+        elif reset.get("status") == "auto_verified":
+            message += " " + AUTO_RESET_OK_NOTE
+        elif reset.get("status") == "auto_failed":
+            message += " " + AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
         return {
             "status": "completed",
-            "message": "Đã hoàn tất phân tích động.",
+            "message": message,
             "family_c": family_c,
             "report": {
                 "driver": str(report.get("driver") or "")[:40],
