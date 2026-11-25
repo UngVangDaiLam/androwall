@@ -70,11 +70,16 @@ async function checkScanLifecycle(){
         const sandbox=vm.createContext({document,window:{addEventListener(){},removeEventListener(){}},ScanHistory:history,
             saveToHistory:(raw,type,context)=>history.save(raw,type,context,local),
             AnalysisJourney:{attach:()=>({update(){},failure(){},complete(){},states:()=>Array(7).fill('done')})},
+            // scan.html dung ProcessFlow (moc co cau truc qua /api/scan-progress) lam thanh tien trinh
+            ProcessFlow:{NODES:['file','receive','preflight','layer1','layer2','layer3','layer4','layer5','report'].map(key=>({key})),
+                renderShell:()=>'',mount:()=>({update(){},append(){},setBackground(){}}),
+                summarize:()=>({nodes:Object.fromEntries(['file','receive','preflight','layer1','layer2','layer3','layer4','layer5','report'].map(k=>[k,{state:'waiting'}]))})},
             escapeHtml:v=>String(v),displayApkResult:()=>{rendered++;},displayCsvResult(){},
             setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),requestAnimationFrame:()=>1,cancelAnimationFrame(){},
             FormData:class{append(){}},console,
             fetch:async url=>{
                 if(url==='/api/scan-log')return{json:async()=>({lines:[]})};
+                if(String(url).startsWith('/api/scan-progress/'))return{ok:false,status:404,json:async()=>({})};
                 assert.equal(history.read(local).length,1);assert.equal(history.read(local)[0].analysis_status,'running');
                 if(mode==='network')throw new Error('Failed to fetch');
                 return{ok:mode==='success',status:mode==='success'?200:504,json:async()=>{
