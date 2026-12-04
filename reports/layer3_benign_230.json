@@ -1,0 +1,1374 @@
+{
+ "summary": {
+  "apps": 75,
+  "apps_completed": 70,
+  "not_completed": {
+   "partial": 5
+  },
+  "sensitive_network_same_method_any": 0,
+  "sensitive_network_same_method_app_or_unknown": 0,
+  "sensitive_network_call_chain_any": 1,
+  "sensitive_network_call_chain_app_or_unknown": 1,
+  "call_chain_only_any": 1,
+  "either_rule_any": 1,
+  "call_chain_only_app_or_unknown": 1,
+  "either_rule_app_or_unknown": 1,
+  "seconds_total": 1153.9
+ },
+ "apps": [
+  {
+   "apk": "app.tujice.jergasColombia_1.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 10.4,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "at.bitfire.davdroid_405200002.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 17.3,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "at.finderlein.noe_2020.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "au.id.colby.nfcquicksettings_20.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "ch.bubendorf.locusaddon.gsakdatabase_38.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "ch.seto.kanjirecog_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.aka.alarm_8.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.4,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.anysoftkeyboard.languagepack.mirfatif.urdu_2.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.anysoftkeyboard.languagepack.sardinian_6158.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.asdoi.mebis_150.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.blogspot.e_kanivets.moneytracker_46.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 20.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.chiller3.basicsync_199940.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 7.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.dev.xavier.tempusromanum_261.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 13.7,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.elsdoerfer.android.autostarts_33.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.gemwallet.android_834.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 30.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.github.mrrar.gps_locker_11.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.github.tmo1.sms_ie_10119.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.gitlab.mudlej.MjPdfReader_5804.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 5.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.gluege.nightlight_2.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.hackerapps.jargon_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.jerboa_88.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 13.2,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.joaohouto.assistivemenutool_5.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.kin.athena_306.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 7.4,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.maneeshacooray.gitling_59.apk",
+   "status": "partial",
+   "version": "2.3.0",
+   "seconds": 64.3,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.msapps.touchdetector_1.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.noahjutz.gymroutines_49.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 39.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.noprestige.kanaquiz_20.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 4.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.oF2pks.applicationsinfo_19.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.oliverszabo.tcrbdetector_300000.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 17.7,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.personx.cryptx_10.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 38.4,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.seafile.seadroid2_422.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 17.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 1,
+     "app_or_unknown": 1,
+     "data_types": [
+      "Tài khoản"
+     ]
+    }
+   }
+  },
+  {
+   "apk": "com.smoothie.wirelessDebuggingSwitch_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.stefansundin.sshremote_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 10.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.viper.simplert_2.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.vladrip.drgassistant_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 9.3,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "com.wangjinli.carvita_12.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "crypto.o0o0o0o0o.games.blackjack_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 6.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "de.c3nav.droid_18040700.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 7.4,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "de.jl.notificationlog_22.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 4.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "dev.randombits.intervaltimer_14.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 10.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "dev.renkinProject.renkin_53.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 10.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "eu.faircode.email_2333.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 27.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "eu.hxreborn.phdp_28000.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 5.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "eu.jonahbauer.qed.fdroid_10.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 6.7,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "eu.veldsoft.tri.peaks_4.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.3,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "exe.bbllw8.anemo_18.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 0.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "futuristicgoo.emotic_113.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.7,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "gplay_com.sacombank.ewallet.apk",
+   "status": "partial",
+   "version": "2.3.0",
+   "seconds": 119.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "gplay_com.transferwise.android.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 62.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "gplay_com.VCB.apk",
+   "status": "partial",
+   "version": "2.3.0",
+   "seconds": 79.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "gplay_com.vib.myvib2.apk",
+   "status": "partial",
+   "version": "2.3.0",
+   "seconds": 156.2,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "gplay_vn.com.vng.zalopay.apk",
+   "status": "partial",
+   "version": "2.3.0",
+   "seconds": 109.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 1,
+     "app_or_unknown": 1,
+     "data_types": [
+      "Vị trí"
+     ]
+    }
+   }
+  },
+  {
+   "apk": "io.github.acidefluorhydrique.carrot_3.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 7.3,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "io.github.nvlad1.function3danimator_26.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 5.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "io.gitlab.carsten_scholtes.parti_104.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "jwtc.android.chess_297.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.4,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "me.lucky.wasted_39.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 13.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "net.markuspetermann.roamingguard_6.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 4.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "nl.bw20.last_launcher_173.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "nl.hansdezwart.bgclock_8.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.0,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.billthefarmer.gridle_124.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.broeuschmeul.android.gps.usb.provider_199.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.grakovne.lissen_11201.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 13.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.mlm.miniter_265.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 10.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.moire.opensudoku_20260817.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.pgnapps.pk2_1029.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.1,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.schabi.kiba_2.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.7,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "org.wbftw.weil.passwordgenerator_10001.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 13.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "rasel.lunar.launcher_38.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 3.2,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "red.pictionary_generator_123.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 1.6,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "rocks.poopjournal.flashy_33.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 15.9,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "se.pp.mc.android.Gerberoid_10001.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 2.5,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "si.jakobkreft.exifremove_6.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 4.7,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "tk.giesecke.disaster_radio_17.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 5.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  },
+  {
+   "apk": "xyz.lepisma.harp_35.apk",
+   "status": "completed",
+   "version": "2.3.0",
+   "seconds": 40.8,
+   "rules": {
+    "sensitive_network_same_method": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    },
+    "sensitive_network_call_chain": {
+     "any": 0,
+     "app_or_unknown": 0,
+     "data_types": []
+    }
+   }
+  }
+ ]
+}

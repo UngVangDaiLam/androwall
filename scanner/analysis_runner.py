@@ -48,6 +48,29 @@ def preflight(path):
             raise ValueError("APK vượt giới hạn tổng 512 MiB giải nén")
         if "AndroidManifest.xml" not in archive.namelist():
             raise ValueError("Thiếu AndroidManifest.xml")
+        # Count the entire central directory, independent of the bounded file preview.
+        groups = {name: {"count": 0, "samples": []} for name in
+                  ("dex", "native", "assets", "resources", "manifest", "signatures", "other")}
+        for member in members:
+            name = member.filename
+            if member.is_dir():
+                continue
+            kind = ("manifest" if name == "AndroidManifest.xml" else
+                    "dex" if name.lower().endswith('.dex') else
+                    "native" if name.lower().endswith('.so') else
+                    "assets" if name.startswith('assets/') else
+                    "resources" if name.startswith('res/') or name == 'resources.arsc' else
+                    "signatures" if name.startswith('META-INF/') else "other")
+            group = groups[kind]
+            group["count"] += 1
+            if len(group["samples"]) < 3:
+                group["samples"].append(name[:512] + ('…' if len(name) > 512 else ''))
+        # Metadata only: never extract files or interpret ZIP paths as local paths.
+        return {"status": "completed", "entry_count": len(members),
+                "groups": groups,
+                "truncated": len(members) > 150,
+                "entries": [{"path": m.filename, "size": m.file_size,
+                             "directory": m.is_dir()} for m in members[:150]]}
 
 
 def run_deep_analysis(apk_path, timeout=180):

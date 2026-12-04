@@ -31,6 +31,21 @@ class TestAnhXa(unittest.TestCase):
                                    data_types=["Định danh thiết bị", "Định danh thuê bao"]))
         self.assertEqual(caps, ["device_id_exfiltration_risk"])
 
+    def test_tang3_lien_ham_dung_chung_anh_xa_data_type(self):
+        caps = c.capabilities_of(f("sensitive_network_call_chain", "low",
+                                   data_types=["Vị trí", "Định danh thiết bị"]))
+        self.assertEqual(caps, ["location_exfiltration_risk", "device_id_exfiltration_risk"])
+        with self.assertRaises(ValueError):
+            c.capabilities_of(f("sensitive_network_call_chain", "low", data_types=["NFC"]))
+
+    def test_lien_ham_khong_cong_don_voi_cung_ham(self):
+        l3 = {"layer": 3, "findings": [f("sensitive_network_same_method", "medium", data_types=["Vị trí"]),
+                                       f("sensitive_network_call_chain", "low", data_types=["Vị trí"])]}
+        m = c.merge_family_b(l3)["location_exfiltration_risk"]
+        self.assertEqual(m["severity"], "medium")
+        self.assertEqual(m["weight"], c.SEVERITY_WEIGHT["medium"])
+        self.assertEqual(m["count"], 2)
+
     def test_truong_capability_san_co_duoc_uu_tien(self):
         self.assertEqual(c.capabilities_of(f("dynamic_dex", "medium", capability="reflection_use")),
                          ["reflection_use"])

@@ -1,0 +1,36 @@
+Tang dung: ['L1'] | dac trung meta: 5
+So mau moi lop: {'Adware': 15, 'Banking': 19, 'Benign': 70, 'Riskware': 22, 'SMS': 13} | tong 139
+So nhom: 136 / 139 mau
+
+                       accuracy  macro-F1  log-loss
+L1 tho (OOF)              0.835     0.746     0.483
+Meta LR (CV long)         0.813     0.723     0.596
+So mau hai cach khac nhan: 8 / 139
+
+Meta LR - bao cao tung lop:
+              precision    recall  f1-score   support
+
+      Adware       0.63      0.80      0.71        15
+     Banking       0.56      0.74      0.64        19
+      Benign       0.97      0.93      0.95        70
+    Riskware       0.89      0.73      0.80        22
+         SMS       0.60      0.46      0.52        13
+
+    accuracy                           0.81       139
+   macro avg       0.73      0.73      0.72       139
+weighted avg       0.83      0.81      0.82       139
+
+Confusion matrix meta (hang=that, cot=doan; thu tu: ['Adware', 'Banking', 'Benign', 'Riskware', 'SMS'] )
+[[12  2  0  0  1]
+ [ 2 14  2  0  1]
+ [ 2  3 65  0  0]
+ [ 2  2  0 16  2]
+ [ 1  4  0  2  6]]
+
+QUYET DINH NHI PHAN doc/sach (nguong 0.5), dem mau that:
+  L1 tho     doc bat duoc 65/69 | sach bi bao nham 2/70
+  Meta LR    doc bat duoc 68/69 | sach bi bao nham 6/70
+  Ty le bat duoc theo ho (meta): {'Adware': '15/15', 'Banking': '18/19', 'Riskware': '22/22', 'SMS': '13/13'}
+
+Meta in-sample accuracy: 0.842 | CV: 0.813 | khoang cach 0.029
+LUU Y: voi vai chuc mau/lop, chenh lech vai mau KHONG co y nghia thong ke; day la minh hoa phuong phap.

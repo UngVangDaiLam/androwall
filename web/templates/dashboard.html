@@ -16,7 +16,7 @@
         <div class="stat-value" id="dash-total-scans">0</div>
     </div>
     <div class="stat">
-        <div class="stat-label">Mẫu đã phân tích</div>
+        <div class="stat-label">Mẫu đã phân loại</div>
         <div class="stat-value" id="dash-total-samples">0</div>
     </div>
     <div class="stat">
@@ -29,7 +29,7 @@
     <div class="col-lg-5">
         <section class="panel panel-pad h-100">
             <h2 class="panel-title">Phân bố theo nhóm</h2>
-            <p class="panel-note">Số mẫu thuộc từng nhóm trong toàn bộ lịch sử.</p>
+            <p class="panel-note">Chỉ tính mẫu đã có kết luận phân loại; lượt lỗi hoặc chưa nhận kết quả không tính vào phân bố.</p>
             <div class="chart-box"><canvas id="malwareChart"></canvas></div>
         </section>
     </div>
@@ -77,6 +77,7 @@
     function escAttr(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
     function riskChipClass(h) {
+        if (!ScanHistory.hasClassification(h)) return 'chip--caution';
         const rl = (h.first_sample && h.first_sample.risk_level) ? h.first_sample.risk_level : '';
         if (rl === 'Rất cao' || rl === 'Cao') return 'chip--danger';
         if (rl === 'Trung bình') return 'chip--caution';
@@ -94,9 +95,10 @@
 
         history.slice(0, 10).forEach(function(h) {
             const fs = h.first_sample || {};
-            const icon = fs.icon || '📊';
-            const name = fs.name || '—';
-            const conf = (fs.confidence !== undefined && fs.confidence !== null) ? fs.confidence : '—';
+            const classified = ScanHistory.hasClassification(h);
+            const icon = classified ? (fs.icon || '📊') : '⏳';
+            const name = classified ? (fs.name || '—') : ScanHistory.label(h);
+            const conf = classified && fs.confidence != null ? fs.confidence : '—';
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -111,7 +113,7 @@
     }
 
     function getHistory() {
-        try { return JSON.parse(localStorage.getItem('malware_scan_history') || '[]'); } catch (e) { return []; }
+        return ScanHistory.read();
     }
 
     window.refreshDash = function() {
@@ -119,8 +121,9 @@
         let totalScans = history.length, totalSamples = 0, malwareSamples = 0;
 
         history.forEach(h => {
-            totalSamples += (h.total_samples || 1);
-            if (h.first_sample && h.first_sample.class !== '1') malwareSamples += (h.total_samples || 1);
+            const counts = ScanHistory.counts(h);
+            totalSamples += Object.values(counts).reduce((sum,n)=>sum+n,0);
+            malwareSamples += ['2','3','4','5'].reduce((sum,k)=>sum+counts[k],0);
         });
 
         document.getElementById('dash-total-scans').innerText = totalScans;
@@ -139,8 +142,8 @@
 
         let stats = {'1': 0, '2': 0, '3': 0, '4': 0, '5': 0};
         history.forEach(h => {
-            if (h.statistics) { Object.keys(h.statistics).forEach(k => { if (stats[k] !== undefined) stats[k] += h.statistics[k].count; }); }
-            else if (h.first_sample && h.first_sample.class) stats[h.first_sample.class]++;
+            const counts = ScanHistory.counts(h);
+            Object.keys(stats).forEach(k=>{stats[k]+=counts[k];});
         });
 
         const ctx1 = document.getElementById('malwareChart').getContext('2d');
@@ -168,7 +171,7 @@
                 labels: recent.map(h => (h.filename || '').substring(0, 8) + '…'),
                 datasets: [{
                     label: 'Độ tin cậy (%)',
-                    data: recent.map(h => (h.first_sample && h.first_sample.confidence) || 0),
+                    data: recent.map(h => ScanHistory.hasClassification(h) ? (h.first_sample?.confidence ?? null) : null),
                     borderColor: t.accent, backgroundColor: 'transparent',
                     borderWidth: 2, fill: false, tension: 0.3,
                     pointBackgroundColor: t.surface, pointBorderColor: t.accent,

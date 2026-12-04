@@ -2,7 +2,9 @@
 import pandas as pd
 import numpy as np
 import joblib
+import hashlib
 import os
+import re
 import sys
 import uuid
 import queue
@@ -36,6 +38,39 @@ analysis_results = {} # Lưu kết quả trạng thái
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scanner.detect_and_classify import MalwareDetector
 from scanner.pipeline_runner import run_apk_analysis as analyze_apk_pipeline
+from scanner.meta_arbiter import arbitrate_from_results, UNKNOWN as T5_UNKNOWN
+from scanner.progress import Timeline
+from web.layer4_jobs import Layer4Jobs, LAYER4_STATES, layer4_setting, rearbitrate_callback
+
+# Tầng 4 mặc định TẮT (chưa đưa vào sử dụng cho tới khi xong Monkey + YARA + agent).
+# Chỉ bật khi .env có ANDROWALL_LAYER4_ENABLED=1 VÀ ANDROWALL_LAYER4_COMMAND hợp lệ.
+_layer4_command, LAYER4_STATE = layer4_setting(os.environ)
+try:
+    layer4_jobs = Layer4Jobs(_layer4_command, analysis_results)
+except ValueError:
+    print("Tầng 4: cấu hình ANDROWALL_LAYER4_COMMAND không hợp lệ.")
+    layer4_jobs = Layer4Jobs(None, analysis_results)
+    LAYER4_STATE = "invalid"
+print(f"Tầng 4: {LAYER4_STATES[LAYER4_STATE]}")
+
+# Dòng thời gian của các lượt quét gần nhất, để giao diện hỏi tiến trình chi tiết theo scan_id.
+SCAN_ID_RE = re.compile(r'[A-Za-z0-9-]{8,64}')
+MAX_LIVE_SCANS = 16
+live_scans = {}                 # scan_id -> {'timeline': Timeline, 'done': bool}
+_live_scans_lock = threading.Lock()
+
+
+def _register_scan(scan_id, timeline):
+    """Ghi nhớ dòng thời gian theo scan_id do trình duyệt sinh; giữ tối đa MAX_LIVE_SCANS lượt."""
+    if not scan_id or not SCAN_ID_RE.fullmatch(scan_id):
+        return None
+    with _live_scans_lock:
+        if scan_id in live_scans:      # không cho lượt quét khác ghi đè dòng thời gian đang có
+            return None
+        while len(live_scans) >= MAX_LIVE_SCANS:
+            live_scans.pop(next(iter(live_scans)))
+        live_scans[scan_id] = {'timeline': timeline, 'done': False}
+    return scan_id
  
 import numpy as np
  
@@ -79,6 +114,61 @@ def _crash(message, exc=None):
                 f.write(tb.format_exc())
     except Exception:
         pass
+
+
+# Traceback day du trong error_crash.log CHI khi CRASH_TRACEBACK=1 (go loi cuc bo). Mac dinh TAT:
+# traceback chua duong dan tren may va thong bao loi (co the mang chuoi lay tu APK).
+CRASH_TRACEBACK = os.environ.get("CRASH_TRACEBACK") == "1"
+
+
+def _safe_ids(result=None, file_bytes=None):
+    """sha256 (chi hex) + ten goi (chi [A-Za-z0-9._-], <= 200 ky tu) de ghi log an toan."""
+    result = result or {}
+    sha = re.sub(r'[^0-9a-fA-F]', '', str(result.get('sha256') or ''))[:64]
+    if not sha and file_bytes:
+        sha = hashlib.sha256(file_bytes).hexdigest()
+    pkg = re.sub(r'[^A-Za-z0-9._-]', '?', str(result.get('package_name') or ''))[:200]
+    return sha or 'N/A', pkg or 'N/A'
+
+
+def _crash_safe(context, exc, result=None, file_bytes=None):
+    """Ghi crash log toi gian: ngu canh + loai loi + sha256 + ten goi. Khong ghi ten file
+    nguoi dung tai len, thong bao loi, duong dan hay bien moi truong (tru khi CRASH_TRACEBACK=1)."""
+    sha, pkg = _safe_ids(result, file_bytes)
+    _crash(f"{context}: {type(exc).__name__} | sha256={sha} | package={pkg}",
+           exc=exc if CRASH_TRACEBACK else None)
+
+
+# Loi tra ve trinh duyet: CHI thong bao chung + ma loi + loai loi (+ sha256). KHONG tra str(e):
+# thong bao loi co the chua duong dan may, IP noi bo, hoac chuoi lay tu APK (vd. ten muc trong zip).
+ERROR_MESSAGES = {
+    "E_APK": "Không phân tích được file APK (file hỏng, không phải APK hợp lệ hoặc cấu trúc bị làm méo).",
+    "E_CSV": "Không đọc được file CSV (sai định dạng hoặc thiếu cột đặc trưng).",
+    "E_UPLOAD": "Không lưu được file tải lên.",
+    "E_MOBSF": "Lỗi khi lấy báo cáo từ MobSF.",
+    "E_INTERNAL": "Lỗi nội bộ máy chủ khi phân tích.",
+}
+
+
+def _error_json(code, exc=None, status=500, sha256=None):
+    body = {'success': False, 'error': ERROR_MESSAGES[code], 'error_code': code}
+    if exc is not None:
+        body['error_type'] = type(exc).__name__
+    if sha256 and sha256 != 'N/A':
+        body['sha256'] = sha256
+    return jsonify(body), status
+
+
+_ABS_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\|/(?:home|Users|tmp|var|usr|etc|mnt|opt|root)/)[^\s'\"<>|,;)]*")
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _log_safe(text, limit=300):
+    """Chuoi tu ben ngoai dua vao latest_scan.log (duoc /api/scan-log tra cho trinh duyet):
+    bo ky tu dieu khien (chong gia mao dong log), an duong dan tuyet doi, cat do dai."""
+    s = _CTRL.sub(' ', str(text))
+    s = _ABS_PATH.sub('<đường dẫn>', s)
+    return s[:limit]
  
 # Override jsonify để tự động xử lý numpy types (tương thích Flask 2 + 3)
 from flask import json as flask_json
@@ -119,6 +209,20 @@ except Exception as e:
 print("="*60)
  
 # ============ WORKER PHÂN TÍCH TĨNH MOBSF (BACKGROUND WORKER) ============
+class MobSFError(Exception):
+    """Loi MobSF voi thong bao an toan: chi ma HTTP + buoc, KHONG mang noi dung phan hoi cua MobSF."""
+    def __init__(self, status, step):
+        self.status, self.step = status, step
+        super().__init__(f"MobSF {step}: HTTP {status}")
+
+    def user_message(self):
+        if self.status in (401, 403):
+            return f"❌ MobSF từ chối khóa API (HTTP {self.status}) — kiểm tra cấu hình khóa API MobSF trên máy chủ."
+        if self.step == "no_hash":
+            return "❌ MobSF không trả về hash sau khi tải lên."
+        return f"❌ MobSF trả lỗi HTTP {self.status} ở bước {self.step}."
+
+
 def mobsf_static_worker():
     """Upload APK lên MobSF, kích hoạt Static Analysis, trả về link xem báo cáo."""
     while True:
@@ -139,11 +243,11 @@ def mobsf_static_worker():
                     timeout=120
                 )
             if upload_res.status_code != 200:
-                raise Exception(f"Upload lỗi {upload_res.status_code}: {upload_res.text[:200]}")
- 
+                raise MobSFError(upload_res.status_code, "upload")
+
             mobsf_hash = upload_res.json().get('hash')
             if not mobsf_hash:
-                raise Exception(f"Không nhận được hash từ MobSF: {upload_res.text[:200]}")
+                raise MobSFError(upload_res.status_code, "no_hash")
             print(f"[MobSF] Upload OK — hash: {mobsf_hash}")
  
             # ── BƯỚC 2: Kích hoạt Static Analysis (apktool, dex2jar, ...) ───
@@ -171,10 +275,11 @@ def mobsf_static_worker():
                 "message": "⚠️ Không kết nối được tới máy chủ Kali. MobSF có thể đang tắt."
             })
         except Exception as e:
-            _crash(f"mobsf_static_worker task={task_id}", exc=e)
+            _crash_safe(f"mobsf_static_worker task={task_id}", e, {'sha256': task.get('sha256')})
             analysis_results[task_id].update({
                 "status": "error",
-                "message": f"❌ {str(e)}"
+                "message": e.user_message() if isinstance(e, MobSFError)
+                           else f"❌ Lỗi khi gửi tới MobSF ({type(e).__name__})."
             })
         finally:
             dynamic_task_queue.task_done()
@@ -238,6 +343,28 @@ def save_uploaded_file(file, subfolder):
     return new_filename, filepath
 
 
+TANG5_KEYS = ("label", "risk_level", "p_malicious", "confidence", "layers_present",
+              "evidence_by_layer", "layer_errors", "reason", "era_biased")
+
+
+def attach_tang5(result):
+    """Tang 5 (meta_arbiter) tu ket qua L1 + analyze_deep DA CO trong `result` (khong chay lai).
+    KHONG dung result['verdict'] (combine_verdict) lam dau vao. Loi -> khoi tang5 co 'error',
+    khong lam sap endpoint."""
+    try:
+        deep = result.get('deep')
+        deep_errors = [] if deep else ["L2/L3 (analyze_deep): khong co ket qua phan tich chuyen sau"]
+        t5 = arbitrate_from_results(result, deep, deep_errors=deep_errors)
+        result['tang5'] = {k: t5.get(k) for k in TANG5_KEYS}
+        result['tang5']['error'] = None
+    except Exception as e:
+        _crash_safe("Tang 5 (arbitrate_from_results) that bai", e, result)
+        result['tang5'] = {k: None for k in TANG5_KEYS}
+        result['tang5'].update(label=T5_UNKNOWN, risk_level=T5_UNKNOWN, layers_present=[],
+                               evidence_by_layer={}, layer_errors=[], era_biased=False,
+                               error=f"Không tính được kết luận Tầng 5 ({type(e).__name__}).")
+    return result['tang5']
+ 
 # ============ ROUTES ============
 @app.route('/')
 def index():
@@ -271,7 +398,8 @@ def scan_csv():
     except Exception as e:
         import traceback
         print(f"[✗] analyze_csv lỗi: {traceback.format_exc()}")
-        return jsonify({'success': False, 'error': str(e)}), 500
+        _crash_safe("scan_csv that bai", e)
+        return _error_json("E_CSV", e)
  
 @app.route('/scan/apk', methods=['POST'])
 def scan_apk():
@@ -281,9 +409,25 @@ def scan_apk():
         return jsonify({'success': False, 'error': 'Chưa chọn tệp APK.'}), 400
     if not file.filename.lower().endswith('.apk'):
         return jsonify({'success': False, 'error': 'Chỉ hỗ trợ tệp APK.'}), 400
-    _log(f"=== BẮT ĐẦU PHÂN TÍCH: {file.filename} ===", new_scan=True)
+    result = None  # de _crash_safe dung duoc ca khi loi xay ra som
+    timeline = Timeline()
+    # scan_id hop le cua trinh duyet -> dung cho ca /api/scan-progress lan dong SCAN_ID:: trong log;
+    # khong hop le/trung -> khong co tien trinh song, log van co ma rieng de khong nham voi luot khac.
+    # Ten file trong log chi bo ky tu dieu khien/duong dan.
+    scan_id = _register_scan(request.form.get('scan_id', ''), timeline)
+    _log(f"=== BẮT ĐẦU PHÂN TÍCH: {_log_safe(file.filename, 200)} === "
+         f"SCAN_ID::{scan_id or uuid.uuid4()}", new_scan=True)
     try:
+        timeline.mark('upload_received', 'Máy chủ đã nhận tệp tải lên', 'file', None, 'completed')
+        timeline.mark('receive_started', 'Đang lưu tệp vào vùng quét cục bộ', 'receive', None, 'started')
         filename, filepath = save_uploaded_file(file, 'apk')
+        timeline.mark('receive_saved', 'Đã lưu tệp với tên ngẫu nhiên, không dùng tên người dùng đặt',
+                      'receive', 'save', 'completed',
+                      size_mb=round(os.path.getsize(filepath) / 1048576, 2), stored_as=filename)
+        timeline.mark('receive_worker', 'Khởi động worker riêng có hạn thời gian; APK không được cài hay chạy',
+                      'receive', 'worker', 'completed',
+                      timeout_seconds=float(app.config['APK_ANALYSIS_TIMEOUT']))
+        timeline.mark('receive_completed', 'Đã chuyển tệp cho worker phân tích', 'receive', None, 'completed')
         _log('Đang phân tích APK trong worker có giới hạn thời gian cho toàn bộ các tầng...')
         def report_progress(stage, message):
             _log(f"PROGRESS::{stage}::{message}")
@@ -293,25 +437,87 @@ def scan_apk():
             filename,
             timeout=app.config['APK_ANALYSIS_TIMEOUT'],
             progress=report_progress,
+            timeline=timeline,
         )
         if not result.get('success'):
             _log(result.get('error', 'Không hoàn tất phân tích'), level='ERROR')
+            timeline.mark('report_failed', 'Không có báo cáo đầy đủ', 'report', None, 'failed',
+                          analysis_status=result.get('analysis_status'))
+            result['timeline'] = timeline.export()
             return jsonify({'success': False, 'error': result.get('error'),
                             'ai_result': result, 'task_id': None}), result.get('http_status', 503)
         for name in ('layer2', 'layer3'):
             layer = result['deep'][name]
             _log(f"{name}: {layer['finding_count']} phát hiện; trạng thái {layer['status']}.")
+
+        # Tầng 5 — bỏ phiếu có trọng số trên kết quả L1/L3 do worker trả về (không chạy lại phân tích)
+        t5 = attach_tang5(result)
+        _log(f"TẦNG 5: {t5['label']} — P(độc) {t5['p_malicious']} — tầng có mặt {t5['layers_present']}"
+             + (f" — {t5['reason']}" if t5.get('reason') else ''),
+             level='ERROR' if t5.get('error') else 'SUCCESS')
+
+        timeline.mark('tang5_vote', 'Tầng 5: bỏ phiếu có trọng số (đối chứng)', 'layer5', 'vote',
+                      'failed' if t5.get('error') else 'completed', label=t5.get('label'),
+                      p_malicious=t5.get('p_malicious'),
+                      layers_present=', '.join(str(x) for x in (t5.get('layers_present') or [])) or 'không có')
+        timeline.mark('layer5_completed', 'Tầng 5 đã tổng hợp bằng chứng', 'layer5', None,
+                      'failed' if t5.get('error') and (result.get('arbiter') or {}).get('error') else 'completed')
+
+        # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
+        # Khi công tắc tắt (mặc định), layer4_jobs không có lệnh nên submit trả None: không gửi gì đi.
+        with open(filepath, 'rb') as saved_apk:
+            layer4_task_id = layer4_jobs.submit(filepath, hashlib.file_digest(saved_apk, 'sha256').hexdigest(),
+                                                on_complete=rearbitrate_callback(result))
+        layer4_state = 'queued' if layer4_task_id else LAYER4_STATE
+        if layer4_state == 'enabled':   # bật nhưng submit không nhận (không xảy ra với cấu hình hợp lệ)
+            layer4_state = 'not_configured'
+        layer4_info = {'state': layer4_state,
+                       'message': 'Đã xếp hàng phân tích động.' if layer4_task_id else LAYER4_STATES[layer4_state]}
+        timeline.mark('layer4_' + layer4_state, layer4_info['message'], 'layer4', None,
+                      'started' if layer4_task_id else 'skipped')
+        _log(f"TẦNG 4: {layer4_info['message']}", level='INFO')
+
         task_id = None
         if API_KEY:
             task_id = str(uuid.uuid4())
             analysis_results[task_id] = {'status': 'queued', 'message': 'Đang xếp hàng đối chiếu MobSF.'}
-            dynamic_task_queue.put({'task_id': task_id, 'filepath': filepath, 'filename': filename})
+            dynamic_task_queue.put({'task_id': task_id, 'filepath': filepath, 'filename': filename,
+                                    'sha256': result.get('sha256')})
+        timeline.mark('report_completed', 'Báo cáo đã sẵn sàng', 'report', None,
+                      'skipped' if result.get('analysis_incomplete') else 'completed',
+                      analysis_seconds=result.get('analysis_seconds'),
+                      analysis_status=result.get('analysis_status'))
+        result['timeline'] = timeline.export()
         _log('=== HOÀN TẤT PHÂN TÍCH TĨNH ===', level='SUCCESS')
         return jsonify({'success': True, 'ai_result': result, 'task_id': task_id,
+                        'layer4_task_id': layer4_task_id, 'layer4': layer4_info,
                         'message': 'Đã phân tích xong.'})
-    except Exception as exc:
-        _crash('scan_apk thất bại', exc=exc)
-        return jsonify({'success': False, 'error': 'Không hoàn tất phân tích APK.'}), 500
+    except Exception as e:
+        sha, _ = _safe_ids(result)
+        # Giu chuoi 'LỖI NGHIÊM TRỌNG': giao dien dung no de dung polling log
+        _log(f"LỖI NGHIÊM TRỌNG (E_INTERNAL, {type(e).__name__}).", level='ERROR')
+        _crash_safe("scan_apk that bai", e, result)
+        timeline.mark('internal_error', 'Lỗi nội bộ máy chủ khi phân tích', 'report', None, 'failed',
+                      error_type=type(e).__name__)
+        return _error_json('E_INTERNAL', e, sha256=sha)
+    finally:
+        if scan_id:
+            live_scans[scan_id]['done'] = True
+
+
+@app.route('/api/scan-progress/<scan_id>', methods=['GET'])
+def get_scan_progress(scan_id):
+    """Mốc tiến trình có cấu trúc của một lượt quét (scan_id do trình duyệt sinh và gửi kèm tệp).
+    ?since=N chỉ trả các mốc từ thứ N. Chưa thấy scan_id (tệp còn đang tải lên) -> 404."""
+    entry = live_scans.get(scan_id) if SCAN_ID_RE.fullmatch(scan_id) else None
+    if entry is None:
+        return jsonify({'error': 'Không tìm thấy lượt quét'}), 404
+    try:
+        since = max(0, int(request.args.get('since', 0)))
+    except (TypeError, ValueError):
+        since = 0
+    events = list(entry['timeline'].events)   # bản chụp: luồng chuyển tiếp có thể đang thêm mốc
+    return jsonify({'events': events[since:], 'next': len(events), 'done': entry['done']})
 
 
 @app.route('/api/scan-log', methods=['GET'])
@@ -391,7 +597,8 @@ def get_mobsf_report(mobsf_hash):
     except requests.exceptions.ConnectionError:
         return jsonify({"error": "Không kết nối được tới máy chủ Kali. Kiểm tra lại IP/mạng."}), 503
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        _crash_safe("mobsf_report that bai", e)
+        return _error_json("E_MOBSF", e)
  
 @app.route('/file-manager')
 def file_manager():
@@ -424,6 +631,7 @@ def scan_file_in_manager(subfolder, filename):
             result = analyze_apk_pipeline(filepath, filename, timeout=app.config['APK_ANALYSIS_TIMEOUT'])
             if not result.get('success'):
                 return jsonify(result), result.get('http_status', 503)
+            attach_tang5(result)
         else:
             return jsonify({'success': False, 'error': 'Unsupported file type'}), 400
         if result.get('confidence') is not None: result['confidence'] = float(result['confidence'])
@@ -431,7 +639,8 @@ def scan_file_in_manager(subfolder, filename):
     except Exception as e:
         import traceback
         print(f"[✗] scan_file_in_manager lỗi: {traceback.format_exc()}")
-        return jsonify({'success': False, 'error': str(e)}), 500
+        _crash_safe("scan_file_in_manager that bai", e)
+        return _error_json("E_INTERNAL", e)
  
 @app.route('/file-manager/upload', methods=['POST'])
 def file_manager_upload():
@@ -461,7 +670,8 @@ def file_manager_upload():
     except Exception as e:
         import traceback
         print(f"[✗] file_manager_upload lỗi: {traceback.format_exc()}")
-        return jsonify({'success': False, 'error': str(e)}), 500
+        _crash_safe("file_manager_upload that bai", e)
+        return _error_json("E_UPLOAD", e)
  
  
 @app.route('/file-manager/delete/<subfolder>/<path:filename>', methods=['DELETE'])

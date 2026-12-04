@@ -7,6 +7,7 @@ from unittest.mock import patch
 import zipfile
 
 from scanner.pipeline_runner import run_apk_analysis, _analyze_in_worker
+from scanner.analysis_runner import preflight
 
 
 class PipelineDeadlineTests(unittest.TestCase):
@@ -25,6 +26,21 @@ class PipelineDeadlineTests(unittest.TestCase):
         for key in ('layer2', 'layer3'):
             self.assertEqual(result['deep'][key]['status'], 'unavailable')
             self.assertIsNone(result['deep'][key]['score'])
+
+    def test_inventory_is_bounded_metadata_and_does_not_extract_paths(self):
+        with zipfile.ZipFile(self.path, 'a') as archive:
+            for index in range(160):
+                archive.writestr(f'assets/{index}.txt', b'x')
+            archive.writestr('../escape.txt', b'not extracted')
+        inventory = preflight(self.path)
+        self.assertEqual(inventory['entry_count'], 162)
+        self.assertEqual(len(inventory['entries']), 150)
+        self.assertTrue(inventory['truncated'])
+        self.assertEqual(inventory['entries'][0]['path'], 'AndroidManifest.xml')
+        self.assertEqual(inventory['groups']['assets']['count'], 160)
+        self.assertEqual(len(inventory['groups']['assets']['samples']), 3)
+        self.assertFalse((self.path.parent / 'assets').exists())
+        self.assertFalse((self.path.parent.parent / 'escape.txt').exists())
 
     def test_preflight_rejection_never_starts_the_parsers(self):
         with patch('scanner.pipeline_runner.preflight', side_effect=ValueError('expansion limit')), \
@@ -45,6 +61,7 @@ class PipelineDeadlineTests(unittest.TestCase):
         self.assertTrue(result['analysis_incomplete'])
         self.assertEqual(result['deep']['layer3']['status'], 'completed')
         self.assertEqual(result['verdict']['level'], 'unknown')
+        self.assertEqual(result['apk_inventory']['entry_count'], 1)
 
     def test_worker_crash_does_not_become_score_zero(self):
         with patch('scanner.pipeline_runner.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'worker')):

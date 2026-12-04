@@ -32,6 +32,14 @@ CAPABILITIES = {
     "contacts_exfiltration_risk": FAMILY_B,
     "call_log_exfiltration_risk": FAMILY_B,
     "calendar_exfiltration_risk": FAMILY_B,
+    # ho B - chi bao ky thuat tu luat YARA tinh bo sung 16/11/2026 (khac ho C: day la ma CO TRONG
+    # APK, chua chung minh da chay; Tang 4 quan sat duoc hanh vi tuong ung thi la bang chung ho C).
+    "packer_protection": FAMILY_B,
+    "accessibility_automation_hint": FAMILY_B,
+    "sms_interception_hint": FAMILY_B,
+    "device_admin_lock_hint": FAMILY_B,
+    "messaging_c2_hint": FAMILY_B,
+    "anti_analysis_hint": FAMILY_B,
     # ho C (Tang 4) - de san, Tang 4 chua lam
     "accessibility_abuse": FAMILY_C,
     "overlay": FAMILY_C,
@@ -41,6 +49,15 @@ CAPABILITIES = {
     "hide_icon": FAMILY_C,
     "screen_capture": FAMILY_C,
     "keylogging": FAMILY_C,
+    "runtime_code_loading": FAMILY_C,     # Tang 4 thay app nap DEX luc chay
+    "shell_exec": FAMILY_C,
+    "dropped_code_payload": FAMILY_C,     # tep thuc thi app tha ra luc chay (quet YARA)
+    "network_activity": FAMILY_C,
+    # ho C - doc du lieu don le luc chay (hooks.js: sensitive_data_read, clipboard_read, device_id_read,
+    # location_read, camera_use) va ghi am (audio_record). App sach cung lam -> trong so thap.
+    "sensitive_data_access": FAMILY_C,
+    "audio_capture": FAMILY_C,
+    "component_disable": FAMILY_C,        # tat thanh phan KHONG phai launcher: trung tinh, trong so 0
 }
 
 RULE_TO_CAPABILITY = {
@@ -60,11 +77,30 @@ RULE_TO_CAPABILITY = {
     # technique metadata as permission to accept an unknown rule.
     "yara_DEX_Dynamic_Load_Reflection": "dynamic_code_loading",
     "yara_DEX_Cipher_Base64": "encoded_payload_hint",
-    "yara_Native_Dynamic_Linker": "native_code_loading",
     "yara_Native_DEX_Loader": "dynamic_code_loading",
+    "yara_DEX_Packer_Stub": "packer_protection",
+    "yara_DEX_Accessibility_Automation": "accessibility_automation_hint",
+    "yara_DEX_SMS_Interception": "sms_interception_hint",
+    "yara_DEX_Device_Admin_Lock": "device_admin_lock_hint",
+    "yara_DEX_Telegram_Bot_API": "messaging_c2_hint",
+    "yara_DEX_Emulator_Checks": "anti_analysis_hint",
+    "yara_Frida_Detection": "anti_analysis_hint",
+    "yara_Native_Anti_Debug": "anti_analysis_hint",
 }
 
-DATA_TYPE_TO_CAPABILITY = {  # Tang 3: rule sensitive_network_same_method
+# Rule hop le nhung KHONG mang capability (khong vao diem ho B). Danh sach tuong minh:
+#  - display_only: luat trong layer2.yar co meta display_only = true (test kiem hai noi khop nhau);
+#  - retired: luat da bo khoi layer2.yar; bao cao/cache cu van co the chua ten nay.
+NO_CAPABILITY_RULES = {
+    "yara_DEX_Emulator_Checks_Weak": "display_only",   # 24/11/2026: SDK chong gian lan app tai chinh
+    "yara_Native_Dynamic_Linker": "retired",           # 24/11/2026: 18/75 sach vs 14/118 doc
+}
+
+# Tang 3: rule cung ham va rule lien ham 1 buoc (v2.3.0) cung anh xa theo loai du lieu.
+# Muc nghiem trong cua lien ham thap hon (low/info) nen SEVERITY_WEIGHT tu giam dong gop.
+DATA_TYPE_RULES = ("sensitive_network_same_method", "sensitive_network_call_chain")
+
+DATA_TYPE_TO_CAPABILITY = {
     "SMS": "sms_exfiltration_risk",
     "MMS": "sms_exfiltration_risk",
     "Vị trí": "location_exfiltration_risk",
@@ -90,9 +126,11 @@ _SEV_ORDER = {"info": 0, "low": 1, "medium": 2}
 def capabilities_of(finding):
     """Tra ve danh sach capability cua mot finding. Ten la hoac khong anh xa duoc -> loi."""
     cap = finding.get("capability")
+    if finding.get("rule_id") in NO_CAPABILITY_RULES:
+        return []
     if cap:
         caps = [cap]
-    elif finding.get("rule_id") == "sensitive_network_same_method":
+    elif finding.get("rule_id") in DATA_TYPE_RULES:
         caps = []
         for dt in finding.get("data_types") or []:
             if dt not in DATA_TYPE_TO_CAPABILITY:

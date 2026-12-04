@@ -1,0 +1,4 @@
+# Tep chay tren VM 101 (Linux): luon LF, de shebang cua layer4_gate chay duoc va SHA256
+# cua ban chep len VM khop voi ban trong Git (core.autocrlf=true tren may Windows).
+sandbox/** text eol=lf
+scanner/rules/layer2.yar text eol=lf

@@ -1,0 +1,27 @@
+Bo 5 mau co nhan ngoai 5 lop: {'Malware': 5}
+Bo 1 mau khong co opcode (khong co DEX)
+So mau moi lop: {'Adware': 15, 'Banking': 19, 'Benign': 70, 'Riskware': 22, 'SMS': 13} | tong 139
+So nhom (package_name): 136 / 139 mau
+Baseline lop da so (luon doan Benign): 0.504
+>>> CHE DO XAO TRON NHAN: ket qua phai ~ ngau nhien <<<
+Muc ngau nhien ky vong (tong p_i^2): 0.318
+
+OOF accuracy (5 fold): 0.367
+              precision    recall  f1-score   support
+
+      Adware       0.14      0.13      0.14        15
+     Banking       0.00      0.00      0.00        19
+      Benign       0.51      0.60      0.55        70
+    Riskware       0.22      0.18      0.20        22
+         SMS       0.38      0.23      0.29        13
+
+    accuracy                           0.37       139
+   macro avg       0.25      0.23      0.23       139
+weighted avg       0.34      0.37      0.35       139
+
+Confusion matrix (hang=that, cot=doan; thu tu: ['Adware', 'Banking', 'Benign', 'Riskware', 'SMS'] )
+[[ 2  6  5  1  1]
+ [ 1  0 15  3  0]
+ [ 7  8 42  9  4]
+ [ 2  2 14  4  0]
+ [ 2  0  7  1  3]]

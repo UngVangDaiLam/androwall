@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from scanner.string_constants import reversed_name_evidence
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 
 MAX_FINDINGS = 100
 MAX_CALLS_PER_FINDING = 20
@@ -65,6 +65,9 @@ SOURCES = {
     ("Landroid/location/Location;", "getLatitude"): "Vị trí",
     ("Landroid/location/Location;", "getLongitude"): "Vị trí",
     ("Landroid/location/LocationManager;", "getLastKnownLocation"): "Vị trí",
+    # Ma vung/ma tram phat (LAC/CID) cho phep suy ra vi tri gan dung ma khong can GPS.
+    ("Landroid/telephony/gsm/GsmCellLocation;", "getLac"): "Vị trí",
+    ("Landroid/telephony/gsm/GsmCellLocation;", "getCid"): "Vị trí",
     ("Landroid/hardware/Camera;", "takePicture"): "Camera",
     ("Landroid/content/ClipboardManager;", "getPrimaryClip"): "Clipboard",
     ("Landroid/telephony/TelephonyManager;", "getMeid"): "Định danh thiết bị",
@@ -131,6 +134,96 @@ def encoded_candidate(value):
     return bool(re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", value))
 
 
+CHAIN_RULE = "sensitive_network_call_chain"
+MAX_CHAINS_PER_FINDING = 10
+
+
+def _takes_args(descriptor):
+    return not descriptor.startswith("()")
+
+
+def _returns_value(descriptor):
+    return not descriptor.endswith(")V")
+
+
+def _ref(entry, role, offset=None):
+    info = entry["info"]
+    ref = {"class_name": info["class_name"], "method_name": info["method_name"],
+           "descriptor": info["descriptor"], "role": role}
+    if offset is not None:
+        ref["call_offset"] = offset
+    return ref
+
+
+def link_call_chains(index, emit, out_of_time, issue):
+    """Tang 3 lien ham, dung 1 buoc goi TRUC TIEP giua cac ham trong app (khong qua ham ao/interface).
+
+    Ba mau (A co nguon, B co dich mang):
+      source_caller_to_sink_callee: A goi thang B va B nhan tham so (du lieu co the di qua tham so);
+      sink_caller_to_source_callee: B goi thang A va A tra ve gia tri (du lieu co the di qua gia tri tra ve);
+      common_caller: C goi ca A (tra ve gia tri) lan B (nhan tham so).
+    Chi la dong xuat hien theo do thi goi; KHONG theo doi thanh ghi nen khong chung minh du lieu da di.
+    Ham da co ca nguon lan dich (da bao 'cung ham') thi khong bao them o day.
+    """
+    linked = {}
+
+    def add(holder_key, pattern, refs, srcs, snks):
+        holder = index[holder_key]
+        item = linked.setdefault(holder_key, {"entry": holder, "chains": [], "sources": [], "sinks": [], "seen": set()})
+        sig = (pattern,) + tuple((r["class_name"], r["method_name"], r["descriptor"]) for r in refs)
+        if sig in item["seen"]:
+            return
+        item["seen"].add(sig)
+        if len(item["chains"]) < MAX_CHAINS_PER_FINDING:
+            item["chains"].append({"pattern": pattern, "hops": 1, "methods": refs})
+        item["sources"].extend(srcs)
+        item["sinks"].extend(snks)
+
+    for key, entry in index.items():
+        if out_of_time():
+            issue("call_chain", TimeoutError("Giới hạn thời gian phân tích liên hàm"))
+            break
+        if entry["sources"] and entry["sinks"]:
+            continue
+        callees = [(c, index.get((c["class_name"], c["method_name"], c["descriptor"]))) for c in entry["callees"]]
+        callees = [(c, e) for c, e in callees if e is not None
+                   and (c["class_name"], c["method_name"], c["descriptor"]) != key]
+        if entry["sources"]:
+            for c, e in callees:
+                if e["sinks"] and _takes_args(c["descriptor"]):
+                    add(key, "source_caller_to_sink_callee",
+                        [_ref(entry, "source"), _ref(e, "sink", c["offset"])], entry["sources"], e["sinks"])
+        if entry["sinks"]:
+            for c, e in callees:
+                if e["sources"] and _returns_value(c["descriptor"]):
+                    add(key, "sink_caller_to_source_callee",
+                        [_ref(e, "source", c["offset"]), _ref(entry, "sink")], e["sources"], entry["sinks"])
+        if not entry["sources"] and not entry["sinks"]:
+            srcs = [(c, e) for c, e in callees if e["sources"] and not e["sinks"] and _returns_value(c["descriptor"])]
+            snks = [(c, e) for c, e in callees if e["sinks"] and not e["sources"] and _takes_args(c["descriptor"])]
+            for cs, es in srcs:
+                for ck, ek in snks:
+                    if es is not ek:
+                        add(key, "common_caller",
+                            [_ref(es, "source", cs["offset"]), _ref(ek, "sink", ck["offset"]), _ref(entry, "caller")],
+                            es["sources"], ek["sinks"])
+
+    for item in linked.values():
+        entry = item["entry"]
+        origin = entry["origin"]
+        emit({**entry["info"], "origin": origin, "evidence_family": "code_behavior",
+              "rule_id": CHAIN_RULE,
+              "title": "API nhạy cảm và API mạng ở hai hàm gọi trực tiếp nhau (1 bước)",
+              "severity": "info" if origin == "third_party" else "low",
+              "chains": item["chains"], "chain_count": len(item["seen"]),
+              "sources": item["sources"][:MAX_CALLS_PER_FINDING],
+              "sinks": item["sinks"][:MAX_CALLS_PER_FINDING],
+              "source_count": len(item["sources"]), "sink_count": len(item["sinks"]),
+              "data_types": sorted({c["data_type"] for c in item["sources"]}),
+              "strings": entry["context_strings"][:8],
+              "flow_confirmed": False})
+
+
 def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
     started = time.monotonic()
     package = apk.get_package() or ""
@@ -145,6 +238,7 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
                "embedded_payload": 12, "short_class_names": 5, "encoded_string_reversal": 3}
     method_strings = {}
     provider_strings = {}
+    chain_index = {}  # Tang 3 lien ham: (class, name, descriptor) -> nguon/dich/loi goi trong app
     def issue(component, exc):
         nonlocal errors
         errors += 1
@@ -196,13 +290,16 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
         if finding["evidence_id"] in dedup[id(target)]:
             return
         dedup[id(target)].add(finding["evidence_id"])
-        weight = weights.get(finding["rule_id"], 2) if target is layer2 else 20 + 5 * min(3, len(finding.get("data_types", [])))
+        n_types = min(3, len(finding.get("data_types", [])))
+        weight = (weights.get(finding["rule_id"], 2) if target is layer2 else
+                  10 + 3 * n_types if finding["rule_id"] == CHAIN_RULE else 20 + 5 * n_types)
         factor = {"application": 1.0, "unknown": 0.75, "third_party": 0.25}[finding["origin"]]
         totals = score_totals[id(target)]
         technique = finding.get('technique', finding['rule_id'])
         if technique == 'loader_with_encoding':
             technique = 'dynamic_dex'
-        totals[technique] = max(totals.get(technique, 0), weight * factor)
+        if not finding.get("display_only"):  # luat YARA chi hien thi: van liet ke, khong cong diem
+            totals[technique] = max(totals.get(technique, 0), weight * factor)
         counts[finding["origin"]] += 1
         if len(target) < MAX_FINDINGS:
             target.append(finding)
@@ -227,11 +324,13 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
             info = method_info(method)
             scanned += 1
             origin = origin_for(info["class_name"], package)
-            calls = []
+            calls, internal_callees = [], []
             for _, callee, offset in method.get_xref_to():
                 call = method_info(callee)
                 call["offset"] = int(offset)
                 calls.append(call)
+                if not callee.is_external():
+                    internal_callees.append(call)
             calls.sort(key=lambda c: (c["offset"], c["class_name"], c["method_name"], c["descriptor"]))
             base = {**info, "origin": origin, "evidence_family": "code_behavior"}
             techniques = set()
@@ -298,8 +397,15 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
                        "strings": context_strings[:8],
                        "source_before_sink": any(s["offset"] < k["offset"] for s in sources for k in sinks),
                        "flow_confirmed": False})
+            if sources or sinks or internal_callees:
+                chain_index[key] = {"info": info, "origin": origin, "sources": sources, "sinks": sinks,
+                                    "callees": internal_callees,
+                                    "context_strings": context_strings if (sources or sinks) else []}
         except Exception as exc:
             issue("method", exc)
+
+    link_call_chains(chain_index, lambda finding: record(layer3, counts3, finding),
+                     lambda: time.monotonic() - started > 90, issue)
 
     # Artifact/YARA matches have file offsets, not a fabricated Java caller.
     artifacts = artifact_report or {}
@@ -361,8 +467,9 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
             "classes_by_origin": dict(class_counts), "short_classes_by_origin": dict(short_counts),
         }},
         "layer3": result(layer3, counts3, [
-            "API cùng hàm chỉ là nguy cơ; chưa chứng minh dữ liệu được gửi ra mạng.",
-            "Chưa theo dõi luồng dữ liệu, nhánh thực thi, lời gọi qua nhiều hàm hoặc reflection.",
+            "API cùng hàm hoặc ở hai hàm gọi trực tiếp nhau chỉ là nguy cơ; chưa chứng minh dữ liệu được gửi ra mạng.",
+            "Liên hàm chỉ xét 1 bước gọi trực tiếp trong app; chưa theo dõi thanh ghi, trường, "
+            "hàm ảo/interface, luồng qua nhiều bước hoặc reflection.",
             "Chỉ bao phủ danh sách API đã cấu hình; không có phát hiện không có nghĩa an toàn.",
         ]),
     }

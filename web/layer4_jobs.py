@@ -1,0 +1,261 @@
+"""Queue Tầng 4 jobs for a configured sandbox connector.
+
+ANDROWALL_LAYER4_COMMAND is a JSON array of command arguments. The connector
+receives the saved APK path and SHA256 as its last two arguments, and writes one
+runner report as UTF-8 JSON to stdout. The connector verifies the transferred APK
+before running it and owns sandbox checks and snapshot reset.
+"""
+
+import hashlib
+import json
+import os
+import queue
+import subprocess
+import threading
+import uuid
+
+
+LAYER4_STATES = {
+    "disabled": "Tầng 4 chưa đưa vào sử dụng: đang hoàn thiện Monkey, YARA và agent. "
+                "APK không được gửi sang sandbox.",
+    "not_configured": "Tầng 4 đã bật nhưng chưa cấu hình kết nối đến sandbox.",
+    "invalid": "Tầng 4 đã bật nhưng cấu hình kết nối không hợp lệ.",
+    "enabled": "Tầng 4 đang bật: APK sẽ được gửi sang sandbox.",
+}
+
+
+def layer4_setting(environ):
+    """Doc cong tac Tang 4 tu bien moi truong. Tra (chuoi lenh hoac None, trang thai).
+
+    MAC DINH TAT. Chi khi ANDROWALL_LAYER4_ENABLED dung bang "1" thi
+    ANDROWALL_LAYER4_COMMAND moi duoc dung; moi gia tri khac (trong, 0, true, yes...)
+    deu la tat, de mot dong cau hinh go nham khong the lam APK bi gui sang sandbox.
+    """
+    if str(environ.get("ANDROWALL_LAYER4_ENABLED", "")).strip() != "1":
+        return None, "disabled"
+    command = environ.get("ANDROWALL_LAYER4_COMMAND")
+    if not command or not command.strip():
+        return None, "not_configured"
+    return command, "enabled"
+
+
+# Trang thai bao cao cua run_sample.py v0.3 -> loi hien cho nguoi dung (khong phai ket luan an toan).
+REPORT_STATUS_MESSAGES = {
+    "isolation_failed": "Sandbox chưa cách ly mạng (kiểm từ trong Android), APK không được chạy.",
+    "reset_unavailable": "Sandbox chưa cấu hình khôi phục snapshot, APK không được chạy.",
+    "sandbox_dirty": "Sandbox đang chờ khôi phục thủ công sau lượt trước, APK không được chạy.",
+    "awaiting_reset": "Sandbox đang chờ khôi phục: cần rollback VM 113 về clean rồi chạy "
+                      "layer4_gate verify-reset. APK không được chạy.",
+    "device_unavailable": "Không kết nối được thiết bị Android trong sandbox.",
+    "driver_unavailable": "Bộ điều khiển (Monkey/agent) trong sandbox chưa sẵn sàng.",
+    "install_failed": "Sandbox không cài được APK.",
+    "package_unknown": "Sandbox không xác định được gói ứng dụng sau khi cài.",
+    "not_launched": "Ứng dụng không khởi động được trong sandbox.",
+    "hooks_failed": "Hook Frida không sẵn sàng, không có dữ liệu động.",
+}
+# Khoi phuc ngoai (run_sample.py v0.4, khong co L4_RESET_COMMAND): luot nay xong nhung sandbox
+# cho rollback tay + verify-reset truoc luot ke tiep.
+AWAITING_RESET_NOTE = ("Sandbox đang chờ khôi phục (rollback VM 113 về clean rồi chạy "
+                       "layer4_gate verify-reset) trước lượt kế tiếp.")
+# Tu khoi phuc (web/layer4_autoreset.py, LAYER4_AUTO_RESET=1).
+AUTO_RESET_OK_NOTE = "Sandbox đã tự rollback VM 113 về clean và kiểm chứng sạch (verify-reset)."
+AUTO_RESET_FAILED_NOTE = ("Tự khôi phục sandbox thất bại ({reason}): cần rollback VM 113 thủ công "
+                          "rồi chạy layer4_gate verify-reset.")
+
+
+def _auto_reset_reason(reset):
+    auto = reset.get("auto") if isinstance(reset, dict) else None
+    if not isinstance(auto, dict):
+        return "không rõ"
+    parts = [str(auto.get("status") or "")[:30], str(auto.get("gate_status") or "")[:30]]
+    return " / ".join(part for part in parts if part and part != "None") or "không rõ"
+# Ma thoat cua web/layer4_connector.py.
+CONNECTOR_EXIT_MESSAGES = {
+    2: "Cấu hình bộ kết nối sandbox không hợp lệ.",
+    3: "Sandbox không tạo được báo cáo (bận, quá giờ hoặc lỗi bộ chạy).",
+    4: "Lỗi SSH hoặc phản hồi không hợp lệ từ sandbox.",
+}
+# Du phong ngoai han chot cua bo ket noi (bo ket noi tu dung truoc).
+JOB_MARGIN_S = 60
+
+
+class Layer4ReportError(Exception):
+    """An error suitable for display in the scan UI."""
+
+
+class Layer4Jobs:
+    def __init__(self, setting, statuses, environ=None):
+        self.statuses = statuses
+        self.command = json.loads(setting) if setting else []
+        if not isinstance(self.command, list) or any(
+            not isinstance(arg, str) or not arg or "\0" in arg for arg in self.command
+        ):
+            raise ValueError("ANDROWALL_LAYER4_COMMAND phải là mảng JSON chứa các đối số.")
+        # Han chot = cua bo ket noi (thoi luong + phan them cua driver + truyen) + du phong.
+        # Sai LAYER4_DURATION/LAYER4_DRIVER -> ValueError ngay luc khoi dong (trang thai invalid).
+        from web.layer4_connector import budget_s
+        self.timeout = (budget_s(os.environ if environ is None else environ) + JOB_MARGIN_S
+                        if self.command else None)
+
+        self.pending = queue.Queue(maxsize=4)
+        if self.command:
+            threading.Thread(target=self.work, daemon=True, name="androwall-layer4").start()
+
+    def submit(self, filepath, sha256, on_complete=None):
+        """on_complete(trang_thai_hoan_tat) -> dict them vao trang thai (vd. Tang 5 tinh lai).
+        Loi trong on_complete khong lam hong ket qua Tang 4."""
+        if not self.command:
+            return None
+
+        task_id = str(uuid.uuid4())
+        self.statuses[task_id] = {"status": "queued", "message": "Đã xếp hàng phân tích động."}
+        try:
+            self.pending.put_nowait((task_id, filepath, sha256, on_complete))
+        except queue.Full:
+            self.statuses[task_id] = {"status": "error", "message": "Hàng đợi Tầng 4 đã đầy."}
+        return task_id
+
+    def work(self):
+        while True:
+            task_id, filepath, sha256, on_complete = self.pending.get()
+            try:
+                self.statuses[task_id] = {
+                    "status": "running", "message": "Đang chạy APK trong sandbox."
+                }
+                state = self.run(filepath, sha256)
+                if on_complete is not None:
+                    try:
+                        state.update(on_complete(state) or {})
+                    except Exception as exc:     # Tang 5 tinh lai hong: van giu ket qua Tang 4
+                        state["rearbitrate_error"] = ("Không tính lại được Tầng 5 (%s)."
+                                                     % type(exc).__name__)
+                self.statuses[task_id] = state
+            except subprocess.TimeoutExpired:
+                self.statuses[task_id] = {
+                    "status": "error", "message": "Tầng 4 hết thời gian chờ báo cáo."
+                }
+            except Layer4ReportError as exc:
+                self.statuses[task_id] = {"status": "error", "message": str(exc)}
+            except (OSError, ValueError):
+                self.statuses[task_id] = {
+                    "status": "error",
+                    "message": "Tầng 4 không đọc được APK hoặc phản hồi từ bộ kết nối.",
+                }
+            finally:
+                self.pending.task_done()
+
+    def run(self, filepath, sha256):
+        with open(filepath, "rb") as apk:
+            if hashlib.file_digest(apk, "sha256").hexdigest() != sha256:
+                raise Layer4ReportError("SHA256 của APK đã lưu không khớp với lượt quét.")
+
+        result = subprocess.run(
+            [*self.command, filepath, sha256],
+            capture_output=True, timeout=self.timeout, encoding="utf-8", check=False,
+        )
+        if result.returncode:
+            raise Layer4ReportError(CONNECTOR_EXIT_MESSAGES.get(
+                result.returncode, "Bộ kết nối sandbox trả lỗi."))
+
+        report = json.loads(result.stdout)
+        if not isinstance(report, dict) or report.get("layer") != 4:
+            raise Layer4ReportError("Bộ kết nối trả báo cáo Tầng 4 không hợp lệ.")
+        if report.get("sha256") != sha256:
+            raise Layer4ReportError("SHA256 của báo cáo Tầng 4 không khớp với APK.")
+        if report.get("status") != "completed":
+            status = report.get("status")
+            reset = report.get("reset")
+            if (status == "awaiting_reset" and isinstance(reset, dict)
+                    and reset.get("status") == "auto_failed"):
+                raise Layer4ReportError(
+                    AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
+                    + " APK không được chạy. (awaiting_reset)")
+            if status in REPORT_STATUS_MESSAGES:
+                raise Layer4ReportError(f"{REPORT_STATUS_MESSAGES[status]} ({status})")
+            raise Layer4ReportError("Sandbox không hoàn tất lượt chạy.")
+        if report.get("dynamic_available") != 1 or report.get("hooks_ready") is not True:
+            raise Layer4ReportError("Báo cáo Tầng 4 thiếu xác nhận hook sẵn sàng.")
+
+        events = report.get("events")
+        event_count = report.get("event_count")
+        if (
+            not isinstance(events, list) or type(event_count) is not int
+            or event_count < len(events)
+            or (event_count != len(events) and report.get("truncated") is not True)
+            or any(not isinstance(event, dict) for event in events)
+        ):
+            raise Layer4ReportError("Danh sách sự kiện trong báo cáo Tầng 4 không hợp lệ.")
+
+        from scanner.dynamic_features import score_family_c
+        family_c = score_family_c(report)
+        message = "Đã hoàn tất phân tích động."
+        reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
+        if reset.get("status") == "awaiting_external":
+            message += " " + AWAITING_RESET_NOTE
+        elif reset.get("status") == "auto_verified":
+            message += " " + AUTO_RESET_OK_NOTE
+        elif reset.get("status") == "auto_failed":
+            message += " " + AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
+        return {
+            "status": "completed",
+            "message": message,
+            "family_c": family_c,
+            "report": {
+                "driver": str(report.get("driver") or "")[:40],
+                "isolation": str((report.get("isolation") or {}).get("status") or "")[:20],
+                "reset": str((report.get("reset") or {}).get("status") or "")[:20],
+                "monkey": _small_dict(report.get("monkey"), (
+                    "requested_events", "events_injected", "crashed", "anr", "timed_out")),
+                "dropped_files": [
+                    {"path": str(item.get("path", ""))[:300],
+                     "yara": [str(rule)[:80] for rule in (item.get("yara") or [])][:10]}
+                    for item in (report.get("dropped_files") or [])[:20] if isinstance(item, dict)
+                ],
+                "limitations": [str(item)[:300] for item in (report.get("limitations") or [])][:12],
+                "event_count": event_count,
+                "events": [
+                    {key: str(event.get(key, ""))[:500] for key in ("capability", "api", "detail")}
+                    for event in events[:50]
+                ],
+            },
+        }
+
+
+def rearbitrate_callback(result):
+    """Ham goi lai cho Layer4Jobs: khi Tang 4 xong (bat dong bo, sau khi bao cao tinh da tra),
+    tinh lai Tang 5 voi diem ho C. Giu ban sao dau vao de lan quet sau khong anh huong."""
+    import copy
+    arbiter = copy.deepcopy(result.get('arbiter'))
+    tang5 = copy.deepcopy(result.get('tang5'))
+
+    def on_complete(state):
+        family_c = state.get('family_c')
+        if not family_c:
+            return {}
+        out = {}
+        if arbiter and arbiter.get('families') and not arbiter.get('error'):
+            from scanner.family_arbiter import add_family_c
+            out['arbiter'] = add_family_c(arbiter, family_c)
+        if tang5 and not tang5.get('error'):
+            t = copy.deepcopy(tang5)
+            count = (state.get('report') or {}).get('event_count')
+            if family_c.get('available') and family_c.get('score') is not None:
+                note = ("Tang 4: diem ho C (hanh vi dong) = %.2f, %s su kien. Da dua vao khung "
+                        "'Xac nhan cheo theo ho bang chung'; khong vao phep bo phieu lop vi Tang 4 "
+                        "khong cho xac suat theo lop." % (family_c['score'], count))
+                t['l4_family_only'] = True
+                t['layers_present'] = list(t.get('layers_present') or []) + ['L4']
+            else:
+                note = "Tang 4: da chay nhung " + str((family_c.get('notes') or ['khong co diem'])[0])
+            t.setdefault('evidence_by_layer', {})['L4'] = [note]
+            out['tang5'] = t
+        return out
+    return on_complete
+
+
+def _small_dict(value, keys):
+    """Chi giu cac truong so/bool/None cua mot dict nho tu sandbox."""
+    if not isinstance(value, dict):
+        return None
+    return {key: value.get(key) for key in keys
+            if isinstance(value.get(key), (int, float, bool)) or value.get(key) is None}

@@ -1,0 +1,2296 @@
+{
+ "summary": {
+  "apps": 39,
+  "apps_completed": 39,
+  "apps_with_network_flow": 27,
+  "apps_flagged": 9,
+  "apps_flagged_with_network_flow": 5,
+  "network_flows": 95,
+  "network_same_method": 9,
+  "detected": 7,
+  "detected_same_method": 3,
+  "detected_cross_method": 4,
+  "detected_only_by_call_chain": 4,
+  "findings_outside_ground_truth": 5,
+  "recall_network_flows": 0.0737,
+  "recall_same_method_flows": 0.3333,
+  "app_recall": 0.1852
+ },
+ "apps": [
+  {
+   "app": "backflash",
+   "status": "completed",
+   "seconds": 1.4,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 7,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashW",
+      "readConfig"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "openFileInput",
+     "sink_api": "getOutputStream",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashY",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashY",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "getOutputStream",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 19,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashZ",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 20,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashZ",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 21,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashZ",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 22,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.adobe.flashplayer_.FlashZ",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.adobe.flashplayer_.FlashVirtual",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "beita_com_beita_contact",
+   "status": "completed",
+   "seconds": 1.5,
+   "layer3_findings": 1,
+   "data_types": [
+    "Vị trí"
+   ],
+   "network_flows": 2,
+   "network_same_method": 1,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [
+    "com.mobclick.android.MobclickAgent.a"
+   ],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.beita.contact.MyContacts",
+      "getContactsInfoListFromPhone"
+     ],
+     "sink_method": [
+      "com.beita.contact.MailUtil",
+      "sendByJavaMail"
+     ],
+     "source_api": "query",
+     "sink_api": "sendMessage",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "com.beita.contact.UploadUtil",
+      "uploadFile"
+     ],
+     "sink_method": [
+      "com.beita.contact.UploadUtil",
+      "uploadFile"
+     ],
+     "source_api": "FileInputStream",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "cajino_baidu",
+   "status": "completed",
+   "seconds": 3.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 4,
+   "network_same_method": 2,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "ca.ji.no.method10.BaiduUtils.AnonymousClass3",
+      "run"
+     ],
+     "sink_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "putObjectByInputStream"
+     ],
+     "source_api": "listFiles",
+     "sink_api": "putObject",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 7,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "getPhoneInfo"
+     ],
+     "sink_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "putObjectByInputStream"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "putObject",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 9,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "uploadByInputStream"
+     ],
+     "sink_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "uploadByInputStream"
+     ],
+     "source_api": "File",
+     "sink_api": "putObject",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 12,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "putObjectByInputStream"
+     ],
+     "sink_method": [
+      "ca.ji.no.method10.BaiduUtils",
+      "putObjectByInputStream"
+     ],
+     "source_api": "File",
+     "sink_api": "putObject",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "chat_hook",
+   "status": "completed",
+   "seconds": 1.2,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.example.chathook.InjectUtils",
+      "getMountDate"
+     ],
+     "sink_method": [
+      "com.example.chathook.InjectUtils",
+      "exeCMD"
+     ],
+     "source_api": "openFileInput",
+     "sink_api": "writeBytes",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.example.chathook.HookReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.example.chathook.HookReceiver.MsgTask",
+      "doInBackground"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "chulia",
+   "status": "completed",
+   "seconds": 1.0,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 4,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.services.AlarmService",
+      "getSms"
+     ],
+     "sink_method": [
+      "com.google.services.SendInfo",
+      "run"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.services.AlarmService",
+      "updateWithNewLocation"
+     ],
+     "sink_method": [
+      "com.google.services.SendInfo",
+      "run"
+     ],
+     "source_api": "getLongitude",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.services.AlarmService",
+      "getPhoneContacts"
+     ],
+     "sink_method": [
+      "com.google.services.SendInfo",
+      "run"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.services.AlarmService",
+      "getRecord"
+     ],
+     "sink_method": [
+      "com.google.services.SendInfo",
+      "run"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "death_ring_materialflow",
+   "status": "completed",
+   "seconds": 1.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "dsencrypt_samp",
+   "status": "completed",
+   "seconds": 1.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "exprespam",
+   "status": "completed",
+   "seconds": 1.0,
+   "layer3_findings": 1,
+   "data_types": [
+    "Số điện thoại"
+   ],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 2,
+   "detected_same_method": 0,
+   "detected_cross_method": 2,
+   "detected_only_by_call_chain": 2,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "frhfsd.siksdk.ujdsfjkfsd.WrehifsdkjsActivity.Progress",
+      "run"
+     ],
+     "sink_method": [
+      "frhfsd.siksdk.ujdsfjkfsd.WrehifsdkjsActivity.Progress",
+      "doPost"
+     ],
+     "source_api": "getLine1Number",
+     "sink_api": "execute",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_call_chain"
+     ]
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "frhfsd.siksdk.ujdsfjkfsd.WrehifsdkjsActivity.Progress",
+      "getAddress"
+     ],
+     "sink_method": [
+      "frhfsd.siksdk.ujdsfjkfsd.WrehifsdkjsActivity.Progress",
+      "doPost"
+     ],
+     "source_api": "managedQuery",
+     "sink_api": "execute",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_call_chain"
+     ]
+    }
+   ]
+  },
+  {
+   "app": "fakeappstore",
+   "status": "completed",
+   "seconds": 1.2,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 1,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.games.stores.util.GeneralUtil",
+      "getDevice"
+     ],
+     "sink_method": [
+      "com.google.games.stores.util.NetTask",
+      "doInBackground"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "fakebank_android_samp",
+   "status": "completed",
+   "seconds": 1.2,
+   "layer3_findings": 3,
+   "data_types": [
+    "SMS",
+    "Số điện thoại",
+    "Định danh thuê bao"
+   ],
+   "network_flows": 4,
+   "network_same_method": 0,
+   "detected": 2,
+   "detected_same_method": 0,
+   "detected_cross_method": 2,
+   "detected_only_by_call_chain": 2,
+   "findings_outside_ground_truth": [
+    "cn.smsmanager.dao.SMSMessageDAO.GetRecieveSMS",
+    "com.example.contactmanager.ContactDAO.getContactList"
+   ],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.example.bankmanager.BankActivity",
+      "onCreate"
+     ],
+     "sink_method": [
+      "cn.smsmanager.tools.JSONParser",
+      "makeHttpRequest"
+     ],
+     "source_api": "findViewById",
+     "sink_api": "execute",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_call_chain"
+     ]
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.example.smsmanager.BootCompleteBroadcastReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "cn.smsmanager.internet.HttpRequest",
+      "sendGetRequest"
+     ],
+     "source_api": "getSimSerialNumber",
+     "sink_api": "getInputStream",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.example.bankmanager.BankEndActivity.CreateNewUser",
+      "doInBackground"
+     ],
+     "sink_method": [
+      "cn.smsmanager.tools.JSONParser",
+      "makeHttpRequest"
+     ],
+     "source_api": "getSimSerialNumber",
+     "sink_api": "execute",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_call_chain"
+     ]
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.example.smsmanager.smsReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.example.smsmanager.smsReceiver.AnonymousClass1",
+      "run"
+     ],
+     "source_api": "getDisplayMessageBody",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "fakedaum",
+   "status": "completed",
+   "seconds": 1.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.mvlove.receiver.SmsReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.mvlove.http.HttpWrapper",
+      "post"
+     ],
+     "source_api": "createFromPdu",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.mvlove.util.PhoneUtil",
+      "getImei"
+     ],
+     "sink_method": [
+      "com.mvlove.http.HttpWrapper",
+      "post"
+     ],
+     "source_api": "getSimSerialNumber",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "fakemart",
+   "status": "completed",
+   "seconds": 1.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.blackmarket.SmsReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.android.blackmarket.function",
+      "GetSourceURL"
+     ],
+     "source_api": "createFromPdu",
+     "sink_api": "getInputStream",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.blackmarket.SmsReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.android.blackmarket.function",
+      "GetSourceURL"
+     ],
+     "source_api": "createFromPdu",
+     "sink_api": "getInputStream",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "fakeplay",
+   "status": "completed",
+   "seconds": 1.7,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "faketaobao",
+   "status": "completed",
+   "seconds": 1.3,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 4,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.tao.bao.MainActivity.AnonymousClass1",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.tao.bao.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.tao.bao.MainActivity.AnonymousClass1",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.tao.bao.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.tao.bao.LocationVerify.AnonymousClass1",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.tao.bao.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.tao.bao.LocationVerify.AnonymousClass1",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.tao.bao.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "godwon_samp",
+   "status": "completed",
+   "seconds": 1.0,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 6,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "android.sms.core.GoogleService",
+      "onCreate"
+     ],
+     "sink_method": [
+      "android.sms.core.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getLine1Number",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "android.sms.core.GoogleService",
+      "onCreate"
+     ],
+     "sink_method": [
+      "android.sms.core.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "android.sms.core.BootReceiver",
+      "getMessagesFromIntent"
+     ],
+     "sink_method": [
+      "android.sms.core.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getSerializableExtra",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "android.sms.core.BootReceiver",
+      "getMessagesFromIntent"
+     ],
+     "sink_method": [
+      "android.sms.core.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getSerializableExtra",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 5,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "android.sms.core.BootReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "android.sms.core.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getLine1Number",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 6,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "android.sms.core.BootReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "android.sms.core.ToolHelper",
+      "postData"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "hummingbad_android_samp",
+   "status": "completed",
+   "seconds": 5.8,
+   "layer3_findings": 3,
+   "data_types": [
+    "Định danh thiết bị"
+   ],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [
+    "com.nicon.tool.HttpUtils.httpPost"
+   ],
+   "flows": []
+  },
+  {
+   "app": "jollyserv",
+   "status": "completed",
+   "seconds": 1.5,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "overlay_android_samp",
+   "status": "completed",
+   "seconds": 1.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "exts.whats.SendService",
+      "onHandleIntent"
+     ],
+     "sink_method": [
+      "exts.whats.utils.Sender",
+      "request"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "exts.whats.SendService",
+      "onHandleIntent"
+     ],
+     "sink_method": [
+      "exts.whats.utils.Sender",
+      "request"
+     ],
+     "source_api": "getStringExtra",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "overlaylocker2_android_samp",
+   "status": "completed",
+   "seconds": 1.5,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 4,
+   "network_same_method": 1,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "brandmangroupe.miui.updater.MeSetting",
+      "imei"
+     ],
+     "sink_method": [
+      "brandmangroupe.miui.updater.GlobalCode",
+      "onStartCommand"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "addJavascriptInterface",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "brandmangroupe.miui.updater.TelephonyInfo",
+      "getInstance"
+     ],
+     "sink_method": [
+      "brandmangroupe.miui.updater.GlobalCode",
+      "onStartCommand"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "addJavascriptInterface",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 5,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "brandmangroupe.miui.updater.MeFile",
+      "file2url"
+     ],
+     "sink_method": [
+      "brandmangroupe.miui.updater.MeFile",
+      "file2url"
+     ],
+     "source_api": "FileInputStream",
+     "sink_api": "flush",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 6,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "brandmangroupe.miui.updater.MeFile",
+      "read"
+     ],
+     "sink_method": [
+      "brandmangroupe.miui.updater.GlobalCode",
+      "onStartCommand"
+     ],
+     "source_api": "FileInputStream",
+     "sink_api": "addJavascriptInterface",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "phospy",
+   "status": "completed",
+   "seconds": 1.1,
+   "layer3_findings": 1,
+   "data_types": [
+    "Định danh thiết bị"
+   ],
+   "network_flows": 2,
+   "network_same_method": 2,
+   "detected": 2,
+   "detected_same_method": 2,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "com.labado.lulaoshi.myService",
+      "log"
+     ],
+     "sink_method": [
+      "com.labado.lulaoshi.myService",
+      "log"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "writeUTF",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_same_method"
+     ]
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "com.labado.lulaoshi.myService",
+      "log"
+     ],
+     "sink_method": [
+      "com.labado.lulaoshi.myService",
+      "log"
+     ],
+     "source_api": "FileInputStream",
+     "sink_api": "write",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_same_method"
+     ]
+    }
+   ]
+  },
+  {
+   "app": "proxy_samp",
+   "status": "completed",
+   "seconds": 0.9,
+   "layer3_findings": 1,
+   "data_types": [
+    "Vị trí"
+   ],
+   "network_flows": 3,
+   "network_same_method": 2,
+   "detected": 1,
+   "detected_same_method": 1,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "com.smart.studio.proxy.ProxyService.PollerThread",
+      "run"
+     ],
+     "sink_method": [
+      "com.smart.studio.proxy.ProxyService.PollerThread",
+      "run"
+     ],
+     "source_api": "getLac",
+     "sink_api": "execute",
+     "detected": true,
+     "detected_by": [
+      "sensitive_network_same_method"
+     ]
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "com.smart.studio.proxy.ProxyService.ProxyThread",
+      "run"
+     ],
+     "sink_method": [
+      "com.smart.studio.proxy.ProxyService.ProxyThread",
+      "run"
+     ],
+     "source_api": "File",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 10,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.smart.studio.proxy.ProxyService",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.smart.studio.proxy.ProxyService.ProxyThread",
+      "run"
+     ],
+     "source_api": "getAccounts",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "remote_control_smack",
+   "status": "completed",
+   "seconds": 2.9,
+   "layer3_findings": 1,
+   "data_types": [
+    "Định danh thiết bị",
+    "Định danh thuê bao"
+   ],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [
+    "com.android.service.ActivityLogin.user_insertimei"
+   ],
+   "flows": []
+  },
+  {
+   "app": "repane",
+   "status": "completed",
+   "seconds": 0.9,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "roidsec",
+   "status": "completed",
+   "seconds": 0.9,
+   "layer3_findings": 1,
+   "data_types": [
+    "SMS",
+    "Số điện thoại",
+    "Vị trí",
+    "Định danh thiết bị"
+   ],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "samsapo",
+   "status": "completed",
+   "seconds": 1.4,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.tools.system.SplashScreen",
+      "getMessages"
+     ],
+     "sink_method": [
+      "com.android.tools.system.MyPostRequest",
+      "doInBackground"
+     ],
+     "source_api": "getString",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.tools.system.SmsReceiver",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.android.tools.system.MyPostRequest",
+      "doInBackground"
+     ],
+     "source_api": "createFromPdu",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "save_me",
+   "status": "completed",
+   "seconds": 2.6,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 20,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperations",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.CO.sendcontact",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 5,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperations",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.CO.sendcontact",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 6,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CO",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.CO.sendcontact",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 7,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CO",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.CO.sendcontact",
+      "doInBackground"
+     ],
+     "source_api": "getSimCountryIso",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 8,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperationssmssave2",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.Scan.sendsmsdata2",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 9,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperationssmssave2",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.Scan.sendsmsdata2",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 10,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperationssmssave2",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.Scan.sendsmsdata2",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 11,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.Analyse.AnonymousClass1",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.savemebeta.Scan.sendsmsdata",
+      "doInBackground"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 12,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.SOSsm.AnonymousClass1",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.savemebeta.SOSsm.sendsmsdata2",
+      "doInBackground"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 13,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CHECKUPD",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.CHECKUPD.sendmyinfos",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 14,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CHECKUPD",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.CHECKUPD.sendmystatus",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 15,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CHECKUPD",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.CHECKUPD.senddata",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 16,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperationssmssave",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.Scan.sendsmsdata",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 17,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.DatabaseOperationssmssave",
+      "getInformation"
+     ],
+     "sink_method": [
+      "com.savemebeta.Scan.sendsmsdata2",
+      "doInBackground"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 18,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CHECKUPD",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.CHECKUPD.sendmyinfos",
+      "doInBackground"
+     ],
+     "source_api": "getSimCountryIso",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 21,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.RC",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.RC.StatusTask",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 22,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.GTSTSR",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.update.sendmystatus",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 23,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.CO",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.update.sendmystatus",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 24,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.GTSTSR",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.GTSTSR.globaldata",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 25,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.savemebeta.GTSTSR",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.savemebeta.GTSTSR.StatusTask",
+      "doInBackground"
+     ],
+     "source_api": "getMacAddress",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "scipiex",
+   "status": "completed",
+   "seconds": 1.5,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "slocker_android_samp",
+   "status": "completed",
+   "seconds": 1.3,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 5,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.locker.SenderActivity",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.android.locker.RequestSender",
+      "sendCode"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.locker.SenderActivity",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.android.locker.SenderActivity",
+      "debug"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.locker.SenderActivity.AnonymousClass12",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.android.locker.RequestSender",
+      "sendCode"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 4,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.locker.SenderActivity.AnonymousClass12",
+      "onClick"
+     ],
+     "sink_method": [
+      "com.android.locker.SenderActivity",
+      "debug"
+     ],
+     "source_api": "getText",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 5,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.android.locker.SenderActivity",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.android.locker.RequestSender",
+      "checkState"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "smssend_packageInstaller",
+   "status": "completed",
+   "seconds": 1.2,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "install.app.Settings",
+      "getImei"
+     ],
+     "sink_method": [
+      "install.app.MainActivity",
+      "sendHttpRequest"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "getOutputStream",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 5,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "ru.beta.Functions",
+      "getImei"
+     ],
+     "sink_method": [
+      "ru.beta.Functions",
+      "sendHttpRequest"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "getOutputStream",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "sms_google",
+   "status": "completed",
+   "seconds": 1.0,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.elements.WorkService",
+      "onCreate"
+     ],
+     "sink_method": [
+      "com.google.elements.Utils.sendPostRequest",
+      "doInBackground"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.google.elements.WorkService.AnonymousClass1",
+      "run"
+     ],
+     "sink_method": [
+      "com.google.elements.Utils.sendPostRequest",
+      "doInBackground"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "sms_send_locker_qqmagic",
+   "status": "completed",
+   "seconds": 0.9,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "smssilience_fake_vertu",
+   "status": "completed",
+   "seconds": 0.9,
+   "layer3_findings": 2,
+   "data_types": [
+    "SMS",
+    "Số điện thoại"
+   ],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "smsstealer_kysn_assassincreed_android_samp",
+   "status": "completed",
+   "seconds": 1.5,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 3,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.dsifakf.aoakmnq.GetAll",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.dsifakf.aoakmnq.GetAll.AnonymousClass1",
+      "run"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.dsifakf.aoakmnq.GetAll",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.dsifakf.aoakmnq.GetAll.AnonymousClass1",
+      "run"
+     ],
+     "source_api": "query",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.dsifakf.aoakmnq.GetAll",
+      "onReceive"
+     ],
+     "sink_method": [
+      "com.dsifakf.aoakmnq.GetAll.AnonymousClass1",
+      "run"
+     ],
+     "source_api": "getSubscriberId",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "stels_flashplayer_android_update",
+   "status": "completed",
+   "seconds": 1.2,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 3,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "ru.stels2.Functions",
+      "getContacts"
+     ],
+     "sink_method": [
+      "ru.stels2.Functions",
+      "sendHttpRequest"
+     ],
+     "source_api": "query",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "ru.stels2.Functions",
+      "getImsi"
+     ],
+     "sink_method": [
+      "ru.stels2.Functions",
+      "sendHttpRequest"
+     ],
+     "source_api": "getSubscriberId",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "ru.stels2.Functions",
+      "getInstalledAppList"
+     ],
+     "sink_method": [
+      "ru.stels2.Functions",
+      "sendHttpRequest"
+     ],
+     "source_api": "getInstalledPackages",
+     "sink_api": "write",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "tetus",
+   "status": "completed",
+   "seconds": 1.0,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "shared.library.us.Splash",
+      "initParams"
+     ],
+     "sink_method": [
+      "shared.library.us.HttpPosting",
+      "postData2"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "connect",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "shared.library.us.MarketReciever.AnonymousClass1",
+      "run"
+     ],
+     "sink_method": [
+      "shared.library.us.HttpPosting",
+      "postData2"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "connect",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "the_interview_movieshow",
+   "status": "completed",
+   "seconds": 0.9,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 0,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": []
+  },
+  {
+   "app": "threatjapan_uracto",
+   "status": "completed",
+   "seconds": 1.2,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 1,
+   "network_same_method": 1,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": true,
+     "source_method": [
+      "solution.newsandroid.MainviewActivity",
+      "postMailList"
+     ],
+     "sink_method": [
+      "solution.newsandroid.MainviewActivity",
+      "postMailList"
+     ],
+     "source_api": "File",
+     "sink_api": "execute",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "vibleaker_android_samp",
+   "status": "completed",
+   "seconds": 6.1,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 1,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "gr.georkouk.kastorakiacounter_new.MyServerFunctions",
+      "register"
+     ],
+     "sink_method": [
+      "gr.georkouk.kastorakiacounter_new.MyServerFunctions",
+      "upPst"
+     ],
+     "source_api": "getExternalStorageDirectory",
+     "sink_api": "exchange",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "gr.georkouk.kastorakiacounter_new.MyServerFunctions",
+      "register"
+     ],
+     "sink_method": [
+      "gr.georkouk.kastorakiacounter_new.MyServerFunctions",
+      "upPst"
+     ],
+     "source_api": "File",
+     "sink_api": "exchange",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  },
+  {
+   "app": "xbot_android_samp",
+   "status": "completed",
+   "seconds": 2.6,
+   "layer3_findings": 0,
+   "data_types": [],
+   "network_flows": 2,
+   "network_same_method": 0,
+   "detected": 0,
+   "detected_same_method": 0,
+   "detected_cross_method": 0,
+   "detected_only_by_call_chain": 0,
+   "findings_outside_ground_truth": [],
+   "flows": [
+    {
+     "id": 2,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.address.core.xAPI",
+      "getTelephonyInfo"
+     ],
+     "sink_method": [
+      "com.address.core.activities.BrowserActivity",
+      "onCreate"
+     ],
+     "source_api": "getDeviceId",
+     "sink_api": "addJavascriptInterface",
+     "detected": false,
+     "detected_by": []
+    },
+    {
+     "id": 3,
+     "kind": "network",
+     "same_method": false,
+     "source_method": [
+      "com.address.core.xAPI",
+      "getContacts"
+     ],
+     "sink_method": [
+      "com.address.core.activities.BrowserActivity",
+      "onCreate"
+     ],
+     "source_api": "query",
+     "sink_api": "addJavascriptInterface",
+     "detected": false,
+     "detected_by": []
+    }
+   ]
+  }
+ ]
+}

@@ -118,7 +118,9 @@ def scan_artifacts(apk_path, timeout=30):
                         remaining = max(1, math.ceil(timeout - (time.monotonic() - started)))
                         for hit in rules.match(data=data, timeout=min(3, remaining)):
                             counts["yara_matches"] += 1
-                            techniques.add(hit.meta.get('technique', 'yara_' + hit.rule))
+                            display_only = hit.meta.get("display_only") is True
+                            if not display_only:  # luat chi hien thi khong vao diem Tang 2
+                                techniques.add(hit.meta.get('technique', 'yara_' + hit.rule))
                             if len(findings) >= MAX_YARA_FINDINGS:
                                 continue
                             matches = []
@@ -128,7 +130,8 @@ def scan_artifacts(apk_path, timeout=30):
                                                     "value": bytes(instance.matched_data)[:100].decode("utf-8", "replace")})
                             findings.append({"rule_id": "yara_" + hit.rule, "title": hit.meta.get("title", hit.rule),
                                              "severity": hit.meta.get("severity", "info"), "technique": hit.meta.get("technique"),
-                                             "file_path": name, "matches": matches[:12]})
+                                             "file_path": name, "matches": matches[:12],
+                                             **({"display_only": True} if display_only else {})})
                 except Exception as exc:
                     issues.append({"component": "artifact", "file_path": name, "reason": f"{type(exc).__name__}: {exc}"})
                     if rules is not None:
