@@ -204,6 +204,7 @@ class Layer4Jobs:
                 "driver": str(report.get("driver") or "")[:40],
                 "isolation": str((report.get("isolation") or {}).get("status") or "")[:20],
                 "reset": str((report.get("reset") or {}).get("status") or "")[:20],
+                "agent": _agent_summary(report.get("agent_trace")),
                 "monkey": _small_dict(report.get("monkey"), (
                     "requested_events", "events_injected", "crashed", "anr", "timed_out")),
                 "dropped_files": [
@@ -251,6 +252,23 @@ def rearbitrate_callback(result):
             out['tang5'] = t
         return out
     return on_complete
+
+
+def _agent_summary(trace):
+    """Tom tat ngan agent_trace de the Tang 4 cho biet agent co thuc su chay khong."""
+    if not isinstance(trace, dict):
+        return None
+    out = _small_dict(trace, ("step_count", "distinct_screens", "rejected", "fallback_steps",
+                              "elapsed_s")) or {}
+    out = {key: value for key, value in out.items() if value is not None}
+    for key, limit in (("model", 80), ("stop_reason", 40), ("error", 80)):
+        if trace.get(key) is not None:
+            out[key] = str(trace.get(key))[:limit]
+    checklist = trace.get("checklist")
+    if isinstance(checklist, dict):
+        out["checklist"] = {str(k)[:40]: v for k, v in list(checklist.items())[:10]
+                            if isinstance(v, bool) or (type(v) is int and v >= 0)}
+    return out
 
 
 def _small_dict(value, keys):

@@ -270,3 +270,15 @@ class ModelUrlTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_agent_summary_is_trimmed_for_the_card():
+    from web.layer4_jobs import _agent_summary
+    assert _agent_summary(None) is None
+    out = _agent_summary({"driver": "agent", "step_count": 26, "distinct_screens": 8,
+                          "stop_reason": "done", "model": "qwen2.5:3b", "rejected": 11,
+                          "checklist": {"min_steps": 15, "min_steps_met": True, "x": "bad"},
+                          "trace_file": "agent_trace.json", "steps": [{"a": 1}]})
+    assert out == {"step_count": 26, "distinct_screens": 8, "rejected": 11,
+                   "model": "qwen2.5:3b", "stop_reason": "done",
+                   "checklist": {"min_steps": 15, "min_steps_met": True}}

@@ -456,6 +456,7 @@ def run_agent(dev, pkg, model, a, out_dir):
             'injection_suspects', 'elapsed_s', 'deadline_s', 'checklist', 'error')
     summary = {k: trace[k] for k in keys if k in trace}
     summary['trace_file'] = 'agent_trace.json'
+    summary['model'] = str(getattr(a, 'model', '') or '')[:80]
     return summary
 
 

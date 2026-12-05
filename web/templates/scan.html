@@ -798,6 +798,17 @@ document.addEventListener('DOMContentLoaded', function() {
                     refreshTang5AfterLayer4(state);
                     const { event_count: count, events } = state.report;
                     status.textContent += ` ${count} sự kiện quan sát được.`;
+                    const ag = state.report.agent;
+                    if (state.report.driver === 'agent' && ag) {
+                        const model = ag.model ? ` (${ag.model})` : '';
+                        status.textContent += ` Bộ điều khiển: agent${model}, ${ag.step_count ?? 0} bước, ${ag.distinct_screens ?? 0} màn hình`;
+                        if (ag.stop_reason) status.textContent += `, dừng: ${ag.stop_reason}`;
+                        if (ag.checklist && ag.checklist.min_steps_met === false) status.textContent += ', chưa đủ số bước tối thiểu';
+                        if (ag.error) status.textContent += `, lỗi: ${ag.error}`;
+                        status.textContent += '.';
+                    } else if (state.report.driver) {
+                        status.textContent += ` Bộ điều khiển: ${state.report.driver}.`;
+                    }
                     const fc = state.family_c;
                     if (fc && fc.available) {
                         status.textContent += ` Họ C (hành vi động): điểm ${Number(fc.score).toFixed(2)} — trọng số đề xuất, chưa hiệu chỉnh.`;
