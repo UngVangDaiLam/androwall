@@ -4,6 +4,7 @@
 {% block content %}
 <section class="hero">
     <div>
+        <span class="hero-kicker"><i class="fas fa-shield-halved"></i>Phân tích tĩnh + học máy</span>
         <h1>Biết một file APK có đáng ngờ trước khi cài</h1>
         <p class="lead">
             DroidGuard đọc manifest và mã DEX của ứng dụng, chấm điểm bằng mô hình học máy và các luật hành vi,
@@ -13,6 +14,11 @@
             <a href="/scan" class="btn btn-cyber btn-cta"><span>Quét file APK</span><span class="btn-cta-icon"><i class="fas fa-arrow-right"></i></span></a>
             <a href="/history" class="btn-arrow ms-2">Xem lịch sử quét <i class="fas fa-arrow-right-long"></i></a>
         </div>
+        <ul class="hero-facts" aria-label="Tóm tắt hệ thống">
+            <li><i class="fas fa-list-check" aria-hidden="true"></i><div><strong>4 bước</strong><span>phân tích mỗi mẫu</span></div></li>
+            <li><i class="fas fa-tags" aria-hidden="true"></i><div><strong>9 nhãn</strong><span>an toàn + 8 nhóm độc</span></div></li>
+            <li><i class="fas fa-gauge-high" aria-hidden="true"></i><div><strong>0–100</strong><span>điểm rủi ro</span></div></li>
+        </ul>
     </div>
 
     <div class="panel panel-pad">
@@ -44,14 +50,18 @@
 </section>
 
 <section class="panel panel-pad">
-    <h2 class="panel-title">Năm nhóm kết quả</h2>
-    <p class="panel-note">Mô hình xếp mỗi mẫu vào một trong các nhóm sau.</p>
+    <h2 class="panel-title">Tám nhóm mã độc</h2>
+    <p class="panel-note">Mô hình xếp mỗi mẫu vào lớp an toàn hoặc một trong tám nhóm mã độc sau (bốn nhóm cuối chỉ có khi mô hình đã được huấn luyện lại).</p>
     <ul class="legend">
         <li style="--sw: var(--c-benign);"><span class="swatch"></span><strong>Benign</strong><span>Ứng dụng an toàn.</span></li>
         <li style="--sw: var(--c-adware);"><span class="swatch"></span><strong>Adware</strong><span>Hiển thị quảng cáo gây hại hoặc quá mức.</span></li>
         <li style="--sw: var(--c-banking);"><span class="swatch"></span><strong>Banking</strong><span>Nhắm vào tài khoản và giao dịch tài chính.</span></li>
         <li style="--sw: var(--c-sms);"><span class="swatch"></span><strong>SMS</strong><span>Đọc, gửi hoặc chặn tin nhắn để trục lợi hoặc đánh cắp mã xác thực.</span></li>
         <li style="--sw: var(--c-riskware);"><span class="swatch"></span><strong>Riskware</strong><span>Không hẳn độc hại nhưng có hành vi rủi ro đến quyền riêng tư.</span></li>
+        <li style="--sw: var(--c-spyware);"><span class="swatch"></span><strong>Spyware</strong><span>Theo dõi vị trí, danh bạ, nhật ký cuộc gọi, ghi âm.</span></li>
+        <li style="--sw: var(--c-rat);"><span class="swatch"></span><strong>RAT / Backdoor</strong><span>Nhận lệnh từ máy chủ điều khiển, chạy lệnh trên máy nạn nhân.</span></li>
+        <li style="--sw: var(--c-dropper);"><span class="swatch"></span><strong>Dropper / Loader</strong><span>Giải mã hoặc tải thêm mã độc và nạp lúc chạy.</span></li>
+        <li style="--sw: var(--c-ransomware);"><span class="swatch"></span><strong>Ransomware</strong><span>Khóa màn hình hoặc mã hóa dữ liệu để đòi tiền chuộc.</span></li>
     </ul>
 </section>
 

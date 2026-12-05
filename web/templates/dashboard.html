@@ -12,14 +12,17 @@
 
 <section class="stats mb-4" aria-label="Số liệu tổng quan">
     <div class="stat">
+        <span class="stat-icon" aria-hidden="true"><i class="fas fa-magnifying-glass-chart"></i></span>
         <div class="stat-label">Tổng lượt quét</div>
         <div class="stat-value" id="dash-total-scans">0</div>
     </div>
-    <div class="stat">
+    <div class="stat stat--safe">
+        <span class="stat-icon" aria-hidden="true"><i class="fas fa-layer-group"></i></span>
         <div class="stat-label">Mẫu đã phân loại</div>
         <div class="stat-value" id="dash-total-samples">0</div>
     </div>
-    <div class="stat">
+    <div class="stat stat--danger">
+        <span class="stat-icon" aria-hidden="true"><i class="fas fa-bug"></i></span>
         <div class="stat-label">Tỷ lệ mẫu bị nhận diện là mã độc</div>
         <div class="stat-value is-danger"><span id="dash-detection-rate">0</span>%</div>
     </div>
@@ -123,7 +126,7 @@
         history.forEach(h => {
             const counts = ScanHistory.counts(h);
             totalSamples += Object.values(counts).reduce((sum,n)=>sum+n,0);
-            malwareSamples += ['2','3','4','5'].reduce((sum,k)=>sum+counts[k],0);
+            malwareSamples += ['2','3','4','5','6','7','8','9'].reduce((sum,k)=>sum+counts[k],0);
         });
 
         document.getElementById('dash-total-scans').innerText = totalScans;
@@ -140,7 +143,7 @@
         Chart.defaults.font.family = "'Be Vietnam Pro', system-ui, sans-serif";
         Chart.defaults.borderColor = t.grid;
 
-        let stats = {'1': 0, '2': 0, '3': 0, '4': 0, '5': 0};
+        let stats = {'1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0};
         history.forEach(h => {
             const counts = ScanHistory.counts(h);
             Object.keys(stats).forEach(k=>{stats[k]+=counts[k];});
@@ -151,9 +154,9 @@
         malwareChartInst = new Chart(ctx1, {
             type: 'doughnut',
             data: {
-                labels: ['Benign', 'Adware', 'Banking', 'SMS', 'Riskware'],
+                labels: t.classOrder,
                 datasets: [{
-                    data: [stats['1'], stats['2'], stats['3'], stats['4'], stats['5']],
+                    data: ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k => stats[k]),
                     backgroundColor: t.classes,
                     borderColor: t.surface, borderWidth: 3, hoverOffset: 6
                 }]

@@ -54,7 +54,7 @@
         <section class="panel h-100" style="min-height: 520px;">
             <div class="p-4 d-flex flex-column h-100" id="resultContainer">
                 <div class="text-center m-auto" style="max-width: 36ch;">
-                    <i class="fas fa-magnifying-glass-chart fa-2x mb-3 text-muted"></i>
+                    <span class="empty-icon" aria-hidden="true"><i class="fas fa-magnifying-glass-chart"></i></span>
                     <h2 class="panel-title">Chưa có mẫu nào</h2>
                     <p class="text-muted mb-0">Chọn một file ở khung bên trái. Kết quả và nhật ký từng bước sẽ hiện ở đây.</p>
                 </div>
@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (first.risk_level === 'Rất cao' || first.risk_level === 'Cao') tone = 'danger';
         else if (first.risk_level === 'Trung bình') tone = 'caution';
 
-        const classNames = { '1': '🟢 Benign', '2': '📢 Adware', '3': '🏦 Banking', '4': '💬 SMS Malware', '5': '⚠️ Riskware' };
+        const classNames = { '1': '🟢 Benign', '2': '📢 Adware', '3': '🏦 Banking', '4': '💬 SMS Malware', '5': '⚠️ Riskware', '6': '🕵️ Spyware', '7': '🎮 RAT / Backdoor', '8': '📦 Dropper / Loader', '9': '🔒 Ransomware' };
 
         let statsHtml = '';
         for (const [key, value] of Object.entries(stats)) {
@@ -701,14 +701,20 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             const ctx = document.getElementById('probabilityChart').getContext('2d');
             if (window.malwareChart) { window.malwareChart.destroy(); }
+            // Tap lop lay tu model (5 lop cu hoac 9 lop moi), theo thu tu co dinh cua classOrder.
+            const probLabels = { Benign: 'An toàn', Adware: 'Quảng cáo', Banking: 'Ngân hàng', SMS: 'Tin nhắn', Riskware: 'Rủi ro',
+                                 Spyware: 'Gián điệp', RAT: 'Điều khiển từ xa', Dropper: 'Tải mã độc', Ransomware: 'Tống tiền' };
+            const order = chartTheme().classOrder;
+            const probKeys = Object.keys(data.all_probabilities)
+                .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
             Chart.defaults.color = chartTheme().text;
             window.malwareChart = new Chart(ctx, {
                 type: 'doughnut',
                 data: {
-                    labels: ['An toàn', 'Quảng cáo', 'Ngân hàng', 'Tin nhắn', 'Rủi ro'],
+                    labels: probKeys.map(k => probLabels[k] || k),
                     datasets: [{
-                        data: [data.all_probabilities.Benign, data.all_probabilities.Adware, data.all_probabilities.Banking, data.all_probabilities.SMS, data.all_probabilities.Riskware],
-                        backgroundColor: chartTheme().classes,
+                        data: probKeys.map(k => data.all_probabilities[k]),
+                        backgroundColor: probKeys.map(k => chartTheme().classes[chartTheme().classOrder.indexOf(k)] || chartTheme().muted),
                         borderColor: chartTheme().surface, borderWidth: 3, hoverOffset: 5
                     }]
                 },
@@ -1178,7 +1184,11 @@ window.exportToPDF = function() {
         '2':'Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.',
         '3':'NGUY HIỂM! Gỡ cài đặt NGAY. Vui lòng đổi mật khẩu ngân hàng!',
         '4':'NGUY HIỂM! Gỡ cài đặt NGAY. Kiểm tra sao kê cước phí điện thoại!',
-        '5':'Phát hiện rủi ro tiềm ẩn. Thận trọng khi cấp quyền cho ứng dụng.'
+        '5':'Phát hiện rủi ro tiềm ẩn. Thận trọng khi cấp quyền cho ứng dụng.',
+        '6':'NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể đang theo dõi vị trí, tin nhắn, danh bạ của bạn.',
+        '7':'NGUY HIỂM! Gỡ cài đặt NGAY. Kẻ tấn công có thể điều khiển máy từ xa; nên sao lưu và khôi phục cài đặt gốc.',
+        '8':'NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể tải thêm mã độc khác; kiểm tra các ứng dụng lạ đã cài.',
+        '9':'NGUY HIỂM! Không trả tiền chuộc. Khởi động chế độ an toàn để gỡ ứng dụng và thu hồi quyền quản trị thiết bị.'
     };
 
     // ── Chụp biểu đồ trước khi build DOM ────────────────────────────────────
@@ -1341,7 +1351,7 @@ window.exportToPDF = function() {
 };
 
     function getRecommendation(classId) {
-        const recs = { '1': '✅ Ứng dụng an toàn. Có thể tiếp tục sử dụng.', '2': '⚠️ Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.', '3': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Vui lòng đổi mật khẩu ngân hàng của bạn!', '4': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kiểm tra sao kê cước phí điện thoại!', '5': '⚠️ Phát hiện rủi ro tiềm ẩn. Thận trọng khi cấp quyền cho ứng dụng.' };
+        const recs = { '1': '✅ Ứng dụng an toàn. Có thể tiếp tục sử dụng.', '2': '⚠️ Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.', '3': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Vui lòng đổi mật khẩu ngân hàng của bạn!', '4': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kiểm tra sao kê cước phí điện thoại!', '5': '⚠️ Phát hiện rủi ro tiềm ẩn. Thận trọng khi cấp quyền cho ứng dụng.', '6': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể đang theo dõi vị trí, tin nhắn, danh bạ của bạn.', '7': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kẻ tấn công có thể điều khiển máy từ xa.', '8': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể tải thêm mã độc khác.', '9': '🔴 NGUY HIỂM! Không trả tiền chuộc. Vào chế độ an toàn để gỡ ứng dụng.' };
         return recs[classId] || 'Yêu cầu phân tích chuyên sâu.';
     }
 

@@ -236,7 +236,8 @@
 
     function renderShell(id, title) {
         return `<section class="pf" id="${id}" aria-label="${esc(title)}">
-            <div class="pf-head"><h2>${esc(title)}</h2><span class="pf-meta" data-pf-meta></span></div>
+            <div class="pf-head"><h2><span class="pf-head-icon" aria-hidden="true"><i class="fas fa-route"></i></span>${esc(title)}</h2><span class="pf-meta" data-pf-meta></span></div>
+            <div class="pf-progress" role="progressbar" aria-label="Tiến độ xử lý" aria-valuemin="0" aria-valuemax="${NODES.length}" aria-valuenow="0" data-pf-progress><span data-pf-bar></span></div>
             <div data-pf-flow></div>
             <div class="pf-live" data-pf-live hidden></div>
             <div class="pf-detail" id="${id}-detail" data-pf-detail hidden></div>
@@ -253,6 +254,7 @@
         const detailEl = el.querySelector('[data-pf-detail]');
         const liveEl = el.querySelector('[data-pf-live]');
         const metaEl = el.querySelector('[data-pf-meta]');
+        const progEl = el.querySelector('[data-pf-progress]');
 
         function current(summary) { return pinned || summary.active; }
 
@@ -262,6 +264,16 @@
             flowEl.innerHTML = renderFlow(summary, { selected: sel, id: el.id });
             const doneCount = summary.counts.completed || 0;
             metaEl.textContent = `${doneCount}/${NODES.length} bước xong · ${fmtSeconds(summary.total)} · ${summary.eventCount} mốc`;
+            if (progEl) {
+                /* Bước đã kết thúc (xong, lỗi, bỏ qua) tính vào tiến độ; bước đang chạy tính nửa bước */
+                const c = summary.counts;
+                const finished = (c.completed || 0) + (c.failed || 0) + (c.skipped || 0);
+                const pct = (done && !(c.failed || c.stopped)) ? 100 : Math.min(100, ((finished + (summary.active ? 0.5 : 0)) / NODES.length) * 100);
+                progEl.setAttribute('aria-valuenow', String(finished));
+                progEl.classList.toggle('is-running', !done && !!summary.active);
+                progEl.classList.toggle('is-bad', !!(c.failed || c.stopped));
+                progEl.firstElementChild.style.width = pct.toFixed(1) + '%';
+            }
             if (liveEl) {
                 const a = summary.active && summary.nodes[summary.active];
                 liveEl.hidden = done || !a;

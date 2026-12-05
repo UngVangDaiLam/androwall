@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-bs-theme="dark">
+<html lang="vi" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,9 +9,9 @@
     <script>
         /* Đặt chủ đề trước khi vẽ trang để không bị chớp nền */
         (function () {
-            var t = 'dark';
-            try { t = localStorage.getItem('dg_theme') || 'dark'; } catch (e) {}
-            document.documentElement.setAttribute('data-bs-theme', t === 'light' ? 'light' : 'dark');
+            var t = 'light';
+            try { t = localStorage.getItem('dg_theme') || 'light'; } catch (e) {}
+            document.documentElement.setAttribute('data-bs-theme', t === 'dark' ? 'dark' : 'light');
         })();
     </script>
 
@@ -24,7 +24,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261205f') }}">
     {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -79,7 +79,10 @@
             grid: cssVar('--line'),
             surface: cssVar('--surface'),
             accent: cssVar('--accent'),
-            classes: ['--c-benign', '--c-adware', '--c-banking', '--c-sms', '--c-riskware'].map(cssVar)
+            classes: ['--c-benign', '--c-adware', '--c-banking', '--c-sms', '--c-riskware',
+                      '--c-spyware', '--c-rat', '--c-dropper', '--c-ransomware'].map(cssVar),
+            /* Benign + 8 nhom (scanner/classes.py): ten lop -> [ma '1'..'9', ten hien thi, mau] */
+            classOrder: ['Benign', 'Adware', 'Banking', 'SMS', 'Riskware', 'Spyware', 'RAT', 'Dropper', 'Ransomware']
         };
     };
     window.swalBase = function () {
