@@ -177,6 +177,27 @@ class AgentTests(unittest.TestCase):
         self.assertGreaterEqual(out["fallback_steps"], 1)
         self.assertEqual(out["steps"][3]["source"], "fallback")
 
+    def test_empty_app_screen_taps_blind_instead_of_back(self):
+        # WebView/canvas: app o tien canh nhung khong co phan tu bam duoc -> bam mu, khong Back,
+        # khong goi model.
+        dev = FakeDevice()
+        dev.dump_ui = lambda: screen(node("", cls="android.webkit.WebView", clickable="false",
+                                          bounds="[0,0][1080,1920]"))
+        calls = []
+
+        def model(messages):
+            calls.append(1)
+            return '{"action":"wait"}'
+        out = Agent(dev, PKG, model, max_steps=8, min_steps=1).run()
+        self.assertEqual(calls, [])
+        self.assertEqual(out["blind_steps"], 8)
+        self.assertNotIn(("key", 4), dev.log)
+        taps = [e for e in dev.log if e[0] == "tap"]
+        self.assertEqual(len(taps), 6)
+        for _, x, y in taps:
+            self.assertTrue(162 <= x <= 918 and 480 <= y <= 1632, (x, y))
+        self.assertEqual(sum(1 for e in dev.log if e[0] == "swipe"), 2)
+
     def test_model_exception_is_contained(self):
         def boom(messages):
             raise TimeoutError

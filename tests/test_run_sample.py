@@ -1024,7 +1024,7 @@ class GateTests(unittest.TestCase):
 class HookVersionTests(unittest.TestCase):
     def test_hooks_js_version_and_new_loaders(self):
         js = (VM / "hooks.js").read_text(encoding="utf-8")
-        self.assertIn("var HOOKS_VERSION = '0.3';", js)
+        self.assertIn("var HOOKS_VERSION = '0.4';", js)
         for needle in ("'dalvik.system.PathClassLoader', '$init'", "'dalvik.system.DexFile', 'loadDex'",
                        "'dalvik.system.DexClassLoader', '$init'", "'dalvik.system.InMemoryDexClassLoader', '$init'"):
             self.assertIn(needle, js)

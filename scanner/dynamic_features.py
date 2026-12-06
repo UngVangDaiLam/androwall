@@ -46,6 +46,9 @@ WEIGHTS = {
     # Tat thanh phan khong phai launcher (hooks.js v0.2 tach ra khoi hide_icon): trung tinh.
     # Capability rieng de bang chung khong hien nham la "doc du lieu nhay cam".
     "component_disable": ("component_disable", 0.0),
+    # hooks.js v0.4 (06/12): trang WebView tu xa / cau noi JS. Nhieu app sach cung dung -> thap.
+    "webview_remote": ("network_activity", 0.05),
+    "js_bridge": ("webview_js_bridge", 0.10),
 }
 # Tep tha ra luc chay ma khop luat YARA nay -> capability rieng (bang chung manh hon tep tron)
 DROPPED_RULE_WEIGHT = {

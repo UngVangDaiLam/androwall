@@ -32,7 +32,7 @@ def check_base_url(base_url):
         raise ValueError("http:// chi dung voi may cuc bo/mang noi bo/Tailscale")
 
 
-def openai_compatible(base_url, model, api_key_env=None, timeout=60, opener=urllib.request.urlopen):
+def openai_compatible(base_url, model, api_key_env=None, timeout=120, opener=urllib.request.urlopen):
     check_base_url(base_url)
     key = os.environ.get(api_key_env, "") if api_key_env else ""
 

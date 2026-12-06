@@ -11,7 +11,10 @@
 //       /product and /data/app are dropped: every app gets a PathClassLoader for its
 //       own installed base.apk (and the WebView provider); that is not runtime loading.
 //       DexClassLoader keeps every path.
-var HOOKS_VERSION = '0.3';
+// v0.4: WebView: loadUrl / postUrl of remote http(s) pages -> webview_remote (detail = URL),
+//       addJavascriptInterface -> js_bridge (detail = JS name). Phishing/banking droppers
+//       often show their screens as a remote WebView, which java.net.URL hooks never see.
+var HOOKS_VERSION = '0.4';
 var INSTALLED_DEX_RE = /^\/(system|system_ext|apex|vendor|product|data\/app)\//;
 
 function emit(capability, api, detail) {
@@ -123,6 +126,15 @@ Java.perform(function () {
       return brief(self.toString());
     });
   hookAll('java.net.Socket', 'connect', 'network_connect', first);
+
+  var remoteUrl = function (a) {
+    var u = brief(a[0]);
+    return /^https?:\/\//i.test(u) ? u : null;
+  };
+  hookAll('android.webkit.WebView', 'loadUrl', 'webview_remote', remoteUrl);
+  hookAll('android.webkit.WebView', 'postUrl', 'webview_remote', remoteUrl);
+  hookAll('android.webkit.WebView', 'addJavascriptInterface', 'js_bridge',
+    function (a) { return 'name=' + brief(a[1]); });
 
   hookAll('android.content.ContentResolver', 'query', 'sensitive_data_read',
     function (a) {

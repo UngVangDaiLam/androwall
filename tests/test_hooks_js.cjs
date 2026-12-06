@@ -1,4 +1,4 @@
-// sandbox/vm101/hooks.js (v0.3) chay voi Java/Frida GIA trong node: khong can thiet bi.
+// sandbox/vm101/hooks.js (v0.4) chay voi Java/Frida GIA trong node: khong can thiet bi.
 // Chay: node tests\test_hooks_js.cjs
 'use strict';
 const fs = require('fs');
@@ -59,13 +59,24 @@ function load() {
 // 1) phien ban, READY, cac hook nap DEX
 {
   const h = load();
-  assert.ok(h.out.includes('VERSION 0.3'), 'thieu VERSION 0.3');
+  assert.ok(h.out.includes('VERSION 0.4'), 'thieu VERSION 0.4');
   assert.strictEqual(h.out[h.out.length - 1], 'READY');
   for (const n of ['dalvik.system.DexClassLoader.$init', 'dalvik.system.PathClassLoader.$init',
                    'dalvik.system.DexFile.loadDex', 'dalvik.system.InMemoryDexClassLoader.$init']) {
     assert.ok(h.out.includes('HOOKED ' + n + ' x2'), 'chua hook ' + n);
   }
   assert.ok(!h.out.some(l => l.startsWith('SKIP ')), 'co hook bi SKIP: ' + h.out.filter(l => l.startsWith('SKIP ')));
+}
+
+// 1b) v0.4 WebView: chi trang tu xa http(s); cau noi JS ghi ten
+{
+  const h = load();
+  h.call('android.webkit.WebView', 'loadUrl', ['file:///android_asset/index.html']);
+  h.call('android.webkit.WebView', 'loadUrl', ['https://phish.example/login']);
+  h.call('android.webkit.WebView', 'addJavascriptInterface', [{}, 'Android']);
+  const ev = h.events();
+  assert.deepStrictEqual(ev.map(e => [e.capability, e.detail]),
+    [['webview_remote', 'https://phish.example/login'], ['js_bridge', 'name=Android']]);
 }
 
 // 2) DexClassLoader: giu MOI duong dan (ke ca nhieu duong dan noi ':'), ban goc van chay

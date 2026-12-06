@@ -146,8 +146,23 @@ class Agent:
             return {"action": "tap", "target": self.rng.choice(ok)["i"], "why": "fallback"}
         return {"action": "back", "why": "fallback"}
 
+    def blind(self, obs, n):
+        """Man hinh CUA APP nhung khong co phan tu bam duoc (WebView, canvas, man hinh ve tay):
+        model khong co gi de chon va bam Back se thoat app -> bam/vuot mu kieu Monkey trong vung
+        giua man hinh. Khong bao gio bam ngoai app (vong lap chi chay khi foreground la app)."""
+        w, h = obs.get("size") or [0, 0]
+        if w < 200 or h < 200:
+            w, h = 1080, 1920
+        if n % 4 == 3:
+            return {"action": "scroll", "direction": "down", "why": "man hinh khong co phan tu: vuot mu"}
+        return {"action": "tap_xy", "x": self.rng.randint(int(w * 0.15), int(w * 0.85)),
+                "y": self.rng.randint(int(h * 0.25), int(h * 0.85)), "why": "man hinh khong co phan tu: bam mu"}
+
     def execute(self, act, obs):
         a = act["action"]
+        if a == "tap_xy":
+            self.d.tap(act["x"], act["y"])
+            return
         if a in ("tap", "type"):
             el = obs["elements"][act["target"]]
             self.d.tap(el["x"], el["y"])
@@ -167,7 +182,7 @@ class Agent:
 
     def run(self):
         steps, screens, history, suspects = [], set(), [], []
-        invalid_streak, stop = 0, "max_steps"
+        invalid_streak, blind_n, stop = 0, 0, "max_steps"
         start = self.clock()
         for step in range(self.max_steps):
             # Het gio kiem tra GIUA cac buoc: buoc dang chay (vd. mot lan goi model) duoc lam xong.
@@ -181,6 +196,12 @@ class Agent:
             if obs["foreground"] and not self.allowed(obs["foreground"]):
                 act = {"action": "launch", "why": "ra ngoài phạm vi, mở lại ứng dụng"}
                 record.update(action=act, source="policy")
+            elif not obs["elements"] and not obs.get("error"):
+                # Trong app nhung khong co gi de chon: khong ton mot lan goi model (~10 s).
+                act = self.blind(obs, blind_n)
+                blind_n += 1
+                invalid_streak = 0
+                record.update(action=act, source="blind")
             else:
                 try:
                     reply = self.model(build_messages(obs, step, self.max_steps, history))
@@ -206,11 +227,12 @@ class Agent:
                 self.execute(act, obs)
             except Exception as exc:
                 record["execute_error"] = type(exc).__name__
-            history.append({k: v for k, v in record["action"].items() if k != "why"})
+            history.append({k: v for k, v in record["action"].items() if k not in ("why", "x", "y")})
             steps.append(record)
         return {"driver": "agent", "steps": steps, "step_count": len(steps), "distinct_screens": len(screens),
                 "stop_reason": stop, "rejected": sum(1 for s in steps if "rejected" in s),
                 "fallback_steps": sum(1 for s in steps if s.get("source") == "fallback"),
+                "blind_steps": sum(1 for s in steps if s.get("source") == "blind"),
                 "injection_suspects": suspects[:10],
                 "elapsed_s": round(self.clock() - start, 1), "deadline_s": self.deadline_s,
                 "checklist": {"min_steps": self.min_steps, "min_steps_met": len(steps) >= self.min_steps,

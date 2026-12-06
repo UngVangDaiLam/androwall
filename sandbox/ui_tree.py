@@ -25,12 +25,14 @@ def parse(xml_text):
         start = xml_text.find("<hierarchy")
     root = ET.fromstring(xml_text[max(0, start):])
     elements, suspects = [], []
+    width = height = 0
     for node in root.iter("node"):
         a = node.attrib
         m = BOUNDS_RE.fullmatch(a.get("bounds", ""))
         if not m:
             continue
         x1, y1, x2, y2 = map(int, m.groups())
+        width, height = max(width, x2), max(height, y2)
         if x2 <= x1 or y2 <= y1:
             continue
         clickable = a.get("clickable") == "true" or a.get("long-clickable") == "true"
@@ -51,4 +53,5 @@ def parse(xml_text):
     packages = sorted({e["pkg"] for e in elements if e["pkg"]})
     signature = hashlib.sha1("|".join(sorted("%s:%s:%s" % (e["pkg"], e["id"], e["cls"]) for e in elements))
                              .encode()).hexdigest()[:12]
-    return {"elements": elements, "packages": packages, "signature": signature, "injection_suspects": suspects[:5]}
+    return {"elements": elements, "packages": packages, "signature": signature, "injection_suspects": suspects[:5],
+            "size": [min(width, 10000), min(height, 10000)]}

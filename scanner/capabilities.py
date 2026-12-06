@@ -58,6 +58,7 @@ CAPABILITIES = {
     "sensitive_data_access": FAMILY_C,
     "audio_capture": FAMILY_C,
     "component_disable": FAMILY_C,        # tat thanh phan KHONG phai launcher: trung tinh, trong so 0
+    "webview_js_bridge": FAMILY_C,        # hooks.js v0.4: WebView.addJavascriptInterface (trong so thap)
 }
 
 RULE_TO_CAPABILITY = {
