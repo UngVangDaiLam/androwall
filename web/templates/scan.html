@@ -641,18 +641,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 </div>
             </div>
 
-            <!-- TẦNG 5: KẾT LUẬN TỔNG HỢP (meta_arbiter) -->
-            <div class="col-12 mt-4" id="tang5-area">${renderTang5(data)}</div>
-            <!-- TẦNG 5: xác nhận chéo theo họ bằng chứng (family_arbiter) — thêm cạnh, không thay khối trên -->
-            <div class="col-12 mt-3" id="family-arbiter-area">${renderArbiterSummary(data)}</div>
-            <!-- Điểm tham khảo (cũ, combine_verdict) — ngay dưới Tầng 5, đã làm mờ -->
-            <div class="col-12 mt-3" id="deep-report-area">${renderDeepSummary(data)}</div>
-
-            <!-- BÁO CÁO PHÂN TÍCH CHUYÊN SÂU CỤC BỘ -->
+            <!-- TẦNG 2/3: BÁO CÁO PHÂN TÍCH CHUYÊN SÂU CỤC BỘ -->
             <div class="col-12 mt-4" id="code-layers-area">${renderCodeLayers(data)}</div>
 
             ${layer4TaskId === undefined && !layer4Info ? '' : `
-            <div class="col-12">
+            <div class="col-12 mt-4">
                 <div class="card p-3" id="layer4-area">
                     <h5 class="text-info">Tầng 4 — Hành vi khi chạy APK</h5>
                     <div class="small text-light" role="status">${escapeHtml(layer4Info && layer4Info.message
@@ -661,6 +654,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div data-layer4-evidence></div>
                 </div>
             </div>`}
+            <!-- TẦNG 5: KẾT LUẬN TỔNG HỢP (meta_arbiter) — chờ Tầng 4 xong mới kết luận (thứ tự 1→2→3→4→5) -->
+            <div class="col-12 mt-4" id="tang5-area">${layer4TaskId ? renderTang5Waiting() : renderTang5(data)}</div>
+            <!-- TẦNG 5: xác nhận chéo theo họ bằng chứng (family_arbiter) — thêm cạnh, không thay khối trên -->
+            <div class="col-12 mt-3" id="family-arbiter-area">${layer4TaskId ? '' : renderArbiterSummary(data)}</div>
+            <!-- Điểm tham khảo (cũ, combine_verdict) — ngay dưới Tầng 5, đã làm mờ -->
+            <div class="col-12 mt-3" id="deep-report-area">${renderDeepSummary(data)}</div>
+
+
 
             ${window._currentTaskId ? `
             <!-- (Tuỳ chọn) MobSF — chỉ hiện khi server đã cấu hình MobSF -->
@@ -686,11 +687,14 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('resultContainer').innerHTML = html;
         mountEvidenceViews(data);
         const resultFlowEl = document.getElementById('resultFlow');
+        // Tầng 4 còn chạy: giữ lại mốc Tầng 5 + Báo cáo, hiện sau khi Tầng 4 xong (thứ tự 1→2→3→4→5).
+        const holdKeys = layer4TaskId ? ['layer5', 'report'] : [];
+        window._heldFlowEvents = timeline.filter(e => e && holdKeys.includes(e.node));
         window._resultFlow = resultFlowEl
-            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4'] : [],
+            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4', ...holdKeys] : [],
                 notes: layer4Info && layer4Info.state !== 'queued' ? { layer4: layer4Info.message } : {} })
             : null;
-        if (window._resultFlow) window._resultFlow.update(timeline, true);
+        if (window._resultFlow) window._resultFlow.update(timeline.filter(e => !(e && holdKeys.includes(e.node))), true);
 
         if (!hasProbs) {
             if (window.malwareChart) { window.malwareChart.destroy(); window.malwareChart = null; }
@@ -790,9 +794,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     lastLayer4 = state.status;
                     const map = { queued: 'started', running: 'started', completed: 'completed', error: 'failed' };
                     const extra = state.status === 'completed' && state.report ? { events: state.report.event_count } : {};
+                    const finished = state.status === 'completed' || state.status === 'error';
                     window._resultFlow.append([{ stage: 'layer4_' + state.status, message: state.message || '',
-                        t: null, node: 'layer4', state: map[state.status] || 'info', data: extra }], true);
-                    if (state.status === 'completed' || state.status === 'error') window._resultFlow.setBackground([]);
+                        t: null, node: 'layer4', state: map[state.status] || 'info', data: extra },
+                        ...(finished ? (window._heldFlowEvents || []) : [])], true);
+                    if (finished) { window._heldFlowEvents = []; window._resultFlow.setBackground([]); }
                 }
                 if (state.status === 'completed') {
                     refreshTang5AfterLayer4(state);
@@ -829,9 +835,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 } else if (state.status === 'queued' || state.status === 'running') {
                     setTimeout(poll, 1500);
+                } else {
+                    showTang5Final(null);   // Tầng 4 lỗi: kết luận Tầng 5 chỉ với bằng chứng tĩnh
                 }
             } catch {
                 if (card.isConnected) status.textContent = 'Không đọc được trạng thái Tầng 4.';
+                showTang5Final(null);
             }
         }
         poll();
@@ -840,18 +849,30 @@ document.addEventListener('DOMContentLoaded', function() {
     // Tang 4 xong sau Tang 5 (bat dong bo): may chu tinh lai Tang 5 voi diem ho C va tra
     // 'arbiter' / 'tang5' moi trong trang thai Tang 4. Cap nhat 2 khung Tang 5 + du lieu cho PDF.
     function refreshTang5AfterLayer4(state) {
+        showTang5Final(state);
+    }
+
+    // Khung chờ Tầng 5 trong lúc Tầng 4 chạy.
+    function renderTang5Waiting() {
+        return `<div class="card p-3" data-tang5-waiting>
+            <h5 class="mb-1"><i class="fas fa-scale-balanced me-2"></i>Tầng 5 — Kết luận tổng hợp</h5>
+            <div class="small text-light" style="opacity:0.8;"><i class="fas fa-hourglass-half me-1"></i>
+                Đang chờ Tầng 4 (hành vi động) chạy xong để kết luận với đủ bằng chứng A/B/C.</div>
+        </div>`;
+    }
+
+    // Hiện Tầng 5 khi Tầng 4 kết thúc. state = trạng thái Tầng 4 (có 'arbiter'/'tang5' tính lại),
+    // null = Tầng 4 lỗi -> dùng kết luận chỉ từ bằng chứng tĩnh.
+    function showTang5Final(state) {
         const data = window._lastScanData;
         if (!data) return;
-        if (state.arbiter) {
-            data.arbiter = state.arbiter;
-            const el = document.getElementById('family-arbiter-area');
-            if (el) el.innerHTML = renderArbiterSummary(data);
-        }
-        if (state.tang5) {
-            data.tang5 = state.tang5;
-            const el = document.getElementById('tang5-area');
-            if (el) el.innerHTML = renderTang5(data);
-        }
+        if (state && state.arbiter) data.arbiter = state.arbiter;
+        if (state && state.tang5) data.tang5 = state.tang5;
+        const t5 = document.getElementById('tang5-area');
+        if (t5) t5.innerHTML = renderTang5(data) + (state ? '' :
+            '<div class="small text-warning mt-2"><i class="fas fa-triangle-exclamation me-1"></i>Tầng 4 không có kết quả; Tầng 5 chỉ dựa trên bằng chứng tĩnh (họ A/B).</div>');
+        const fa = document.getElementById('family-arbiter-area');
+        if (fa) fa.innerHTML = renderArbiterSummary(data);
     }
 
     // ===== POLLING MOBSF STATUS =====
