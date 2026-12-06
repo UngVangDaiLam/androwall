@@ -21,12 +21,21 @@ Tu khoi phuc (web/layer4_autoreset.py, LAYER4_AUTO_RESET=1): sau luot chay ma ba
 reset.status = awaiting_external, bo ket noi rollback VM 113 qua Proxmox roi goi
 `layer4_gate verify-reset`; bao cao doi reset.status thanh auto_verified / auto_failed. Neu cong
 tu choi vi awaiting_reset (luot truoc chua khoi phuc), bo ket noi khoi phuc mot lan roi chay lai.
+
+Khoi phuc chay ngam (LAYER4_RESET_IN_BACKGROUND=1, can LAYER4_AUTO_RESET=1): in bao cao ngay
+(reset.status = auto_background) de web hien ket qua, roi mot tien trinh con tach ra lam
+rollback + verify-reset. Tien trinh con giu khoa RESET_LOCK; luot ke tiep cho khoa nay truoc khi
+gui APK, nen khong bao gio chay mau moi khi sandbox chua sach. Neu khoi phuc ngam that bai,
+cong van o awaiting_reset va luot sau tu khoi phuc truoc (nhanh awaiting_reset o tren).
+Nhat ky cua tien trinh con: RESET_LOG.
 """
+import fcntl
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 
 try:
     from web import layer4_autoreset as autoreset
@@ -44,6 +53,46 @@ MIN_DURATION, MAX_DURATION = 10, 600
 GATE_EXTRA_S = {'monkey': 600 + 520, 'agent': 900 + 520, 'scripted': 900 + 520}
 TRANSFER_S = 240
 MAX_VERIFY_REPLY_BYTES = 256 * 1024
+RESET_LOCK = os.environ.get('LAYER4_RESET_LOCK', '/tmp/androwall_layer4_reset.lock')
+RESET_LOG = os.environ.get('LAYER4_RESET_LOG', '/tmp/androwall_layer4_reset.log')
+LOCK_POLL_S = 2
+
+
+def background_reset(environ=None):
+    environ = os.environ if environ is None else environ
+    return (autoreset.enabled(environ)
+            and str(environ.get('LAYER4_RESET_IN_BACKGROUND', '')).strip() == '1')
+
+
+def wait_reset_lock(timeout, sleep=time.sleep, clock=time.monotonic):
+    """Mo + khoa doc quyen RESET_LOCK (cho khoi phuc ngam cua luot truoc). Tra fd dang giu khoa."""
+    fd = os.open(RESET_LOCK, os.O_RDWR | os.O_CREAT, 0o600)
+    deadline = clock() + timeout
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            if clock() >= deadline:
+                os.close(fd)
+                fail(3, 'khoi phuc ngam cua luot truoc chua xong sau %d s' % timeout)
+            sleep(LOCK_POLL_S)
+
+
+def detach():
+    """Tach tien trinh: cha tra True (da xong, thoat), con tra False va thoi giu stdout/stderr
+    cua web (de subprocess.run ben web ket thuc ngay). Con van giu fd khoa ke thua."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if os.fork():
+        return True
+    os.setsid()
+    null = os.open(os.devnull, os.O_RDWR)
+    log = os.open(RESET_LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    os.dup2(null, 0)
+    os.dup2(log, 1)
+    os.dup2(log, 2)
+    return False
 
 
 def settings(environ=None):
@@ -103,6 +152,8 @@ def main(argv):
             '-o', 'StrictHostKeyChecking=yes', '-o', 'UserKnownHostsFile=' + KNOWN_HOSTS,
             '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15',
             '-o', 'ServerAliveCountMax=4', '-T', target]
+    if auto_cfg is not None and background_reset():
+        wait_reset_lock(autoreset.RESET_BUDGET_S + 60)
     report = run_gate(base, apk, sha256, duration, driver)
     if auto_cfg is not None:
         if report.get('status') == 'awaiting_reset':
@@ -113,6 +164,17 @@ def main(argv):
             else:
                 report['reset'] = {'status': 'auto_failed', 'auto': res}
         reset = report.get('reset')
+        if (isinstance(reset, dict) and reset.get('status') == 'awaiting_external'
+                and background_reset()):
+            sys.stdout.write(json.dumps(dict(report, reset=dict(reset, status='auto_background')),
+                                        ensure_ascii=True))
+            if detach():
+                return
+            res = autoreset.auto_reset(auto_cfg, verifier(base))
+            sys.stdout.write('%s rollback ngam %s: %s\n' % (
+                time.strftime('%Y-%m-%dT%H:%M:%S'), sha256[:16], json.dumps(res, ensure_ascii=True)))
+            sys.stdout.flush()
+            os._exit(0)
         if isinstance(reset, dict) and reset.get('status') == 'awaiting_external':
             res = autoreset.auto_reset(auto_cfg, verifier(base))
             report['reset'] = dict(reset, auto=res,

@@ -3,6 +3,7 @@ r"""Phuong an B: web tu rollback VM 113 qua Proxmox roi goi layer4_gate verify-r
 Chay: .\venv\Scripts\python.exe -m unittest tests.test_layer4_autoreset
 Khong goi Proxmox hay SSH that: API va subprocess.run deu la ban gia.
 """
+import contextlib
 import hashlib
 import io
 import json
@@ -157,7 +158,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
     def report(self, status="completed", **kw):
         return dict({"layer": 4, "status": status, "sha256": self.SHA}, **kw)
 
-    def call(self, runs, verifies, env=None, api_error=None, cfg_error=None):
+    def call(self, runs, verifies, env=None, api_error=None, cfg_error=None, patches=()):
         """runs: cac report cho moi phien 'run'; verifies: tra loi cho moi 'verify-reset'."""
         runs, verifies, log, apis = list(runs), list(verifies), [], []
 
@@ -189,13 +190,20 @@ class ConnectorAutoResetTests(unittest.TestCase):
                 mock.patch.object(conn.autoreset, "auto_reset", fake_auto_reset), \
                 mock.patch.object(conn.autoreset, "load_config", fake_load), \
                 mock.patch.dict(os.environ, dict(self.env, **(env or {})), clear=True), \
-                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err), \
+                mock.patch.object(conn, "RESET_LOCK", str(Path(self.tmp.name) / "reset.lock")), \
+                contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
             try:
                 conn.main([str(self.apk), self.SHA])
                 code = 0
             except SystemExit as e:
                 code = e.code
-        return code, (json.loads(out.getvalue()) if out.getvalue() else None), log, apis, err.getvalue()
+        text = out.getvalue()
+        rep = json.JSONDecoder().raw_decode(text)[0] if text else None
+        self.stdout_text = text
+        return code, rep, log, apis, err.getvalue()
 
     def test_run_then_rollback_and_verify(self):
         code, rep, log, apis, _ = self.call(
@@ -271,6 +279,60 @@ class ConnectorAutoResetTests(unittest.TestCase):
         self.assertEqual(conn.run_budget_s({"LAYER4_AUTO_RESET": "1"}), off)
 
 
+    BG = {"LAYER4_RESET_IN_BACKGROUND": "1"}
+
+    def test_background_parent_returns_report_before_rollback(self):
+        code, rep, log, apis, _ = self.call(
+            [self.report(reset={"status": "awaiting_external"})], [gate("verified")], env=self.BG,
+            patches=[mock.patch.object(conn, "detach", lambda: True)])
+        self.assertEqual(code, 0)
+        self.assertEqual(rep["reset"]["status"], "auto_background")
+        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey"])
+        self.assertEqual(apis, [])          # rollback khong chay o tien trinh cha
+
+    def test_background_child_rolls_back_and_verifies(self):
+        exits = []
+
+        def fake_exit(code):
+            exits.append(code)
+            raise SystemExit(code)
+        code, rep, log, apis, _ = self.call(
+            [self.report(reset={"status": "awaiting_external"})], [gate("verified")], env=self.BG,
+            patches=[mock.patch.object(conn, "detach", lambda: False),
+                     mock.patch.object(conn.os, "_exit", fake_exit)])
+        self.assertEqual(exits, [0])
+        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey",
+                                               "~/lab/layer4_gate verify-reset"])
+        self.assertEqual(len(apis), 1)
+        self.assertIn('"status": "verified"', self.stdout_text)
+        self.assertNotIn(SECRET, self.stdout_text)
+
+    def test_background_off_without_auto_reset(self):
+        self.assertFalse(conn.background_reset({"LAYER4_RESET_IN_BACKGROUND": "1"}))
+        self.assertTrue(conn.background_reset({"LAYER4_RESET_IN_BACKGROUND": "1",
+                                               "LAYER4_AUTO_RESET": "1"}))
+        self.assertFalse(conn.background_reset({"LAYER4_AUTO_RESET": "1"}))
+
+    def test_next_run_waits_for_background_reset_lock(self):
+        import fcntl
+        lock = Path(self.tmp.name) / "held.lock"
+        held = os.open(lock, os.O_RDWR | os.O_CREAT)
+        fcntl.flock(held, fcntl.LOCK_EX)
+        clock = Clock()
+        try:
+            with mock.patch.object(conn, "RESET_LOCK", str(lock)), \
+                    mock.patch.object(sys, "stderr", io.StringIO()):
+                with self.assertRaises(SystemExit) as cm:
+                    conn.wait_reset_lock(30, sleep=clock.sleep, clock=clock)
+            self.assertEqual(cm.exception.code, 3)
+            fcntl.flock(held, fcntl.LOCK_UN)
+            with mock.patch.object(conn, "RESET_LOCK", str(lock)):
+                fd = conn.wait_reset_lock(30, sleep=clock.sleep, clock=clock)
+            os.close(fd)
+        finally:
+            os.close(held)
+
+
 class JobsMessageTests(unittest.TestCase):
     def setUp(self):
         f = tempfile.NamedTemporaryFile(suffix=".apk", delete=False)
@@ -298,6 +360,12 @@ class JobsMessageTests(unittest.TestCase):
         out = self.run_with(reset={"status": "auto_verified", "auto": {"status": "verified"}})
         self.assertIn("kiểm chứng sạch", out["message"])
         self.assertEqual(out["report"]["reset"], "auto_verified")
+
+    def test_auto_background_note(self):
+        out = self.run_with(reset={"status": "auto_background"})
+        self.assertEqual(out["status"], "completed")
+        self.assertIn("chạy ngầm", out["message"])
+        self.assertEqual(out["report"]["reset"], "auto_background")
 
     def test_auto_failed_after_run(self):
         out = self.run_with(reset={"status": "auto_failed", "auto": {"status": "verify_failed",

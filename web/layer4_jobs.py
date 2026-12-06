@@ -59,6 +59,8 @@ AWAITING_RESET_NOTE = ("Sandbox đang chờ khôi phục (rollback VM 113 về c
                        "layer4_gate verify-reset) trước lượt kế tiếp.")
 # Tu khoi phuc (web/layer4_autoreset.py, LAYER4_AUTO_RESET=1).
 AUTO_RESET_OK_NOTE = "Sandbox đã tự rollback VM 113 về clean và kiểm chứng sạch (verify-reset)."
+AUTO_RESET_BACKGROUND_NOTE = ("VM 113 đang tự rollback về clean ở chế độ chạy ngầm; lượt quét kế "
+                              "tiếp sẽ tự chờ rollback và kiểm chứng sạch xong rồi mới chạy.")
 AUTO_RESET_FAILED_NOTE = ("Tự khôi phục sandbox thất bại ({reason}): cần rollback VM 113 thủ công "
                           "rồi chạy layer4_gate verify-reset.")
 
@@ -192,6 +194,8 @@ class Layer4Jobs:
         reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
         if reset.get("status") == "awaiting_external":
             message += " " + AWAITING_RESET_NOTE
+        elif reset.get("status") == "auto_background":
+            message += " " + AUTO_RESET_BACKGROUND_NOTE
         elif reset.get("status") == "auto_verified":
             message += " " + AUTO_RESET_OK_NOTE
         elif reset.get("status") == "auto_failed":

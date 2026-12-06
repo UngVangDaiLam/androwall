@@ -802,8 +802,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (state.report.driver === 'agent' && ag) {
                         const model = ag.model ? ` (${ag.model})` : '';
                         status.textContent += ` Bộ điều khiển: agent${model}, ${ag.step_count ?? 0} bước, ${ag.distinct_screens ?? 0} màn hình`;
-                        if (ag.stop_reason) status.textContent += `, dừng: ${ag.stop_reason}`;
-                        if (ag.checklist && ag.checklist.min_steps_met === false) status.textContent += ', chưa đủ số bước tối thiểu';
+                        if (ag.stop_reason === 'deadline') status.textContent += ', dừng do hết thời lượng';
+                        else if (ag.stop_reason) status.textContent += `, dừng: ${ag.stop_reason}`;
+                        if (ag.stop_reason !== 'deadline' && ag.checklist && ag.checklist.min_steps_met === false) status.textContent += ', chưa đủ số bước tối thiểu';
                         if (ag.error) status.textContent += `, lỗi: ${ag.error}`;
                         status.textContent += '.';
                     } else if (state.report.driver) {
