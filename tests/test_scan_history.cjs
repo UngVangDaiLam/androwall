@@ -8,7 +8,7 @@ const timeout=save({success:false,error:'Timeout',ai_result:{success:false,analy
 assert.equal(history.read(storage).length,1);assert.equal(timeout.id,pending.id);
 assert.equal(timeout.timestamp,pending.timestamp);assert.equal(timeout.filename,'bad.apk');
 assert.equal(timeout.http_status,504);assert.equal(timeout.error,'Timeout');
-assert.equal(history.label(timeout),'Quá thời gian');assert.deepEqual(Object.values(history.counts(timeout)),[0,0,0,0,0]);
+assert.equal(history.label(timeout),'Quá thời gian');assert.deepEqual(Object.values(history.counts(timeout)),[0,0,0,0,0,0,0,0,0]);
 const success=save({ai_result:{success:true,filename:'good.apk',class:'1',confidence:0,name:'Benign',analysis_status:'completed'}},'apk',{scanId:'scan2'});
 assert.equal(history.read(storage).length,2);assert.equal(history.counts(success)['1'],1);
 assert.equal(success.first_sample.confidence,0);
@@ -53,7 +53,7 @@ vm.runInContext(dashboard,dashContext);dashContext.window.refreshDash();
 assert.equal(dashElements['dash-total-scans'].innerText,5);
 assert.equal(dashElements['dash-total-samples'].innerText,7);
 assert.equal(dashElements['dash-detection-rate'].innerText,29);
-assert.deepEqual(Array.from(chartData[0]),[5,2,0,0,0]);
+assert.deepEqual(Array.from(chartData[0]),[5,2,0,0,0,0,0,0,0]);
 assert(chartData[1].includes(null)&&chartData[1].includes(0));
 for(const path of ['web/templates/scan.html','web/templates/dashboard.html','web/templates/history.html']){
     const source=fs.readFileSync(path,'utf8');for(const match of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(match[1]);

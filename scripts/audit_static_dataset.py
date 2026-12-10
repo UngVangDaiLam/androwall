@@ -16,7 +16,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-CLASSES = {'Benign', 'Adware', 'Banking', 'SMS', 'Riskware'}
+from scanner.classes import CLASSES as _CLASS_LIST
+CLASSES = set(_CLASS_LIST)
 
 
 def read_rows(paths, fields):

@@ -29,7 +29,12 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLASSES = ["Adware", "Banking", "Benign", "Riskware", "SMS"]
+sys.path.insert(0, ROOT)
+from scanner.classes import CLASSES as _ALL_CLASSES  # noqa: E402
+
+# Thu tu alphabet (= LabelEncoder). main() thu hep ve cac lop CO cot p_<lop> trong OOF,
+# de doc duoc ca OOF cu 5 lop lan OOF moi 9 lop.
+CLASSES = sorted(_ALL_CLASSES)
 PREFIX = {"L1": "p_", "L4": "l4_p_"}
 EPS = 1e-4
 
@@ -96,6 +101,9 @@ def main():
     for c in ("sha256", "package_name", "label"):
         if c not in df.columns:
             sys.exit("OOF thieu cot %s" % c)
+    CLASSES[:] = [c for c in sorted(_ALL_CLASSES) if "p_" + c in df.columns]
+    if "Benign" not in CLASSES or len(CLASSES) < 2:
+        sys.exit("OOF khong co cot p_<lop> hop le (can it nhat p_Benign va 1 nhom)")
     cols = meta_columns(df, layers)
     if df[cols].isna().any().any():
         sys.exit("Co o NaN trong diem tang - tang vang mat phai tach to hop rieng, khong dien 0")

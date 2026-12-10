@@ -39,6 +39,8 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 # Kho da doi ten (ThreatIntel-Andro-Dataset -> AndroTruth-Dataset), nhanh mac dinh la main.
 REPO = "bhpiamnothing/AndroTruth-Dataset"
 RAW_BASE = "https://raw.githubusercontent.com/%s/main/" % REPO
@@ -46,21 +48,32 @@ CSV_URL = RAW_BASE + "AndroTruth.csv"
 TREE_URL = "https://api.github.com/repos/%s/git/trees/main" % REPO
 API_URL = "https://mb-api.abuse.ch/api/v1/"
 PASSWORD = b"infected"
-CLASSES = ("Banking", "SMS", "Adware", "Riskware")
+from scanner.classes import MALWARE_GROUPS
+CLASSES = tuple(MALWARE_GROUPS)
 MANIFEST_FIELDS = ["sha256", "nhom", "signature", "tags", "nguoi_dang", "ngay", "nguon_nhan"]
 LOG_FIELDS = ["sha256", "lop", "ho", "nhom_androtruth", "ngay", "trang_thai", "ghi_chu"]
 MAX_BYTES = 100 * 1024 * 1024
 
 
 def map_category(category):
+    """Nhom Kaspersky cua AndroTruth -> 8 nhom cua AndroWall (scanner/classes.py).
+
+    Mot mau co the mang nhieu nhom; uu tien nhom cu the/nguy hiem hon:
+    Banker > Ransom > SMS > Backdoor > Spy/PSW > Dropper/Downloader > Adware/Clicker > RiskTool.
+    'Trojan' chung chung, FakeAV, Proxy khong du can cu -> None (khong dung de train).
+    """
     parts = {p.strip() for p in (category or "").split(";") if p.strip()}
-    if "Trojan-Banker" in parts:
-        return "Banking"
-    if "Trojan-SMS" in parts:
-        return "SMS"
-    if parts & {"Adware", "Trojan-Clicker"}:
-        return "Adware"
-    return "Riskware" if parts else None
+    for keys, group in (({"Trojan-Banker"}, "Banking"),
+                        ({"Trojan-Ransom"}, "Ransomware"),
+                        ({"Trojan-SMS"}, "SMS"),
+                        ({"Backdoor"}, "RAT"),
+                        ({"Trojan-Spy", "Trojan-PSW"}, "Spyware"),
+                        ({"Trojan-Dropper", "Trojan-Downloader"}, "Dropper"),
+                        ({"Adware", "Trojan-Clicker"}, "Adware"),
+                        ({"RiskTool"}, "Riskware")):
+        if parts & keys:
+            return group
+    return None
 
 
 def norm_date(value):
@@ -352,6 +365,8 @@ def main(argv=None):
     ap.add_argument("--csv", help="AndroTruth.csv da tai (mac dinh tai tu GitHub)")
     ap.add_argument("--per-class", type=int, default=40)
     ap.add_argument("--max-per-family", type=int, default=5)
+    ap.add_argument("--groups", help="chi lay cac nhom nay, cach nhau dau phay "
+                                     "(vd Spyware,RAT,Dropper,Ransomware); mac dinh ca 8 nhom")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--hashes", help="tep danh sach SHA256 can lay (moi dong mot hash, hoac CSV co cot "
                                      "sha256) thay cho ke hoach tu chon; vd mau co nhan Tang 3")
@@ -359,6 +374,10 @@ def main(argv=None):
     ap.add_argument("--manifest", default="malware_manifest.csv")
     ap.add_argument("--log", default=str(Path("dataset") / "raw_apk" / "androtruth_log.csv"))
     a = ap.parse_args(argv)
+    groups = [g.strip() for g in (a.groups or "").split(",") if g.strip()]
+    bad = [g for g in groups if g not in CLASSES]
+    if bad:
+        ap.error("--groups khong hop le: %s (chon trong %s)" % (bad, ", ".join(CLASSES)))
 
     rows = load_androtruth(a.csv)
     print("AndroTruth: %d mau; theo lop %s" % (len(rows), dict(Counter(r["lop"] for r in rows))))
@@ -379,6 +398,8 @@ def main(argv=None):
         chosen = pick_hashes(rows, read_hashes(a.hashes), exclude=have)
     else:
         chosen = plan(rows, a.per_class, a.max_per_family, a.seed, exclude=have)
+    if groups:
+        chosen = {cls: lst for cls, lst in chosen.items() if cls in groups}
     for cls, lst in chosen.items():
         years = Counter(r["ngay"][:4] for r in lst)
         print("  %-8s %3d mau, %2d ho, nam %s" % (cls, len(lst), len({r['ho'].lower() for r in lst}),

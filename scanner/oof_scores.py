@@ -30,7 +30,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from scanner.group_split import development_folds, prepare_plan, write_plan
 from scanner.model_config import xgb_parameters
-CLASSES = ["Adware", "Banking", "Benign", "Riskware", "SMS"]  # source groups, legacy multiclass order
+from scanner.classes import CLASSES as _CLASS_LIST
+CLASSES = sorted(_CLASS_LIST)  # thu tu alphabet = thu tu LabelEncoder
 
 # Shared candidate configuration; this does not replace deployed multiclass weights.
 XGB_PARAMS = xgb_parameters('binary')
@@ -106,7 +107,7 @@ def main():
     if miss:
         sys.exit("CSV thieu cot: %s" % miss[:8])
 
-    # 1) chi giu 5 lop cua mo hinh Tang 1
+    # 1) chi giu cac lop cua mo hinh Tang 1 (scanner/classes.py)
     keep = df["label"].isin(CLASSES)
     if (~keep).any():
         print("Phat hien %d mau co nhan nguon khong hop le: %s" %

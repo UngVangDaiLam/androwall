@@ -1,6 +1,6 @@
 # Tầng 5 — Bộ trọng tài xác nhận chéo theo họ bằng chứng
 
-Cập nhật: 11/11/2026. Người làm: Lâm. Dựng trên nhánh `gop-an-20261111` (commit `c628aef`).
+Cập nhật: 11/11/2026; ngưỡng hiệu chỉnh và số thật bổ sung 10/12/2026. Người làm: Lâm. Dựng trên nhánh `gop-an-20261111` (commit `c628aef`).
 
 ## 0. Quan hệ với phần Tầng 5 đã có
 
@@ -40,7 +40,18 @@ bằng chứng) được dùng như **cận dưới**; APK bị làm méo manife
 
 ## 2. Ngưỡng
 
-- Mặc định (đề xuất, chưa hiệu chỉnh): A 0,60 / 0,85; B 0,50 / 0,75; C 0,50 / 0,75.
+- Mặc định (đề xuất, chỉ dùng khi thiếu file ngưỡng): A 0,60 / 0,85; B 0,50 / 0,75; C 0,50 / 0,75.
+- **Đã hiệu chỉnh (10/12/2026, tái lập đúng bản 11/11)** trên 70 mẫu sạch F-Droid, ghi ở
+  `models/arbiter_thresholds.json`:
+
+  | Họ | Ngưỡng yếu (≤ 5% sạch vượt) | Ngưỡng mạnh (≤ 1%) | Báo động giả trong mẫu | Phát hiện trong mẫu (chỉ tham khảo) |
+  |---|---|---|---|---|
+  | A | 0,3651 (KTC95% 0,293–0,796) | 0,7958 (0,336–0,796) | 3/70 · 0/70 | 97,1% · 89,9% |
+  | B | 0,1925 (0,161–0,256) | 0,2559 (0,170–0,256) | 3/70 · 0/70 | 34,8% · 30,4% |
+  | C | 0,50 (đề xuất) | 0,75 (đề xuất) | chưa có mẫu | — |
+
+  70 mẫu sạch quá ít cho mức 1%: ngưỡng mạnh nằm ngay trên điểm sạch cao nhất, khoảng tin cậy rất
+  rộng. Đây là ngưỡng dùng khi chạy; số đánh giá ở mục 4a dùng ngưỡng chọn lại trên từng fold train.
 - Hiệu chỉnh: `scanner/calibrate_arbiter.py` chọn ngưỡng **chỉ từ điểm của mẫu sạch**: ngưỡng yếu
   là ngưỡng nhỏ nhất để không quá 5% mẫu sạch vượt, ngưỡng mạnh 1%. Ghi
   `models/arbiter_thresholds.json`; trọng tài tự đọc file này, giao diện ghi rõ đã hiệu chỉnh
@@ -94,6 +105,53 @@ Chạy theo thứ tự (PowerShell, ở gốc repo):
 Chống ảo tưởng: ngưỡng và mô hình học chỉ chọn trên fold train; chia fold theo nhóm package;
 điểm họ A là out-of-fold; luôn in số mẫu thật từng lớp.
 
+## 4a. Kết quả thật (10/12/2026, n = 139)
+
+Dữ liệu: 139 APK (Benign 70 F-Droid; Adware 15, Banking 19, Riskware 22, SMS 13), 136 nhóm package;
+điểm họ A là out-of-fold của Tầng 1 (`dataset/processed/oof_layer1.csv`), họ B từ
+`family_b_scores.csv` (59 mẫu bị cắt bằng chứng, dùng làm cận dưới); họ C: 0 mẫu. CV nhóm 5 fold
+× 5 lần lặp, ngưỡng chọn trên fold train (mục tiêu báo động giả 5% / 1%), đo trên fold test.
+Số TP/FP/FN/TN là trung bình mỗi lần lặp. Chạy lại `eval_fusion.py` ngày 10/12 cho kết quả
+giống hệt bản 11/11.
+
+| Cách kết hợp | Accuracy | Precision | Recall | F1 | Báo động giả | AUC | TP | FP | FN | TN |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tầng 1 đơn lẻ (họ A) | 0,945 | 0,961 | 0,928 | 0,944 | 3,7% | 0,997 | 64,0 | 2,6 | 5,0 | 67,4 |
+| Tầng 2+3 đơn lẻ (họ B) | 0,650 | 0,893 | 0,336 | 0,488 | 4,0% | 0,732 | 23,2 | 2,8 | 45,8 | 67,2 |
+| **HOẶC** (một họ vượt ngưỡng yếu) | 0,931 | 0,923 | 0,939 | 0,931 | 7,7% | — | 64,8 | 5,4 | 4,2 | 64,6 |
+| **VÀ** (cả hai họ vượt) | 0,665 | 1,000 | 0,325 | 0,490 | 0,0% | — | 22,4 | 0,0 | 46,6 | 70,0 |
+| **Bỏ phiếu đa số** | 0,665 | 1,000 | 0,325 | 0,490 | 0,0% | — | 22,4 | 0,0 | 46,6 | 70,0 |
+| Cộng điểm có giới hạn theo họ | 0,820 | 0,955 | 0,670 | 0,787 | 3,1% | 0,983 | 46,2 | 2,2 | 22,8 | 67,8 |
+| Bỏ phiếu có trọng số A 0,45/B 0,10 (baseline) | 0,950 | 0,970 | 0,928 | 0,948 | 2,9% | 0,997 | 64,0 | 2,0 | 5,0 | 68,0 |
+| **Xác nhận chéo**: chỉ Nguy hiểm | 0,665 | 1,000 | 0,325 | 0,490 | 0,0% | — | 22,4 | 0,0 | 46,6 | 70,0 |
+| **Xác nhận chéo**: từ Đáng ngờ | 0,937 | 0,955 | 0,916 | 0,935 | 4,3% | 0,953 | 63,2 | 3,0 | 5,8 | 67,0 |
+| **Xác nhận chéo**: từ Cần lưu ý | 0,931 | 0,923 | 0,939 | 0,931 | 7,7% | — | 64,8 | 5,4 | 4,2 | 64,6 |
+| Xác nhận chéo từ Đáng ngờ, bỏ họ A | 0,647 | 0,925 | 0,316 | 0,471 | 2,6% | — | 21,8 | 1,8 | 47,2 | 68,2 |
+| Xác nhận chéo từ Đáng ngờ, bỏ họ B | 0,942 | 0,981 | 0,901 | 0,940 | 1,7% | — | 62,2 | 1,2 | 6,8 | 68,8 |
+| Logistic Regression học trên điểm họ | 0,957 | 0,970 | 0,942 | 0,956 | 2,9% | 0,996 | 65,0 | 2,0 | 4,0 | 68,0 |
+| LightGBM học trên điểm họ | 0,941 | 0,939 | 0,942 | 0,941 | 6,0% | 0,983 | 65,0 | 4,2 | 4,0 | 65,8 |
+
+Đọc bảng:
+
+- Với hai họ, VÀ = bỏ phiếu đa số = "Nguy hiểm" (cần ≥ 2 họ đồng ý) và HOẶC = "từ Cần lưu ý";
+  các dòng trùng số là đúng về định nghĩa, không phải lỗi. Khác biệt sẽ chỉ xuất hiện khi có họ C.
+- Họ B yếu (recall 0,34) nên mọi cách đòi B xác nhận (VÀ, đa số, Nguy hiểm) mất 2/3 mã độc.
+  Bỏ họ B thì xác nhận chéo có báo động giả thấp nhất (1,7%) — **trên dữ liệu này họ B chưa đóng
+  góp**, chỉ thêm báo động giả.
+- Hai họ sai gần như độc lập (phi = 0,012; Yule Q = 0,05; cả hai cùng sai 3/139 mẫu), nên xác nhận
+  chéo có cơ sở về nguyên tắc, nhưng cần họ thứ hai mạnh hơn (hoặc họ C) mới có lợi thật.
+- Phân bố mức (lần lặp đầu): 22/70 mẫu sạch ra "Chưa đủ bằng chứng" do họ B bị cắt, không có mẫu
+  sạch nào ra Nguy hiểm.
+
+Kiểm tra bổ sung (cùng ngày):
+
+- Xáo trộn nhãn (`--permute`): Logistic AUC 0,482, LightGBM 0,557 → không thấy rò rỉ.
+- Giữ riêng từng lớp mã độc (`--split family`): recall xác nhận chéo từ Đáng ngờ trên lớp chưa thấy
+  — Adware 1,000; Banking 0,737; Riskware 1,000; SMS 0,923 (Tầng 1 đơn lẻ: 0,933 / 0,842 / 1,000 / 1,000).
+
+Giới hạn: 139 mẫu, 5 lớp cũ, sạch chỉ F-Droid, nhãn theo nguồn. Số này minh họa phương pháp, cần
+chạy lại khi có model 9 lớp và tập sạch Google Play/AndroZoo (≥ 100 mẫu sạch để ngưỡng 1% có nghĩa).
+
 ## 5. Tệp
 
 | Tệp | Vai trò |
@@ -113,8 +171,7 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
 
 ## 6. Chưa làm được và giới hạn
 
-- **Con số thật chưa có.** Mọi script đã chạy thử trên bảng điểm giả lập; kết quả thật phải chạy
-  trên tập mẫu của nhóm. Không dùng số giả lập trong báo cáo.
+- **Số thật đã có cho n = 139** (mục 4a); chưa có cho model 9 lớp và tập sạch mới.
 - **Tập sạch chỉ từ F-Droid**: ngưỡng hiệu chỉnh trên đó có thể không đúng với app Google Play.
   File ngưỡng ghi rõ nguồn; cần hiệu chỉnh lại khi có AndroZoo.
 - **139 mẫu (Benign 70, độc 69), nhãn trùng nguồn tải, chưa có ngày**: chia theo thời gian chưa

@@ -1,0 +1,67 @@
+{
+  "calibrated": true,
+  "thresholds": {
+    "A": [
+      0.3651,
+      0.7958
+    ],
+    "B": [
+      0.1925,
+      0.2559
+    ]
+  },
+  "meta": {
+    "created": "2026-11-11T13:37:26",
+    "target_fpr_weak": 0.05,
+    "target_fpr_strong": 0.01,
+    "n_samples": 139,
+    "n_benign": 70,
+    "n_malicious": 69,
+    "benign_source": "F-Droid (chua co Google Play/AndroZoo)",
+    "families": {
+      "A": {
+        "weak": 0.3651,
+        "strong": 0.7958,
+        "n_benign": 70,
+        "n_malicious": 69,
+        "ci95_weak": [
+          0.2926972508430481,
+          0.7958296239376068
+        ],
+        "ci95_strong": [
+          0.33631050586700445,
+          0.7958296239376069
+        ],
+        "fpr_weak": 0.04285714285714286,
+        "fpr_strong": 0.0,
+        "detect_weak_in_sample": 0.9710144927536232,
+        "detect_strong_in_sample": 0.8985507246376812,
+        "notes": [
+          "so mau sach (70) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat"
+        ]
+      },
+      "B": {
+        "weak": 0.1925,
+        "strong": 0.2559,
+        "n_benign": 70,
+        "n_malicious": 69,
+        "ci95_weak": [
+          0.1614,
+          0.2559
+        ],
+        "ci95_strong": [
+          0.16950000000000004,
+          0.25590000000000007
+        ],
+        "fpr_weak": 0.04285714285714286,
+        "fpr_strong": 0.0,
+        "detect_weak_in_sample": 0.34782608695652173,
+        "detect_strong_in_sample": 0.30434782608695654,
+        "notes": [
+          "so mau sach (70) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat"
+        ]
+      }
+    },
+    "score_a": "1 - p_Benign, diem out-of-fold cua Tang 1"
+  }
+}

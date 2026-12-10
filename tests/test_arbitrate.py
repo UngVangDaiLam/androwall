@@ -17,7 +17,7 @@ except Exception:
 
 
 def l1_res(benign_pct, top="Banking"):
-    rest = (100.0 - benign_pct) / 4
+    rest = (100.0 - benign_pct) / (len(m.CLASSES) - 1)
     p = {c: rest for c in m.CLASSES if c != m.BENIGN}
     p[m.BENIGN] = benign_pct
     return {"success": True, "analysis_incomplete": False, "manifest_tampered": 0,

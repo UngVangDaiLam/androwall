@@ -127,10 +127,11 @@ Chưa QA trực quan do công cụ Chrome không đọc được trạng thái. 
 | 2 | API loader/reflection/crypto/Base64/native, YARA, payload, entropy, tên ngắn, bằng chứng | Đánh giá APK thực của một số kỹ thuật còn rất ít mẫu; không giải mã/ngữ nghĩa native toàn diện |
 | 3 | Nguồn nhạy cảm và sink IP cùng chữ ký hàm, ContentResolver có URI; bằng chứng có offset | Chưa có gold APK thực dương phù hợp; không chứng minh luồng dữ liệu liên hàm hoặc qua reflection |
 | 4 | `web/layer4_jobs.py`, SSH connector, queue và kiểm hash báo cáo | Chưa xác nhận vận hành sandbox/khôi phục snapshot thực tế trong phiên demo của máy này |
-| 5 | Họ A/B/C, gộp capability, `arbiter`, weighted vote `tang5`, công cụ hiệu chỉnh/so sánh | Chưa có file ngưỡng hiệu chỉnh tại máy này; họ C thiếu; còn cần chọn kết luận chính trên UI và kiểm chứng dữ liệu thực |
+| 5 | Họ A/B/C, gộp capability, `arbiter`, weighted vote `tang5`, công cụ hiệu chỉnh/so sánh | Ngưỡng A/B đã hiệu chỉnh trên 70 sạch F-Droid và có bảng so sánh thật n = 139 (`docs/TANG_5.md` mục 4a); họ C thiếu; còn cần chọn kết luận chính trên UI và chạy lại với model 9 lớp |
 
-Ngưỡng trong mã là đề xuất nếu `models/arbiter_thresholds.json` vắng mặt. File
-này hiện **không tồn tại**. LightGBM hiện **chưa cài**; đây là phần đối chứng tùy
+Ngưỡng trong mã là đề xuất nếu `models/arbiter_thresholds.json` vắng mặt. 10/12:
+file đã có tại máy này (A 0,3651/0,7958; B 0,1925/0,2559) nhưng phải được commit
+thì bản web trên VM mới dùng. LightGBM hiện **chưa cài**; đây là phần đối chứng tùy
 chọn, không tự suy ra toàn pipeline không chạy được.
 
 ## Bằng chứng kiểm tra đã có

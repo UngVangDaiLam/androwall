@@ -54,13 +54,18 @@ SENSITIVE_PERMISSIONS = {
     "REQUEST_INSTALL_PACKAGES", "PACKAGE_USAGE_STATS",
 }
 
-# Ma lop '1'..'5' giu nguyen de tuong thich frontend (scan.html: getRecommendation, recs)
+# Ma lop '1'..'9' de tuong thich frontend (scan.html: getRecommendation, recs; scan_history.js)
 MALWARE_INFO = {
     "Benign":   {"class": "1", "name": "Benign (An toàn)",   "icon": "🟢", "color": "success", "risk_level": "Thấp"},
     "Adware":   {"class": "2", "name": "Adware (Quảng cáo)", "icon": "📢", "color": "warning", "risk_level": "Trung bình"},
     "Banking":  {"class": "3", "name": "Banking Malware",    "icon": "🏦", "color": "danger",  "risk_level": "Rất cao"},
     "SMS":      {"class": "4", "name": "SMS Malware",        "icon": "💬", "color": "danger",  "risk_level": "Rất cao"},
     "Riskware": {"class": "5", "name": "Riskware",           "icon": "⚠️", "color": "warning", "risk_level": "Cao"},
+    # 4 nhom them 05/12/2026 (scanner/classes.py). Chi xuat hien khi model duoc train lai 9 lop.
+    "Spyware":    {"class": "6", "name": "Spyware (Gián điệp)",       "icon": "🕵️", "color": "danger", "risk_level": "Rất cao"},
+    "RAT":        {"class": "7", "name": "RAT / Backdoor",            "icon": "🎮", "color": "danger", "risk_level": "Rất cao"},
+    "Dropper":    {"class": "8", "name": "Dropper / Loader",          "icon": "📦", "color": "danger", "risk_level": "Rất cao"},
+    "Ransomware": {"class": "9", "name": "Ransomware (Tống tiền)",    "icon": "🔒", "color": "danger", "risk_level": "Rất cao"},
 }
 INCOMPLETE_INFO = {"class": None, "name": UNKNOWN_LABEL, "icon": "❓",
                    "color": "secondary", "risk_level": UNKNOWN_LABEL}

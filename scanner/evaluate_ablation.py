@@ -63,7 +63,7 @@ def load(oof_path, l2l3_path):
 def layer_inputs(row):
     """Tra dict cac tang dang du lieu cua meta_arbiter (None = vang)."""
     l1 = {"analysis_incomplete": False, "manifest_tampered": 0, "zip_tampered": 0,
-          "probabilities": {c: 100.0 * float(row["p_" + c]) for c in m.CLASSES}}
+          "probabilities": {c: 100.0 * float(row["p_" + c]) for c in m.CLASSES if "p_" + c in row}}
     obf = nn(row["obfuscated_class_ratio"])
     l2 = None if obf is None else {"available": True, "obfuscation_score": obf, "evidence": []}
     return {"L1": l1, "L2": l2, "L3": nn(row["rule_score"]), "L4": None}
@@ -146,7 +146,7 @@ def bootstrap(y, d, s, seed, B):
 
 def per_class(df, dec):
     n_c, ok_c, unk_c = [], [], []
-    for c in m.CLASSES:
+    for c in [c for c in m.CLASSES if (df["label"].values == c).any()]:
         idx = np.where(df["label"].values == c)[0]
         decided = [i for i in idx if dec[i] is not None]
         truth = BEN if c == m.BENIGN else MAL
@@ -216,7 +216,7 @@ def era_method(oof_path):
 def build_notes(df, oof_path, l2l3_path, out_path, seed, boot, sens):
     """Noi dung ablation_notes: ten file nguon/dich lay tu tham so thuc te (--oof, --l2l3, --out)."""
     vc = df["label"].value_counts()
-    cls_n = ", ".join("%s=%d" % (c, vc.get(c, 0)) for c in m.CLASSES)
+    cls_n = ", ".join("%s=%d" % (c, vc.get(c, 0)) for c in m.CLASSES if c in vc)
     oof_name = os.path.basename(oof_path)
     oof_stem = os.path.splitext(oof_name)[0]
     l23_name = os.path.basename(l2l3_path)
@@ -312,7 +312,7 @@ def main():
         w.writerows(rows)
 
     vc = df["label"].value_counts()
-    cls_n = ", ".join("%s=%d" % (c, vc.get(c, 0)) for c in m.CLASSES)
+    cls_n = ", ".join("%s=%d" % (c, vc.get(c, 0)) for c in m.CLASSES if c in vc)
     notes = build_notes(df, a.oof, a.l2l3, a.out, a.seed, a.boot, a.sens)
     with open(a.notes, "w", encoding="utf-8") as f:
         f.write(notes)

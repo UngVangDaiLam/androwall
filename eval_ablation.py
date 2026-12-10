@@ -6,7 +6,7 @@ from sklearn.utils.class_weight import compute_sample_weight
 from xgboost import XGBClassifier
 from scanner.static_features import FEATURE_SCHEMA
 
-CLASSES = ["Benign", "Adware", "Banking", "SMS", "Riskware"]
+from scanner.classes import CLASSES
 df = pd.read_csv("dataset/processed/static_features.csv")
 df = df[df[[c for c in FEATURE_SCHEMA if c.startswith("opcode__")]].sum(axis=1) > 0]
 df = df[df.label.isin(CLASSES)]

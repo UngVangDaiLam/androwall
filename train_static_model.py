@@ -41,7 +41,7 @@ from scanner.model_config import xgb_parameters
 from scanner.binary_metrics import metrics as binary_metrics, recall_constrained_threshold
 
 # Source groups retained for audit; the binary target is derived separately.
-CLASSES = ["Benign", "Adware", "Banking", "SMS", "Riskware"]
+from scanner.classes import CLASSES, MALWARE_GROUPS
 # Cot van duoc extract_features() trich nhung KHONG dua vao model.
 EXCLUDE_FEATURES = ["min_sdk", "target_sdk"]
 MODEL_FEATURES = [c for c in FEATURE_SCHEMA if c not in EXCLUDE_FEATURES]
@@ -196,8 +196,8 @@ def main():
                   'classes': le.classes_.tolist(), 'split': summary,
                   'model_parameters': xgb_parameters(args.task), 'threshold': threshold,
                   'missing_source_groups': plan['missing_source_classes'],
-                  'source_label_mapping': {'Benign': 'Benign', 'Adware': 'Malware', 'Banking': 'Malware',
-                                           'SMS': 'Malware', 'Riskware': 'Malware (operational source-positive; not proof of malicious intent)'},
+                  'source_label_mapping': {'Benign': 'Benign', **{g: 'Malware' for g in MALWARE_GROUPS},
+                                           'Riskware': 'Malware (operational source-positive; not proof of malicious intent)'},
                   'development_oof_metrics': development_result,
                   'label_limitations': 'Source labels, F-Droid source bias; not adjudicated real-world accuracy',
                   'deployed': False}

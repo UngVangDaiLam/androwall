@@ -62,18 +62,28 @@ class GroupSplitTests(unittest.TestCase):
             plan = prepare_plan(df, ['opcode__return'], path, task='binary')
             self.assertEqual(set(plan['targets']), {'Benign', 'Malware'})
             self.assertEqual(plan['missing_classes'], [])
-            self.assertEqual(plan['missing_source_classes'], ['Banking', 'Riskware', 'SMS'])
+            self.assertEqual(plan['missing_source_classes'],
+                             ['Banking', 'Dropper', 'RAT', 'Ransomware', 'Riskware', 'SMS', 'Spyware'])
             self.assertFalse(plan['diagnostic_only'])
 
-    def test_five_class_plan_can_be_prepared_without_fitting(self):
+    def test_nine_class_plan_can_be_prepared_without_fitting(self):
+        from scanner.classes import CLASSES
         with tempfile.TemporaryDirectory() as temporary:
-            df, path = self.fixture(temporary, classes=('Adware', 'Banking', 'Benign', 'Riskware', 'SMS'))
+            df, path = self.fixture(temporary, classes=tuple(CLASSES))
             plan = prepare_plan(df, ['opcode__return'], path)
             self.assertFalse(plan['diagnostic_only'])
             self.assertEqual(plan['missing_classes'], [])
             for train, validation in plan['folds']:
-                self.assertEqual(df.iloc[plan['development'][train]]['label'].nunique(), 5)
-                self.assertEqual(df.iloc[plan['development'][validation]]['label'].nunique(), 5)
+                self.assertEqual(df.iloc[plan['development'][train]]['label'].nunique(), 9)
+                self.assertEqual(df.iloc[plan['development'][validation]]['label'].nunique(), 9)
+
+    def test_old_five_class_data_is_blocked_for_multiclass_but_allowed_for_binary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            df, path = self.fixture(temporary, classes=('Adware', 'Banking', 'Benign', 'Riskware', 'SMS'))
+            with self.assertRaisesRegex(ValueError, 'missing: Dropper, RAT, Ransomware, Spyware'):
+                prepare_plan(df, ['opcode__return'], path)
+            self.assertEqual(set(prepare_plan(df, ['opcode__return'], path, task='binary')['targets']),
+                             {'Benign', 'Malware'})
 
     def test_binding_rejects_tamper_partial_duplicates_and_stale_features(self):
         with tempfile.TemporaryDirectory() as temporary:

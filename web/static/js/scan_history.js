@@ -1,7 +1,7 @@
 /* Browser-local history of attempts; a failed attempt is not a classification. */
 (function(root){
     'use strict';
-    const KEY='malware_scan_history', classes=['1','2','3','4','5'];
+    const KEY='malware_scan_history', classes=['1','2','3','4','5','6','7','8','9'];
     const labels={running:'Chờ kết quả',completed:'Hoàn tất',partial:'Hoàn tất một phần',timeout:'Quá thời gian',
         rejected:'Tệp bị từ chối',unavailable:'Không khả dụng',interrupted:'Bị gián đoạn',failed:'Thất bại'};
     function read(storage=root.localStorage){try{const value=JSON.parse(storage.getItem(KEY)||'[]');return Array.isArray(value)?value.filter(v=>v&&typeof v==='object'):[];}catch(_){return [];}}

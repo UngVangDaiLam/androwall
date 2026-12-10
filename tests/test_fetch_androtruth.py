@@ -81,8 +81,15 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(fa.map_category("Trojan-SMS;Trojan-Clicker"), "SMS")
         self.assertEqual(fa.map_category("Adware;Trojan-Clicker"), "Adware")
         self.assertEqual(fa.map_category("Trojan-Clicker"), "Adware")
-        for c in ("RiskTool", "Trojan-Spy", "Backdoor;Trojan-Spy", "Trojan", "Trojan-Ransom"):
-            self.assertEqual(fa.map_category(c), "Riskware", c)
+        self.assertEqual(fa.map_category("RiskTool"), "Riskware")
+        self.assertEqual(fa.map_category("Trojan-Spy"), "Spyware")
+        self.assertEqual(fa.map_category("Trojan-PSW"), "Spyware")
+        self.assertEqual(fa.map_category("Backdoor;Trojan-Spy"), "RAT")
+        self.assertEqual(fa.map_category("Trojan-Ransom"), "Ransomware")
+        self.assertEqual(fa.map_category("Trojan-Dropper"), "Dropper")
+        self.assertEqual(fa.map_category("Trojan-Downloader;Adware"), "Dropper")
+        for c in ("Trojan", "Trojan-FakeAV", "Trojan-Proxy"):
+            self.assertIsNone(fa.map_category(c), c)
         self.assertIsNone(fa.map_category(""))
         self.assertIsNone(fa.map_category(None))
 
@@ -98,7 +105,7 @@ class MappingTests(unittest.TestCase):
             hs = {k: hashlib.sha256(k.encode()).hexdigest() for k in "abcde"}
             p.write_text(CSV_TEXT.format(**hs), encoding="utf-8")
             rows = fa.load_androtruth(p)
-        self.assertEqual([r["lop"] for r in rows], ["Banking", "SMS", "Adware", "Riskware"])
+        self.assertEqual([r["lop"] for r in rows], ["Banking", "SMS", "Adware", "RAT"])
         self.assertEqual(rows[1]["ngay"], "2020-12-31")
 
 

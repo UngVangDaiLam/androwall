@@ -6,9 +6,10 @@ khoa theo TEN lop, KHONG theo vi tri). Dau vao L4 = dict {ten lop: xac suat 0-1}
 import math
 import numbers
 import os
+import sys
 
-CLASSES =["Benign", "Adware", "Banking", "SMS", "Riskware"]  # chi de kiem tra tap ten lop
-BENIGN = "Benign"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scanner.classes import BENIGN, CLASSES  # noqa: E402  (Benign + 8 nhom; chi de kiem tra ten lop)
 UNKNOWN = "Không xác định"
 WEIGHTS = {"L1": 0.45, "L4": 0.45, "L2": 0.05, "L3": 0.05}  # trong so tay
 # arbitrate(): CHI doi L2 -> 0 (xem docstring arbitrate). Cac trong so/nguong khac giu nguyen.
@@ -36,8 +37,10 @@ def _as_number(name, x):
 
 def _norm(name, probs, scale=1.0):
     """Kiem tra tap ten lop + tong = 1, doi ve thang 0-1. Sai -> bao loi, khong tu sua."""
-    if set(probs) != set(CLASSES):
-        raise ValueError("%s: tap lop %s khac %s" % (name, sorted(probs), sorted(CLASSES)))
+    # Tap lop do model quyet dinh (model cu 5 lop hoac model moi 9 lop): chi yeu cau co
+    # Benign va moi ten lop nam trong scanner/classes.py.
+    if BENIGN not in probs or not set(probs) <= set(CLASSES) or len(probs) < 2:
+        raise ValueError("%s: tap lop %s khong hop le (cho phep %s)" % (name, sorted(probs), sorted(CLASSES)))
     p = {k: float(v) / scale for k, v in probs.items()}
     s = sum(p.values())
     if abs(s - 1.0) > 0.02:
@@ -122,8 +125,9 @@ def weighted_vote(layers, weights=WEIGHTS):
     # Tang vang mat -> bo ra, chuan hoa lai trong so (KHONG dien 0)
     w = {l["name"]: weights[l["name"]] for l in av}
     tw = sum(w[l["name"]] for l in voters)
-    cp = {c: sum(w[l["name"]] * l["probs"][c] for l in voters) / tw
-          for c in CLASSES}
+    present = [c for c in CLASSES if any(c in l["probs"] for l in voters)]
+    cp = {c: sum(w[l["name"]] * l["probs"].get(c, 0.0) for l in voters) / tw
+          for c in present}
     p_mal = 1 - cp[BENIGN]
     # tang trong so 0 van nam trong layers_present/evidence nhung khong vao phep tinh
     # (tranh chia cho 0 khi chi con tang trong so 0)
@@ -134,7 +138,7 @@ def weighted_vote(layers, weights=WEIGHTS):
         p_mal = (1 - aw) * p_mal + aw * r
     out["p_malicious"], out["class_probs"] = round(p_mal, 4), cp
     if p_mal >= T_MAL:
-        mal = {c: cp[c] for c in CLASSES if c != BENIGN}
+        mal = {c: cp[c] for c in present if c != BENIGN}
         out["label"] = max(mal, key=mal.get)
         out["confidence"] = round(p_mal, 4)
         out["risk_level"] = "Cao" if p_mal >= T_HIGH else "Trung bình"

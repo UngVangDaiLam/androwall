@@ -8,7 +8,9 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
-CLASSES = {'Adware', 'Banking', 'Benign', 'Riskware', 'SMS'}
+from scanner.classes import CLASSES as _CLASS_LIST
+
+CLASSES = set(_CLASS_LIST)
 
 
 def target_labels(df, task='multiclass'):

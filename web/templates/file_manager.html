@@ -197,7 +197,7 @@ function formatResult(data, type) {
 
         let statsHtml = '';
         if (data.statistics) {
-            const classNames = {'1': '🟢 Benign', '2': '📢 Adware', '3': '🏦 Banking', '4': '💬 SMS', '5': '⚠️ Riskware'};
+            const classNames = {'1': '🟢 Benign', '2': '📢 Adware', '3': '🏦 Banking', '4': '💬 SMS', '5': '⚠️ Riskware', '6': '🕵️ Spyware', '7': '🎮 RAT', '8': '📦 Dropper', '9': '🔒 Ransomware'};
             for (const [key, value] of Object.entries(data.statistics)) {
                 statsHtml += `<tr><td>${classNames[key] || key}</td><td class="text-center">${value.count}</td><td class="text-end">${value.percentage}%</td></tr>`;
             }
