@@ -59,6 +59,8 @@ CAPABILITIES = {
     "audio_capture": FAMILY_C,
     "component_disable": FAMILY_C,        # tat thanh phan KHONG phai launcher: trung tinh, trong so 0
     "webview_js_bridge": FAMILY_C,        # hooks.js v0.4: WebView.addJavascriptInterface (trong so thap)
+    # run_sample.py v0.5: mau hanh xu khac khi co/khong Frida (hoac chi nghi o luot co Frida)
+    "anti_analysis_evasion": FAMILY_C,
 }
 
 RULE_TO_CAPABILITY = {

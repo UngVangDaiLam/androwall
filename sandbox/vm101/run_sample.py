@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""AndroWall Layer 4 - dynamic runner v0.4 (Monkey / agent / scripted + fixed Frida hooks
+"""AndroWall Layer 4 - dynamic runner v0.5 (Monkey / agent / scripted + fixed Frida hooks
 + YARA on files the app drops at run time + isolation check and snapshot reset).
 
 Usage:
-  ~/lab-venv/bin/python ~/lab/run_sample.py APK --benign [--duration 60] [--driver monkey]
+  ~/lab-venv/bin/python ~/lab/run_sample.py APK --benign [--duration 60] [--driver monkey] [--no-frida]
   --driver monkey   : random input (v0.1 behaviour, the default)
   --driver scripted : sandbox/agent.py with a fixed script (--script, default ~/lab/agent_script.json)
   --driver agent    : sandbox/agent.py with an OpenAI-style model (--llm or env L4_LLM_URL,
@@ -35,6 +35,16 @@ Reset (v0.4), two modes:
     Definite failure (canary still there, extra package, egress open, unreadable flag) ->
     ~/lab/.sandbox_dirty. Device not reachable / not measurable -> flag kept, retry later.
 
+Anti-Frida (v0.5):
+  --no-frida : frida-server is stopped and its port forward removed; the app is launched
+               without any hook. Observed: process liveness, sockets owned by the app uid
+               (/proc/net/tcp*, udp*), logcat and dropped files (same YARA scan).
+  Both modes run the same observer, so a run with Frida and one without can be compared
+  (scanner/layer4_compare.py). With Frida, report["anti_analysis"] lists signals that the
+  sample noticed it: app not launched / frida session ended / process gone early /
+  frida-related lines in logcat. These are SUSPICIONS; a crash looks the same. Only a
+  second run without Frida that behaves differently counts as evidence.
+
 Order of one run (tests/test_run_sample.py checks it):
   [isolation check] -> install (-g only for monkey) -> snapshot BEFORE (installed, not yet opened)
   -> frida (spawn gating) -> launch -> driver -> stop frida -> logcat -> parse hook log
@@ -54,6 +64,7 @@ import secrets
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 LAB = os.environ.get('L4_LAB') or os.path.expanduser('~/lab')
@@ -64,7 +75,7 @@ HOOKS = os.path.join(LAB, 'hooks.js')
 RULES = os.path.join(LAB, 'rules', 'layer2.yar')
 DEVICE = os.environ.get('L4_DEVICE', '10.10.10.106:5555')
 FRIDA_SERVER = '/data/local/tmp/frida-server'
-VERSION = '0.4'
+VERSION = '0.5'
 DRIVERS = ('monkey', 'agent', 'scripted')
 DIRTY_FLAG_NAME = '.sandbox_dirty'
 NEEDS_RESET_NAME = '.needs_reset'
@@ -84,6 +95,22 @@ AGENT_FRIDA_MARGIN_S = 240
 COLLECT_BUDGET_S = 150
 MAX_EVENTS = 2000
 MAX_SCRIPT_REPLIES = 200
+# Observer (v0.5): one adb call every OBS_INTERVAL_S while the driver runs.
+OBS_INTERVAL_S = 3
+OBS_MAX_SAMPLES = 400
+OBS_MAX_ENDPOINTS = 50
+NET_MARK = '@@NET'
+TCP_STATES = {'01': 'ESTABLISHED', '02': 'SYN_SENT', '03': 'SYN_RECV', '04': 'FIN_WAIT1',
+              '05': 'FIN_WAIT2', '06': 'TIME_WAIT', '07': 'CLOSE', '08': 'CLOSE_WAIT',
+              '09': 'LAST_ACK', '0A': 'LISTEN', '0B': 'CLOSING'}
+# Frida CLI lines when the target dies under it.
+FRIDA_ENDED_RE = re.compile(r'Process terminated|Process crashed|Target process terminated|'
+                            r'Failed to (?:spawn|attach)', re.I)
+# Words anti-Frida code typically logs or names (threads gum-js-loop / gmain / linjector).
+ANTI_LOG_RE = re.compile(r'\b(?:frida|gum-js-loop|gmain|linjector|re\.frida|frida-agent|'
+                         r'frida-gadget|27042|xposed|substrate)\b', re.I)
+# A process gone before this share of the driver time = 'process_gone_early'.
+EARLY_GONE_SHARE = 0.5
 
 
 def sh(cmd, timeout=60):
@@ -120,8 +147,9 @@ def packages():
     return set(l.strip()[8:] for l in out.splitlines() if l.startswith('package:'))
 
 
-def prepare_device():
-    """Root adb + frida-server. Returns None when ready, else a short reason."""
+def prepare_device(frida=True):
+    """Root adb + frida-server (or, frida=False, frida-server stopped and its port forward
+    removed). Returns None when ready, else a short reason."""
     sh(['adb', 'connect', DEVICE])
     rc, out = adb('shell', 'id')
     if 'uid=0' not in out:
@@ -131,6 +159,15 @@ def prepare_device():
         rc, out = adb('shell', 'id')
     if 'uid=0' not in out:
         return 'no root adb shell on %s: %s' % (DEVICE, out.strip()[-200:])
+    if not frida:
+        adb('forward', '--remove', 'tcp:27042')
+        for _ in range(3):
+            rc, out = adb('shell', 'pidof frida-server')
+            if not out.strip():
+                return None
+            adb('shell', 'pkill -9 -f frida-server; killall -9 frida-server')
+            time.sleep(1)
+        return 'frida-server still running; a run without Frida is not possible'
     rc, out = adb('shell', 'pidof frida-server')
     if not out.strip():
         adb('shell', FRIDA_SERVER + ' -D')
@@ -460,6 +497,167 @@ def run_agent(dev, pkg, model, a, out_dir):
     return summary
 
 
+# --- observer without Frida (v0.5) ---
+
+def _hex_ip(h):
+    """Address of /proc/net/{tcp,udp}[6] (little-endian 32-bit words) -> text, or None."""
+    try:
+        raw = bytes.fromhex(h)
+    except ValueError:
+        return None
+    if len(raw) not in (4, 16):
+        return None
+    raw = b''.join(raw[i:i + 4][::-1] for i in range(0, len(raw), 4))
+    ip = ipaddress.ip_address(raw)
+    if getattr(ip, 'ipv4_mapped', None):
+        ip = ip.ipv4_mapped
+    return str(ip)
+
+
+def parse_net(text, uid):
+    """[(proto, remote_ip, port, state)] of sockets owned by uid with a real remote peer."""
+    found, proto = set(), None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith(NET_MARK):
+            proto = line[len(NET_MARK):].strip()[:5] or None
+            continue
+        parts = line.split()
+        if proto is None or len(parts) < 8 or not parts[0].endswith(':') or parts[7] != str(uid):
+            continue
+        rem = parts[2].split(':')
+        if len(rem) != 2:
+            continue
+        ip = _hex_ip(rem[0])
+        try:
+            port = int(rem[1], 16)
+        except ValueError:
+            continue
+        if not ip or port == 0:
+            continue
+        addr = ipaddress.ip_address(ip)
+        if addr.is_unspecified or addr.is_loopback:
+            continue
+        state = TCP_STATES.get(parts[3].upper(), parts[3][:4]) if proto.startswith('tcp') else 'UDP'
+        found.add((proto, ip, port, state))
+    return sorted(found)
+
+
+def app_uid(pkg):
+    """Linux uid of the installed package (pkg is validated by PACKAGE_RE), or None."""
+    rc, out = adb('shell', 'stat -c %%u /data/data/%s' % pkg, timeout=30)
+    out = out.strip()
+    return int(out) if out.isdigit() else None
+
+
+class Observer:
+    """Polls the app process and its sockets while the driver runs. Same in both modes, so a
+    run with Frida and one without are comparable. Never raises."""
+
+    def __init__(self, pkg, uid, interval=None):
+        self.pkg, self.uid = pkg, uid
+        self.interval = OBS_INTERVAL_S if interval is None else interval
+        self.samples, self.alive, self.first_gone = 0, 0, None
+        self.seen_alive = False
+        self.pids = set()
+        self.endpoints = {}
+        self.t0 = None
+        self._stop = threading.Event()
+        self._thread = None
+
+    def sample(self):
+        cmd = 'pidof %s; for f in tcp tcp6 udp udp6; do echo %s $f; cat /proc/net/$f 2>/dev/null; done' % (
+            self.pkg, NET_MARK)
+        try:
+            rc, out = adb('shell', cmd, timeout=20)
+        except Exception:
+            return
+        head = out.split(NET_MARK, 1)[0].strip()
+        alive = bool(head) and all(tok.isdigit() for tok in head.split())
+        self.samples += 1
+        t = round(time.monotonic() - self.t0, 1)
+        if alive:
+            self.alive += 1
+            self.seen_alive = True
+            if len(self.pids) < 20:
+                self.pids.update(head.split())
+        elif self.seen_alive and self.first_gone is None:
+            self.first_gone = t
+        if self.uid is not None and NET_MARK in out:
+            for proto, ip, port, state in parse_net(out, self.uid):
+                key = '%s %s:%d' % (proto, ip, port)
+                if key not in self.endpoints and len(self.endpoints) < OBS_MAX_ENDPOINTS:
+                    self.endpoints[key] = {'proto': proto, 'ip': ip, 'port': port,
+                                           'state': state, 'first_s': t}
+
+    def _loop(self):
+        while self.samples < OBS_MAX_SAMPLES:
+            self.sample()
+            if self._stop.wait(self.interval):
+                break
+
+    def start(self):
+        self.t0 = time.monotonic()
+        self._thread = threading.Thread(target=self._loop, daemon=True, name='l4-observer')
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=30)
+        self.sample()                      # last state, after the driver ended
+        return self.summary()
+
+    def summary(self):
+        return {'uid': self.uid, 'samples': self.samples, 'alive_samples': self.alive,
+                'alive_ratio': round(self.alive / self.samples, 3) if self.samples else None,
+                'first_gone_s': self.first_gone, 'interval_s': self.interval,
+                'pids': sorted(self.pids, key=int)[:20],
+                'net_endpoints': list(self.endpoints.values())}
+
+
+def app_log_lines(logcat_text, pids, pkg):
+    """Logcat lines written by the app: by pid (threadtime format: date time PID TID ...),
+    else lines naming the package. SELinux denials (avc:) are never counted: frida-server
+    itself causes many of them."""
+    pids = set(str(p) for p in (pids or ()))
+    out = []
+    for line in (logcat_text or '').splitlines():
+        if 'avc:' in line:
+            continue
+        parts = line.split(None, 3)
+        if pids:
+            if len(parts) >= 3 and parts[2] in pids:
+                out.append(line)
+        elif pkg and pkg in line:
+            out.append(line)
+    return out
+
+
+def anti_analysis(frida_on, launched, raw_text, logcat_text, observed, driver_s, pkg=None):
+    """Signals that the sample noticed Frida. Only computed for runs WITH Frida; suspicion,
+    not proof (a crash looks the same). Lines are cut and limited."""
+    if not frida_on:
+        return {'checked': False, 'suspected': False, 'signals': []}
+    signals = []
+    if not launched:
+        signals.append('not_launched')
+    ended = [l.strip()[:200] for l in raw_text.splitlines() if FRIDA_ENDED_RE.search(l)]
+    if ended:
+        signals.append('frida_session_ended')
+    gone = (observed or {}).get('first_gone_s')
+    if gone is not None and gone < max(5.0, driver_s * EARLY_GONE_SHARE):
+        signals.append('process_gone_early')
+    app_lines = app_log_lines(logcat_text, (observed or {}).get('pids'), pkg)
+    hits = [l.strip()[:200] for l in app_lines if ANTI_LOG_RE.search(l)]
+    if hits:
+        signals.append('frida_words_in_logcat')
+    return {'checked': True, 'suspected': bool(signals), 'signals': signals,
+            'frida_lines': ended[:5], 'logcat_hits': len(hits), 'logcat_samples': hits[:5],
+            'first_gone_s': gone}
+
+
 def take_snapshot(dev, pkg):
     from sandbox import dropped_files as dfm
     try:
@@ -565,6 +763,8 @@ def main(argv=None):
     ap.add_argument('--package', default=None)
     ap.add_argument('--seed', type=int, default=42)
     ap.add_argument('--keep', action='store_true', help='do not uninstall afterwards')
+    ap.add_argument('--no-frida', action='store_true',
+                    help='stop frida-server and run without hooks (for samples that detect Frida)')
     ap.add_argument('--self-test', action='store_true',
                     help='no APK: check Android egress, run the snapshot reset, check egress again; '
                          'print JSON; exit 0 only if unknown samples would be allowed')
@@ -593,13 +793,15 @@ def main(argv=None):
     out_dir = os.path.join(LAB, 'reports', '%s_%s_%d' % (
         sha[:16], time.strftime('%Y%m%d_%H%M%S'), os.getpid()))
     os.makedirs(out_dir)
+    frida_on = not a.no_frida
     report = {'layer': 4, 'version': VERSION, 'evidence_family': 'dynamic_behavior',
-              'driver': a.driver, 'sha256': sha, 'apk': os.path.basename(a.apk),
+              'driver': a.driver, 'frida_mode': 'on' if frida_on else 'off', 'sha256': sha, 'apk': os.path.basename(a.apk),
               'benign_flag': a.benign, 'duration_s': a.duration, 'seed': a.seed,
               'host_start': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'status': 'error',
               'dynamic_available': 0, 'hooks_ready': False, 'events': [], 'event_count': 0,
               'truncated': False, 'dropped_files': [], 'dropped_scan': None,
               'agent_trace': None, 'monkey': None, 'isolation': None, 'reset': None,
+              'observed': None, 'anti_analysis': None,
               'host_default_route': has_default_route(),
               'yara_rules_sha256': file_sha256(RULES), 'limitations': []}
     # touched: the APK may be on the device -> finish() must reset (when configured)
@@ -674,7 +876,7 @@ def main(argv=None):
         except (OSError, ValueError) as exc:
             finish('driver_unavailable', '%s driver not usable: %s' % (a.driver, type(exc).__name__))
 
-    err = prepare_device()
+    err = prepare_device(frida=frida_on)
     if err:
         finish('device_unavailable', err)
     if probes:
@@ -728,19 +930,25 @@ def main(argv=None):
     raw_path = os.path.join(out_dir, 'frida_raw.log')
     env = dict(os.environ, PYTHONUNBUFFERED='1')
     frida_t = a.duration + (15 if a.driver == 'monkey' else AGENT_FRIDA_MARGIN_S)
-    report['frida_timeout_s'] = frida_t
+    report['frida_timeout_s'] = frida_t if frida_on else None
     launched = True
+    fr = None
+    observer = Observer(pkg, app_uid(pkg))
+    t_driver = time.monotonic()
     with open(raw_path, 'w') as raw:
-        fr = subprocess.Popen([FRIDA, '-R', '-W', pkg, '-q', '-t', str(frida_t),
-                               '-l', HOOKS], stdout=raw, stderr=subprocess.STDOUT, env=env)
-        time.sleep(6)
+        if frida_on:
+            fr = subprocess.Popen([FRIDA, '-R', '-W', pkg, '-q', '-t', str(frida_t),
+                                   '-l', HOOKS], stdout=raw, stderr=subprocess.STDOUT, env=env)
+            time.sleep(6)
         adb('shell', 'monkey', '-p', pkg, '-c', 'android.intent.category.LAUNCHER', '1')
+        observer.start()
         time.sleep(5)
         rc, out = adb('shell', 'pidof', pkg)
         if not out.strip():
             launched = False
-            fr.kill()
-            fr.wait()
+            if fr is not None:
+                fr.kill()
+                fr.wait()
         elif a.driver == 'monkey':
             count = max(10, a.duration * 1000 // 400)
             rc, out = adb('shell', 'monkey', '-p', pkg, '--throttle', '400', '--pct-syskeys', '0',
@@ -754,25 +962,33 @@ def main(argv=None):
             if injected is None or injected < count:
                 report['limitations'].append('Monkey injected %s of %d planned events (cut by the '
                                              'time limit or aborted)' % (injected, count))
-            try:
-                fr.wait(timeout=a.duration + 60)
-            except subprocess.TimeoutExpired:
-                fr.kill()
-                fr.wait()
-                report['limitations'].append('frida did not exit by itself; killed')
+            report['observed'] = observer.stop()
+            if fr is not None:
+                try:
+                    fr.wait(timeout=a.duration + 60)
+                except subprocess.TimeoutExpired:
+                    fr.kill()
+                    fr.wait()
+                    report['limitations'].append('frida did not exit by itself; killed')
         else:
             report['agent_trace'] = run_agent(dev, pkg, model, a, out_dir)
             time.sleep(3)                  # let the last hook events reach the log
-            if not stop_frida(fr):
+            report['observed'] = observer.stop()
+            if fr is not None and not stop_frida(fr):
                 report['limitations'].append('frida did not stop on SIGINT; killed')
+        if report['observed'] is None:
+            report['observed'] = observer.stop()
+    driver_s = time.monotonic() - t_driver
 
-    if launched:
-        rc, out = adb('logcat', '-d', timeout=60)
-        with open(os.path.join(out_dir, 'logcat.txt'), 'w') as f:
-            f.write(out)
+    rc, out = adb('logcat', '-d', timeout=60)      # also when not launched: why it died
+    logcat_text = out
+    with open(os.path.join(out_dir, 'logcat.txt'), 'w') as f:
+        f.write(out)
     with open(raw_path, errors='replace') as f:
         raw_text = f.read()
     hooked, skipped, events, ready = parse_log(raw_text)
+    report['anti_analysis'] = anti_analysis(frida_on, launched, raw_text, logcat_text,
+                                            report['observed'], max(driver_s, float(a.duration)), pkg)
 
     # Uninstalling deletes /data/data/<pkg>: AFTER snapshot + collect first, always.
     if not a.keep:
@@ -789,17 +1005,26 @@ def main(argv=None):
                    'hooks_ready': ready, 'event_count': len(events),
                    'capability_counts': counts, 'events': events[:MAX_EVENTS],
                    'truncated': len(events) > MAX_EVENTS})
+    if report['anti_analysis'].get('suspected'):
+        report['limitations'].append('the sample may have detected Frida (%s); rerun with '
+                                     '--no-frida and compare' % ', '.join(report['anti_analysis']['signals']))
     if not launched:
         finish('not_launched', 'no process after launcher intent (no launcher '
                'activity, or crash at start)')
     if a.driver == 'monkey':
-        report['limitations'].append('Monkey random input; Java-level hooks only; '
-                                     'native code and direct syscalls are not observed')
+        report['limitations'].append('Monkey random input; '
+                                     + ('Java-level hooks only; ' if frida_on else '')
+                                     + 'native code and direct syscalls are not observed')
     else:
-        report['limitations'].append('%s driver: fixed action set, fake data only; Java-level '
-                                     'hooks only; native code and direct syscalls are not '
-                                     'observed' % a.driver)
-    if not ready or not hooked:
+        report['limitations'].append('%s driver: fixed action set, fake data only; %snative code '
+                                     'and direct syscalls are not observed'
+                                     % (a.driver, 'Java-level hooks only; ' if frida_on else ''))
+    if not frida_on:
+        report['limitations'].append(
+            'run WITHOUT Frida: no API hooks; only process liveness, sockets of the app uid, '
+            'logcat and dropped files were observed. The frida-server binary stays on the '
+            'device disk (stopped)')
+    elif not ready or not hooked:
         finish('hooks_failed', 'hooks did not report READY; see frida_raw.log')
     report['dynamic_available'] = 1
     for k in sorted(counts):

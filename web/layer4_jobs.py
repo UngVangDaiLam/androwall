@@ -164,7 +164,13 @@ class Layer4Jobs:
             raise Layer4ReportError("Bộ kết nối trả báo cáo Tầng 4 không hợp lệ.")
         if report.get("sha256") != sha256:
             raise Layer4ReportError("SHA256 của báo cáo Tầng 4 không khớp với APK.")
-        if report.get("status") != "completed":
+        # Luot co Frida that bai/khong hook duoc nhung luot chay lai KHONG Frida hoan tat
+        # (bo ket noi, LAYER4_FRIDA_FALLBACK=1): dung ket qua luot 2.
+        second = report.get("no_frida_run")
+        second_ok = (isinstance(second, dict) and second.get("layer") == 4
+                     and second.get("sha256") == sha256 and second.get("status") == "completed"
+                     and second.get("dynamic_available") == 1)
+        if report.get("status") != "completed" and not second_ok:
             status = report.get("status")
             reset = report.get("reset")
             if (status == "awaiting_reset" and isinstance(reset, dict)
@@ -175,8 +181,12 @@ class Layer4Jobs:
             if status in REPORT_STATUS_MESSAGES:
                 raise Layer4ReportError(f"{REPORT_STATUS_MESSAGES[status]} ({status})")
             raise Layer4ReportError("Sandbox không hoàn tất lượt chạy.")
-        if report.get("dynamic_available") != 1 or report.get("hooks_ready") is not True:
+        frida_on = str(report.get("frida_mode") or "on") == "on"
+        if report.get("status") == "completed" and frida_on and not second_ok and (
+                report.get("dynamic_available") != 1 or report.get("hooks_ready") is not True):
             raise Layer4ReportError("Báo cáo Tầng 4 thiếu xác nhận hook sẵn sàng.")
+        if report.get("status") == "completed" and not frida_on and report.get("dynamic_available") != 1:
+            raise Layer4ReportError("Báo cáo Tầng 4 (không Frida) thiếu dữ liệu động.")
 
         events = report.get("events")
         event_count = report.get("event_count")
@@ -191,6 +201,12 @@ class Layer4Jobs:
         from scanner.dynamic_features import score_family_c
         family_c = score_family_c(report)
         message = "Đã hoàn tất phân tích động."
+        if family_c.get("evasion") == "observed":
+            message += " Mẫu hành xử khác khi có Frida (né phân tích); đã dùng thêm lượt chạy không Frida."
+        elif family_c.get("evasion") == "suspected":
+            message += " Nghi mẫu phát hiện Frida; kết quả lượt có Frida có thể không đầy đủ."
+        elif not frida_on:
+            message += " Lượt chạy không dùng Frida (chỉ quan sát tiến trình, kết nối, log, tệp thả ra)."
         reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
         if reset.get("status") == "awaiting_external":
             message += " " + AWAITING_RESET_NOTE
@@ -206,6 +222,10 @@ class Layer4Jobs:
             "family_c": family_c,
             "report": {
                 "driver": str(report.get("driver") or "")[:40],
+                "frida_mode": "on" if frida_on else "off",
+                "anti_analysis": _anti_summary(report.get("anti_analysis")),
+                "no_frida_run": _second_summary(second),
+                "observed": _observed_summary(report.get("observed")),
                 "isolation": str((report.get("isolation") or {}).get("status") or "")[:20],
                 "reset": str((report.get("reset") or {}).get("status") or "")[:20],
                 "agent": _agent_summary(report.get("agent_trace")),
@@ -256,6 +276,34 @@ def rearbitrate_callback(result):
             out['tang5'] = t
         return out
     return on_complete
+
+
+def _anti_summary(aa):
+    if not isinstance(aa, dict):
+        return None
+    return {"suspected": aa.get("suspected") is True,
+            "signals": [str(x)[:40] for x in (aa.get("signals") or [])][:6],
+            "logcat_hits": aa.get("logcat_hits") if type(aa.get("logcat_hits")) is int else None}
+
+
+def _observed_summary(obs):
+    if not isinstance(obs, dict):
+        return None
+    eps = obs.get("net_endpoints") if isinstance(obs.get("net_endpoints"), list) else []
+    return {"alive_ratio": obs.get("alive_ratio") if isinstance(obs.get("alive_ratio"), (int, float)) else None,
+            "first_gone_s": obs.get("first_gone_s") if isinstance(obs.get("first_gone_s"), (int, float)) else None,
+            "net_endpoints": ["%s %s:%s" % (str(e.get("proto", ""))[:5], str(e.get("ip", ""))[:45],
+                                            str(e.get("port", ""))[:5]) for e in eps[:10] if isinstance(e, dict)]}
+
+
+def _second_summary(second):
+    if not isinstance(second, dict):
+        return None
+    return {"status": str(second.get("status") or "")[:30],
+            "reason": str(second.get("reason") or "")[:200] or None,
+            "observed": _observed_summary(second.get("observed")),
+            "dropped_files": len(second.get("dropped_files") or []) if isinstance(
+                second.get("dropped_files"), list) else 0}
 
 
 def _agent_summary(trace):

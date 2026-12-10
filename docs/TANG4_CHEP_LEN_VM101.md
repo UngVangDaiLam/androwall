@@ -1,5 +1,8 @@
 # Tầng 4 — đưa bản v0.3 lên VM 101 (Lâm tự làm)
 
+> **Cập nhật 10/12 — v0.5 (mẫu phát hiện Frida + chạy hàng loạt).** `run_sample.py` và `layer4_gate` lên
+> v0.5; SHA256 mới, cách chép và cách chạy nằm trong `docs/TANG4_NE_FRIDA_VA_HANG_LOAT_20261210.md`.
+
 > **Cập nhật 24/11 — v0.4, phương án A (khôi phục bên ngoài + kiểm lại).** VM 101 **không** nói chuyện với
 > Proxmox, nên `L4_RESET_COMMAND` để trống: sau mỗi mẫu lạ, Lâm Rollback VM 113 bằng tay rồi chạy
 > `layer4_gate verify-reset`. Xem **mục 11**. Các mục 1–10 bên dưới giữ nguyên làm lịch sử v0.3.

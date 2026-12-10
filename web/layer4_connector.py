@@ -28,6 +28,14 @@ rollback + verify-reset. Tien trinh con giu khoa RESET_LOCK; luot ke tiep cho kh
 gui APK, nen khong bao gio chay mau moi khi sandbox chua sach. Neu khoi phuc ngam that bai,
 cong van o awaiting_reset va luot sau tu khoi phuc truoc (nhanh awaiting_reset o tren).
 Nhat ky cua tien trinh con: RESET_LOG.
+
+Mau phat hien Frida (cong v0.5):
+    LAYER4_FRIDA=off            chay KHONG Frida ngay tu dau (`layer4_gate run <s> <driver> nofrida`)
+    LAYER4_FRIDA_FALLBACK=1     (can LAYER4_AUTO_RESET=1) neu luot co Frida bao anti_analysis.suspected
+                                -> khoi phuc sach (dong bo) -> chay lai cung mau KHONG Frida;
+                                bao cao luot 2 nam trong report["no_frida_run"], viec khoi phuc con lai
+                                la cua luot 2 (report["reset"]); reset cua luot 1 o "first_run_reset".
+Moi luot van qua kiem cach ly + khoi phuc cua bo chay; khong luot nao chay tren may chua sach.
 """
 import fcntl
 import json
@@ -107,6 +115,16 @@ def settings(environ=None):
     return int(duration), driver
 
 
+def frida_settings(environ=None):
+    """(frida_on, fallback) tu LAYER4_FRIDA / LAYER4_FRIDA_FALLBACK; ValueError neu sai."""
+    environ = os.environ if environ is None else environ
+    mode = str(environ.get('LAYER4_FRIDA', 'on')).strip().lower() or 'on'
+    if mode not in ('on', 'off'):
+        raise ValueError('LAYER4_FRIDA phai la on | off')
+    fallback = str(environ.get('LAYER4_FRIDA_FALLBACK', '')).strip() == '1'
+    return mode == 'on', fallback and mode == 'on' and autoreset.enabled(environ)
+
+
 def run_budget_s(environ=None):
     """Han chot cua MOT phien SSH 'run'."""
     duration, driver = settings(environ)
@@ -114,9 +132,17 @@ def run_budget_s(environ=None):
 
 
 def budget_s(environ=None):
-    """Han chot cua ca bo ket noi: luot chay + toi da 2 vong tu khoi phuc (truoc va sau)."""
+    """Han chot cua ca bo ket noi: luot chay + toi da 2 vong tu khoi phuc (truoc va sau);
+    co chay lai khong Frida: them 1 luot chay + 1 vong khoi phuc giua hai luot."""
     extra = 2 * autoreset.RESET_BUDGET_S if autoreset.enabled(environ) else 0
-    return run_budget_s(environ) + extra
+    total = run_budget_s(environ) + extra
+    try:
+        fallback = frida_settings(environ)[1]
+    except ValueError:
+        fallback = False
+    if fallback:
+        total += run_budget_s(environ) + autoreset.RESET_BUDGET_S
+    return total
 
 
 def fail(code, message):
@@ -135,6 +161,7 @@ def main(argv):
         fail(2, 'LAYER4_SSH_TARGET phai co dang user@host')
     try:
         duration, driver = settings()
+        frida_on, fallback = frida_settings()
     except ValueError as exc:
         fail(2, str(exc))
     for path in (KEY, KNOWN_HOSTS, apk):
@@ -154,15 +181,17 @@ def main(argv):
             '-o', 'ServerAliveCountMax=4', '-T', target]
     if auto_cfg is not None and background_reset():
         wait_reset_lock(autoreset.RESET_BUDGET_S + 60)
-    report = run_gate(base, apk, sha256, duration, driver)
+    report = run_gate(base, apk, sha256, duration, driver, frida_on)
     if auto_cfg is not None:
         if report.get('status') == 'awaiting_reset':
             res = autoreset.auto_reset(auto_cfg, verifier(base))
             if res['status'] == 'verified':
-                report = run_gate(base, apk, sha256, duration, driver)
+                report = run_gate(base, apk, sha256, duration, driver, frida_on)
                 report['auto_pre_reset'] = res
             else:
                 report['reset'] = {'status': 'auto_failed', 'auto': res}
+        if fallback:
+            report = frida_fallback(base, apk, sha256, duration, driver, report, auto_cfg)
         reset = report.get('reset')
         if (isinstance(reset, dict) and reset.get('status') == 'awaiting_external'
                 and background_reset()):
@@ -183,11 +212,40 @@ def main(argv):
     sys.stdout.flush()
 
 
-def run_gate(base, apk, sha256, duration, driver):
+def frida_fallback(base, apk, sha256, duration, driver, report, auto_cfg):
+    """Luot co Frida nghi bi phat hien -> khoi phuc sach roi chay lai KHONG Frida.
+    Loi o luot 2 khong lam mat bao cao luot 1 (ghi vao no_frida_run.status)."""
+    aa = report.get('anti_analysis') if isinstance(report.get('anti_analysis'), dict) else {}
+    if not aa.get('suspected') or report.get('frida_mode', 'on') != 'on':
+        return report
+    reset = report.get('reset') if isinstance(report.get('reset'), dict) else None
+    if reset is not None and reset.get('status') == 'awaiting_external':
+        res = autoreset.auto_reset(auto_cfg, verifier(base))
+        report['reset'] = dict(reset, auto=res,
+                               status='auto_verified' if res['status'] == 'verified' else 'auto_failed')
+        if res['status'] != 'verified':
+            report['no_frida_run'] = {'status': 'skipped', 'reason': 'khoi phuc sau luot co Frida that bai'}
+            return report
+    try:
+        second = run_gate(base, apk, sha256, duration, driver, False)
+    except SystemExit as exc:
+        report['no_frida_run'] = {'status': 'skipped', 'reason': 'luot khong Frida loi (ma %s)' % exc.code}
+        return report
+    if second.get('status') == 'awaiting_reset':
+        report['no_frida_run'] = {'status': 'skipped', 'reason': 'sandbox chua sach cho luot khong Frida'}
+        return report
+    report['first_run_reset'] = report.get('reset')
+    report['reset'] = second.get('reset')        # viec khoi phuc con lai la cua luot 2
+    report['no_frida_run'] = second
+    return report
+
+
+def run_gate(base, apk, sha256, duration, driver, frida=True):
     """Mot phien 'run': APK qua stdin, tra report cua bo chay (hoac fail())."""
+    request = '%s run %d %s' % (GATE, duration, driver) + ('' if frida else ' nofrida')
     with open(apk, 'rb') as src:
         try:
-            p = subprocess.run(base + ['%s run %d %s' % (GATE, duration, driver)], stdin=src,
+            p = subprocess.run(base + [request], stdin=src,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=run_budget_s())
         except subprocess.TimeoutExpired:
             fail(4, 'het han chot %d s cho phien SSH' % run_budget_s())

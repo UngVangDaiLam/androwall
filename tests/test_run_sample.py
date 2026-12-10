@@ -59,6 +59,10 @@ class World:
         self.dropper = False
         self.canaries = set()             # tep moc trong /data/local/tmp (v0.4)
         self.canary_ok = True
+        # v0.5: frida-server dang chay?; frida_stuck = khong tat duoc; net/logcat cho bo quan sat
+        self.frida_running, self.frida_stuck = True, False
+        self.net_lines = ""
+        self.logcat_out = "logcat"
 
     def rollback(self):
         """Rollback VM Android ve snapshot sach (lam tay tren Proxmox)."""
@@ -109,7 +113,20 @@ class World:
         if args == ["shell", "id"]:
             return 0, "uid=0(root)" if self.root else "uid=2000(shell)"
         if args == ["shell", "pidof frida-server"]:
-            return 0, "77"
+            return 0, "77" if self.frida_running else ""
+        if len(args) == 2 and args[0] == "shell" and "pkill -9 -f frida-server" in args[1]:
+            self.log.append(("frida_server_kill",))
+            self.frida_running = self.frida_stuck
+            return 0, ""
+        if len(args) == 2 and args[0] == "shell" and args[1].startswith("/data/local/tmp/frida-server"):
+            self.frida_running = True
+            return 0, ""
+        if len(args) == 2 and args[0] == "shell" and args[1].startswith("stat -c %u /data/data/"):
+            return 0, "10123\n"
+        if len(args) == 2 and args[0] == "shell" and "@@NET" in args[1]:
+            self.log.append(("observe",))
+            pid = "4242\n" if (self.launched and self.installed) else "\n"
+            return 0, pid + "@@NET tcp\n" + self.net_lines
         if args[:4] == ["shell", "pm", "list", "packages"]:
             return 0, ("package:com.android.chrome\n" + ("package:%s\n" % PKG if self.installed else "")
                        + ("package:com.evil.dropper\n" if self.dropper else ""))
@@ -124,7 +141,7 @@ class World:
                 "Events injected: %d\n// Monkey finished\n" % count
             return 0, out
         if args[:2] == ["logcat", "-d"]:
-            return 0, "logcat"
+            return 0, self.logcat_out
         return 0, ""
 
     # --- frida gia ---
@@ -861,7 +878,7 @@ class GateTests(unittest.TestCase):
     def test_web_samples_are_never_declared_benign(self):
         # v0.3: mau tu web la khong ro nguon; run_sample tu kiem cach ly roi moi cai
         self.assertEqual(self.g.RUNNER_FLAGS, [])
-        self.assertEqual(self.g.GATE_VERSION, "0.4")
+        self.assertEqual(self.g.GATE_VERSION, "0.5")
 
     def test_dirty_flag_shared_with_runner(self):
         self.assertEqual(os.path.basename(self.g.DIRTY_FLAG), rs.DIRTY_FLAG_NAME)
@@ -919,7 +936,7 @@ class GateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             apk = os.path.join(d, "in.apk")
             Path(apk).write_bytes(b"PK\x03\x04")
-            with mock.patch.object(self.g, "parse_request", lambda: ("run", 60, "monkey")), \
+            with mock.patch.object(self.g, "parse_request", lambda: ("run", 60, "monkey", True)), \
                     mock.patch.object(self.g, "receive_apk", lambda: apk), \
                     mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
                     mock.patch.object(self.g, "run_runner", lambda *a: (124, "", True)), \
@@ -938,7 +955,7 @@ class GateTests(unittest.TestCase):
             apk = os.path.join(d, "in.apk")
             Path(apk).write_bytes(b"PK\x03\x04")
             rep = {"layer": 4, "status": "isolation_failed"}
-            with mock.patch.object(self.g, "parse_request", lambda: ("run", 60, "monkey")), \
+            with mock.patch.object(self.g, "parse_request", lambda: ("run", 60, "monkey", True)), \
                     mock.patch.object(self.g, "receive_apk", lambda: apk), \
                     mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
                     mock.patch.object(self.g, "run_runner", lambda *a: (1, "STATUS isolation_failed\n", False)), \
@@ -950,13 +967,16 @@ class GateTests(unittest.TestCase):
         self.assertEqual(cm.exception.code, (0, "isolation_failed", "isolation_failed"))
 
     def test_parse_driver_and_duration(self):
-        self.assertEqual(self.parse(["run", "60"]), ("run", 60, "monkey"))
-        self.assertEqual(self.parse(ssh="~/lab/layer4_gate run 300 agent"), ("run", 300, "agent"))
-        self.assertEqual(self.parse(ssh="run 600 scripted"), ("run", 600, "scripted"))
-        self.assertEqual(self.parse(["verify-reset"]), ("verify-reset", None, None))
-        self.assertEqual(self.parse(ssh="~/lab/layer4_gate verify-reset"), ("verify-reset", None, None))
+        self.assertEqual(self.parse(["run", "60"]), ("run", 60, "monkey", True))
+        self.assertEqual(self.parse(ssh="~/lab/layer4_gate run 300 agent"), ("run", 300, "agent", True))
+        self.assertEqual(self.parse(ssh="run 600 scripted"), ("run", 600, "scripted", True))
+        self.assertEqual(self.parse(ssh="run 60 monkey nofrida"), ("run", 60, "monkey", False))
+        self.assertEqual(self.parse(["verify-reset"]), ("verify-reset", None, None, True))
+        self.assertEqual(self.parse(ssh="~/lab/layer4_gate verify-reset"), ("verify-reset", None, None, True))
         for bad in ("run 9", "run 601", "run 60 shell", "run 60 agent x", "run 60 --benign",
-                    "run 60 'agent;id'", "run abc", "verify-reset now", "verify-reset;id"):
+                    "run 60 'agent;id'", "run abc", "verify-reset now", "verify-reset;id",
+                    "run 60 nofrida", "run 60 monkey nofrida x", "run 60 monkey --no-frida",
+                    "verify-reset nofrida"):
             self.assertEqual(self.parse(ssh=bad)[0], 2, bad)
 
     def test_runner_command_and_timeout(self):
@@ -993,7 +1013,7 @@ class GateTests(unittest.TestCase):
         def fake(cmd, timeout):
             seen.update(cmd=cmd, timeout=timeout)
             return run_cmd()
-        with mock.patch.object(self.g, "parse_request", lambda: ("verify-reset", None, None)), \
+        with mock.patch.object(self.g, "parse_request", lambda: ("verify-reset", None, None, True)), \
                 mock.patch.object(self.g, "receive_apk", lambda: self.fail("verify khong doc APK")), \
                 mock.patch.object(self.g, "wait_for_lock", lambda: (3, 0)), \
                 mock.patch.object(self.g, "run_cmd", fake), \
@@ -1019,6 +1039,133 @@ class GateTests(unittest.TestCase):
 
     def test_drivers_match_runner(self):
         self.assertEqual(tuple(self.g.DRIVERS), rs.DRIVERS)
+
+
+TCP_HDR = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+# 10.0.2.15:40000 -> 93.184.216.34:443 SYN_SENT, uid 10123; dong cua uid khac; loopback
+TCP_LINES = (TCP_HDR
+             + "   0: 0F02000A:9C40 22D8B85D:01BB 02 00000000:00000000 00:00000000 00000000 10123 0 1 1\n"
+             + "   1: 0F02000A:9C41 08080808:0035 01 00000000:00000000 00:00000000 00000000 10999 0 2 1\n"
+             + "   2: 0100007F:9C42 0100007F:1F90 01 00000000:00000000 00:00000000 00000000 10123 0 3 1\n")
+
+
+class AntiFridaTests(unittest.TestCase):
+    """v0.5: chay khong Frida, bo quan sat, tin hieu nghi ne Frida."""
+
+    def setUp(self):
+        self.base = RunSampleTests("run")
+        self.base.setUp()
+
+    def tearDown(self):
+        self.base.tearDown()
+
+    def go(self, w, *args, **kw):
+        return self.base.run_main(w, *args, **kw)
+
+    def test_no_frida_run_stops_server_and_never_starts_frida(self):
+        w = World(**self.base.hook_and_drop())
+        w.net_lines = TCP_LINES
+        rep, _, code = self.go(w, "--no-frida")
+        self.assertEqual(code, 0)
+        self.assertEqual(rep["status"], "completed")
+        self.assertEqual(rep["frida_mode"], "off")
+        self.assertEqual(rep["dynamic_available"], 1)
+        self.assertFalse(rep["hooks_ready"])
+        self.assertIsNone(w.frida_cmd, "khong duoc khoi dong frida")
+        self.assertIn(("adb", "forward", "--remove", "tcp:27042"), w.log)
+        self.assertLess(w.index(lambda e: e == ("frida_server_kill",)),
+                        w.index(lambda e: e[:2] == ("adb", "install")))
+        self.assertTrue(any("WITHOUT Frida" in x for x in rep["limitations"]))
+        self.assertFalse(rep["anti_analysis"]["checked"])
+        obs = rep["observed"]
+        self.assertEqual(obs["uid"], 10123)
+        self.assertGreaterEqual(obs["samples"], 1)
+        self.assertEqual([(e["ip"], e["port"], e["state"]) for e in obs["net_endpoints"]],
+                         [("93.184.216.34", 443, "SYN_SENT")])
+        # tep tha ra van duoc quet YARA truoc khi go app
+        self.base.assert_collect_before_uninstall(w)
+        self.assertTrue(rep["dropped_files"])
+
+    def test_no_frida_refused_before_install_when_server_cannot_be_stopped(self):
+        w = World()
+        w.frida_stuck = True
+        rep, _, code = self.go(w, "--no-frida")
+        self.assertEqual(rep["status"], "device_unavailable")
+        self.assertIsNone(w.index(lambda e: e[:2] == ("adb", "install")))
+
+    def test_with_frida_server_is_kept_and_observer_runs(self):
+        w = World(**self.base.hook_and_drop())
+        rep, _, code = self.go(w)
+        self.assertEqual(rep["frida_mode"], "on")
+        self.assertIsNotNone(w.frida_cmd)
+        self.assertNotIn(("frida_server_kill",), w.log)
+        self.assertIsNotNone(rep["observed"])
+        self.assertTrue(rep["anti_analysis"]["checked"])
+        self.assertFalse(rep["anti_analysis"]["suspected"])
+
+    def test_not_launched_with_frida_is_suspected(self):
+        w = World(launched=False)
+        rep, _, _ = self.go(w)
+        self.assertEqual(rep["status"], "not_launched")
+        self.assertTrue(rep["anti_analysis"]["suspected"])
+        self.assertIn("not_launched", rep["anti_analysis"]["signals"])
+        self.assertTrue(any("--no-frida" in x for x in rep["limitations"]))
+
+    def test_logcat_hits_only_from_app_pid_and_not_avc(self):
+        w = World(**self.base.hook_and_drop())
+        w.logcat_out = ("12-10 10:00:00.000  4242  4250 W Guard   : frida server detected, exiting\n"
+                        "12-10 10:00:00.000   333   333 W auditd  : avc: denied { read } comm=frida-server\n"
+                        "12-10 10:00:00.000   999   999 I other   : frida in another app\n")
+        rep, _, _ = self.go(w)
+        aa = rep["anti_analysis"]
+        self.assertIn("frida_words_in_logcat", aa["signals"])
+        self.assertEqual(aa["logcat_hits"], 1)
+        w2 = World(**self.base.hook_and_drop())
+        w2.logcat_out = "12-10 10:00:00.000   333   333 W auditd  : avc: denied comm=frida-server\n"
+        rep2, _, _ = self.go(w2)
+        self.assertFalse(rep2["anti_analysis"]["suspected"])
+
+
+class ObserverParsingTests(unittest.TestCase):
+    def test_parse_net_filters_uid_loopback_and_maps_states(self):
+        text = "@@NET tcp\n" + TCP_LINES + "@@NET tcp6\n" + TCP_HDR + (
+            "   0: 0000000000000000FFFF00000F02000A:9C40 0000000000000000FFFF000022D8B85D:0050 06 "
+            "00000000:00000000 00:00000000 00000000 10123 0 9 1\n") + "@@NET udp\n" + TCP_HDR + (
+            "   0: 0F02000A:A000 08080808:0035 07 00000000:00000000 00:00000000 00000000 10123 0 7 1\n"
+            "   1: 0F02000A:A001 00000000:0000 07 00000000:00000000 00:00000000 00000000 10123 0 8 1\n")
+        got = rs.parse_net(text, 10123)
+        self.assertEqual(got, [("tcp", "93.184.216.34", 443, "SYN_SENT"),
+                               ("tcp6", "93.184.216.34", 80, "TIME_WAIT"),
+                               ("udp", "8.8.8.8", 53, "UDP")])
+        self.assertEqual(rs.parse_net(text, 1), [])
+        self.assertEqual(rs.parse_net("rac\n@@NET tcp\nkhong hop le\n", 10123), [])
+
+    def test_anti_analysis_signals(self):
+        aa = rs.anti_analysis(True, True, "Process terminated\n", "", {"first_gone_s": 4.0}, 60, "p")
+        self.assertEqual(aa["signals"], ["frida_session_ended", "process_gone_early"])
+        late = rs.anti_analysis(True, True, "", "", {"first_gone_s": 50.0}, 60, "p")
+        self.assertFalse(late["suspected"])
+        off = rs.anti_analysis(False, False, "Process terminated", "frida", None, 60, "p")
+        self.assertEqual((off["checked"], off["suspected"]), (False, False))
+
+    def test_app_log_lines_without_pid_use_package_name(self):
+        lines = rs.app_log_lines("a com.x.y frida\nb other frida\n", [], "com.x.y")
+        self.assertEqual(lines, ["a com.x.y frida"])
+
+    def test_gate_passes_no_frida_flag(self):
+        fake = types.ModuleType("fcntl")
+        fake.LOCK_EX, fake.LOCK_NB, fake.flock = 2, 4, lambda fd, op: None
+        with mock.patch.dict(sys.modules, {"fcntl": fake}):
+            g = load("aw_layer4_gate_nf", VM / "layer4_gate")
+        seen = {}
+        with mock.patch.object(g, "run_cmd", lambda cmd, t: seen.setdefault("cmd", cmd)):
+            g.run_runner("/tmp/a.apk", 60, "monkey", False)
+        self.assertEqual(seen["cmd"][-1], "--no-frida")
+        self.assertNotIn("--benign", seen["cmd"])
+        seen.clear()
+        with mock.patch.object(g, "run_cmd", lambda cmd, t: seen.setdefault("cmd", cmd)):
+            g.run_runner("/tmp/a.apk", 60, "monkey")
+        self.assertNotIn("--no-frida", seen["cmd"])
 
 
 class HookVersionTests(unittest.TestCase):

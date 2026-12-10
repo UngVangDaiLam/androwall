@@ -819,8 +819,17 @@ document.addEventListener('DOMContentLoaded', function() {
                     const fc = state.family_c;
                     if (fc && fc.available) {
                         status.textContent += ` Họ C (hành vi động): điểm ${Number(fc.score).toFixed(2)} — trọng số đề xuất, chưa hiệu chỉnh.`;
-                        if (fc.quiet) status.textContent += ' Không quan sát được hành vi đáng ngờ; đây không phải bằng chứng an toàn.';
+                        if (fc.quiet && !fc.evasion) status.textContent += ' Không quan sát được hành vi đáng ngờ; đây không phải bằng chứng an toàn.';
+                        if (fc.comparison && fc.comparison.verdict === 'evasion_observed') {
+                            status.textContent += ` Né phân tích: chạy lại không Frida thì ${(fc.comparison.reasons || []).join('; ')}.`;
+                        } else if (fc.comparison && fc.comparison.verdict === 'no_difference') {
+                            status.textContent += ' Đã chạy lại không Frida: không khác lượt có Frida.';
+                        } else if (fc.evasion === 'suspected') {
+                            const sig = ((state.report.anti_analysis || {}).signals || []).join(', ');
+                            status.textContent += ` Nghi mẫu phát hiện Frida${sig ? ' (' + sig + ')' : ''}; chưa chạy lại không Frida để đối chứng.`;
+                        }
                     }
+                    if (state.report.frida_mode === 'off') status.textContent += ' Lượt này chạy không Frida (không hook API).';
                     if (events.length) {
                         const shown = events.length < count ? `${events.length}/${count}` : count;
                         evidence.innerHTML = `<details class="small mt-2">
