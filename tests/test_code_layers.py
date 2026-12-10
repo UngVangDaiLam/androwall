@@ -206,6 +206,8 @@ class CodeLayerTests(unittest.TestCase):
         self.assertEqual(layer["finding_count"], MAX_FINDINGS + 5)
         self.assertEqual(len(layer["findings"]), MAX_FINDINGS)
         self.assertTrue(layer["truncated"])
+        # Đếm theo luật gồm cả phát hiện bị cắt khỏi danh sách.
+        self.assertEqual(layer["rule_counts"], {"sensitive_network_same_method": MAX_FINDINGS + 5})
 
     def test_broken_method_is_partial_and_does_not_hide_later_findings(self):
         broken = Method("Lorg/example/Main;", "broken")

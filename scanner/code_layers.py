@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from scanner.string_constants import reversed_name_evidence
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 
 MAX_FINDINGS = 100
 MAX_CALLS_PER_FINDING = 20
@@ -98,6 +98,8 @@ SINKS = {
     ("Lretrofit2/Call;", "execute"), ("Lretrofit2/Call;", "enqueue"),
     ("Landroid/webkit/WebView;", "postUrl"),
     ("Lokhttp3/WebSocket;", "send"),
+    # 2.4.0: Volley (RequestQueue.add gui yeu cau di; da thay o Projectspy/AndroTruth)
+    ("Lcom/android/volley/RequestQueue;", "add"),
 }
 
 URI_SOURCES = (("content://sms", "SMS"), ("content://mms", "MMS"),
@@ -232,6 +234,7 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
     scanned, errors = 0, 0
     issues = []
     dedup = {id(layer2): set(), id(layer3): set()}
+    rule_counts = {id(layer2): Counter(), id(layer3): Counter()}
     score_totals = {id(layer2): {}, id(layer3): {}}
     weights = {"dynamic_dex": 20, "reflection": 4, "crypto": 2, "native_loading": 2,
                "encoded_string": 3, "base64_decode": 1, "loader_with_encoding": 35,
@@ -290,6 +293,8 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
         if finding["evidence_id"] in dedup[id(target)]:
             return
         dedup[id(target)].add(finding["evidence_id"])
+        # Đếm theo luật TRƯỚC khi cắt MAX_FINDINGS: báo cáo bị cắt vẫn biết luật nào đã khớp.
+        rule_counts[id(target)][finding["rule_id"]] += 1
         n_types = min(3, len(finding.get("data_types", [])))
         weight = (weights.get(finding["rule_id"], 2) if target is layer2 else
                   10 + 3 * n_types if finding["rule_id"] == CHAIN_RULE else 20 + 5 * n_types)
@@ -449,6 +454,7 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
                 "analysis_errors": errors, "finding_count": total,
                 "counts_by_origin": dict(counts), "findings": findings,
                 "truncated": total > len(findings), "limitations": limitations, "issues": issues,
+                "rule_counts": dict(sorted(rule_counts[id(findings)].items())),
                 "score_kind": "heuristic_indicator_not_probability",
                 "score": None, "requires_dynamic_confirmation": bool(total) or status != "completed",
                 "rule_count": len(LAYER2_RULES) if findings is layer2 else len(SOURCES) + len(URI_SOURCES) + len(SINKS)}

@@ -85,3 +85,27 @@ giới hạn vốn có của phân tích tĩnh (không biết ý đồ). Do đó
 Chưa có `ABUSECH_AUTH_KEY` → 48 app có nhãn DroidBox (`strong` 9, `payload_only` 11, `weak` 28) chưa có APK.
 Khi có khóa: xem `docs/DU_LIEU_2026_11_23.md` mục 1; `eval_layer3_androtruth.py` dùng `data_types` nên
 tự tính cả rule liên hàm.
+
+## 6. Bản 2.4.0 — thêm đích mạng Volley (10/12/2026)
+
+Thay đổi duy nhất: thêm `com.android.volley.RequestQueue.add` vào `SINKS` (`scanner/code_layers.py`).
+Lý do: mẫu AndroTruth `strong` duy nhất tải được (Projectspy `29b0d86a…`) đọc IMEI trong
+`NotificatinoMessageJobService.onStartJob` rồi gửi qua `MySingleton.addToRequestQueue` → `RequestQueue.add`;
+2.3.0 không biết Volley là đích mạng nên bỏ sót (0 phát hiện).
+
+**Lưu ý phương pháp:** luật được sửa *sau khi* xem mẫu này, nên Projectspy giờ là dữ liệu **phát triển**,
+không dùng làm bằng chứng recall độc lập.
+
+| Bộ đo | 2.3.0 | 2.4.0 | Báo cáo |
+|---|---|---|---|
+| AndroTruth `strong` (n=1, Projectspy) | 0/1 | 1/1 (rule liên hàm, nhóm Định danh thiết bị) | `reports/layer3_androtruth_240.json` |
+| TaintBench: luồng mạng | 7/95 | 7/95 (không đổi) | `reports/layer3_taintbench_240.json` |
+| TaintBench: app có luồng mạng bị đánh dấu | 5/27 | 5/27 (không đổi) | |
+| App sạch, 74 app chung hai lượt | 2 app bị đánh dấu | 2 app, kết quả và trạng thái **giống hệt** | `reports/layer3_benign_240.json` |
+
+- Recall nhóm dữ liệu của Projectspy vẫn 0/1: nhãn ghi `account` (tham số `email=` mang 16 chữ số), Tầng 3
+  thấy `Định danh thiết bị`. Giá trị 16 chữ số giống định danh hơn email, nên nhiều khả năng nhãn nhóm sai.
+- Thư mục app sạch nay có 86 app (thêm 12 app Google Play lớn): 71 `completed`, 12 `partial`, 3 `unavailable`.
+  App mới Foody (`partial`) có 14 phát hiện liên hàm (Vị trí, Định danh thiết bị); chạy lại riêng Foody bằng
+  2.3.0 cũng ra 14, tức **không do Volley**. Báo động giả rule liên hàm trên app sạch: seafile, ZaloPay, Foody.
+- Volley có trong TaintBench và app sạch nhưng không làm thay đổi kết quả ở đó.
