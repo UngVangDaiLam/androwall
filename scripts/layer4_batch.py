@@ -18,6 +18,9 @@ Ket qua trong --out:
   results.jsonl      mot dong / luot (mau x driver x che do Frida)
   reports/<sha16>_<driver>_<frida>.json   bao cao day du cua bo chay
   summary.md         bang so sanh (kem so mau tung nhom), summary_runs.csv, per_sample.csv
+  reset_evidence.csv bang chung khoi phuc VM 113 sau MOI luot: rollback snapshot (giay), verify-reset
+                     cua cong: tep moc da mat, goi con sot, mang ra van bi chan (tung dau do)
+Khoi phuc luon chay DONG BO (LAYER4_RESET_IN_BACKGROUND=0) de bang chung nam trong bao cao luot do.
 """
 import argparse
 import csv
@@ -123,13 +126,53 @@ def connector_command():
 def run_env(driver, frida, duration, base=None):
     env = dict(os.environ if base is None else base)
     env.update(LAYER4_DRIVER=driver, LAYER4_DURATION=str(duration),
-               LAYER4_FRIDA=frida, LAYER4_FRIDA_FALLBACK="0")
+               LAYER4_FRIDA=frida, LAYER4_FRIDA_FALLBACK="0", LAYER4_RESET_IN_BACKGROUND="0")
     return env
 
 
 def timeout_for(env):
     from web.layer4_connector import budget_s     # chi import khi chay that (can fcntl/Linux)
     return budget_s(env) + MARGIN_S
+
+
+def reset_rounds(report):
+    """Cac vong khoi phuc trong mot bao cao (truoc luot neu sandbox chua sach, sau luot)."""
+    rounds = []
+    pre = report.get("auto_pre_reset")
+    if isinstance(pre, dict):
+        rounds.append(("truoc_luot", {"status": "auto_" + str(pre.get("status")), "auto": pre}))
+    for when, key in (("sau_luot", "reset"),):
+        r = report.get(key)
+        if isinstance(r, dict):
+            rounds.append((when, r))
+    out = []
+    for when, r in rounds:
+        auto = r.get("auto") if isinstance(r.get("auto"), dict) else {}
+        ev = auto.get("evidence") if isinstance(auto.get("evidence"), dict) else {}
+        probes = ev.get("probes") or []
+        out.append({
+            "when": when,
+            "reset_status": str(r.get("status") or "")[:30],
+            "auto_status": str(auto.get("status") or "")[:30] or None,
+            "snapshot": str(auto.get("snapshot") or "")[:40] or None,
+            "rollback_s": auto.get("rollback_s"),
+            "total_s": auto.get("seconds"),
+            "verify_tries": auto.get("tries"),
+            "finished_at": str(auto.get("finished_at") or "")[:30] or None,
+            "canary": ev.get("canary"),
+            "packages_left": len(ev.get("packages_left") or []),
+            "isolation": ev.get("isolation"),
+            "probes_blocked": "%d/%d" % (sum(1 for p in probes if p.get("tcp_exit") not in (0, None)
+                                             and p.get("icmp_exit") != 0), len(probes)) if probes else None,
+            "reason": str(auto.get("reason") or "")[:200] or None,
+        })
+    return out
+
+
+def reset_ok(rnd):
+    return (rnd["reset_status"] in ("auto_verified", "completed")
+            and (rnd["reset_status"] == "completed"
+                 or (rnd["canary"] == "gone" and rnd["packages_left"] == 0 and rnd["isolation"] == "blocked")))
 
 
 def summarize_run(report):
@@ -160,6 +203,7 @@ def summarize_run(report):
         "monkey_events": monkey.get("events_injected"),
         "reset": str((report.get("reset") or {}).get("status") or "") if isinstance(
             report.get("reset"), dict) else "",
+        "reset_evidence": reset_rounds(report),
     }
 
 
@@ -372,6 +416,39 @@ def write_summary(out):
                                                        c["verdict"], c["reasons"].replace("|", "/")))
     else:
         L.append("Chưa có cặp có/không Frida nào.")
+    ev_rows = []
+    for r in sorted(rows, key=lambda r: r.get("time") or ""):
+        for rnd in r.get("reset_evidence") or []:
+            ev_rows.append(dict(rnd, key=r["key"], sample=r["sample"], sha256=r["sha256"], label=r["label"],
+                                driver=r["driver"], frida=r["frida"], run_time=r.get("time"),
+                                verified=reset_ok(rnd)))
+    ev_fields = ["run_time", "sample", "sha256", "label", "driver", "frida", "when", "reset_status",
+                 "auto_status", "snapshot", "rollback_s", "total_s", "verify_tries", "finished_at", "canary",
+                 "packages_left", "isolation", "probes_blocked", "verified", "reason"]
+    with open(out / "reset_evidence.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=ev_fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(ev_rows)
+    after = [e for e in ev_rows if e["when"] == "sau_luot"]
+    ran = [r for r in rows if r.get("outcome") == "report" and r.get("status") not in (
+        "isolation_failed", "reset_unavailable", "sandbox_dirty", "awaiting_reset", "device_unavailable")]
+    L += ["", "## 4. Khôi phục VM 113 sau mỗi lượt", "",
+          "Lượt đã cài APK: %d. Có vòng khôi phục sau lượt: %d; kiểm chứng sạch đủ cả ba điều kiện "
+          "(tệp mốc đã mất, không còn gói lạ, mạng ra vẫn bị chặn): %d. Chi tiết: `reset_evidence.csv`."
+          % (len(ran), len(after), sum(e["verified"] for e in after)), ""]
+    if after:
+        L += ["| Thời điểm | Mẫu | Driver | Frida | Rollback (s) | Cả vòng (s) | Tệp mốc | Gói sót | Mạng ra | Đạt |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+        for e in after:
+            L.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s %s | %s |" % (
+                e.get("finished_at") or e.get("run_time") or "", e["sample"][:30], e["driver"], e["frida"],
+                e.get("rollback_s"), e.get("total_s"), e.get("canary"), e.get("packages_left"),
+                e.get("isolation"), e.get("probes_blocked") or "", "có" if e["verified"] else "**không**"))
+    missing = [r for r in ran if not any(x["when"] == "sau_luot" and reset_ok(x)
+                                         for x in r.get("reset_evidence") or [])]
+    if missing:
+        L += ["", "Lượt thiếu bằng chứng khôi phục đạt: " + ", ".join(
+            "%s/%s/%s" % (r["sample"][:30], r["driver"], r["frida"]) for r in missing[:20])]
     errs = [r for r in rows if r.get("outcome") != "report"]
     if errs:
         L += ["", "## Lượt lỗi bộ kết nối", ""] + ["- %s %s frida=%s: %s" % (

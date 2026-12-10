@@ -63,6 +63,29 @@ def load_config(environ=None):
         raise ValueError('cau hinh Proxmox: %s' % exc)
 
 
+def verify_evidence(reply):
+    """Bang chung khoi phuc tu tra loi verify-reset cua cong (run_sample.py --verify-reset):
+    tep moc da mat (dia that su quay ve), khong con goi ngoai danh sach truoc khi cai, mang ra
+    van bi chan. Chi giu truong nho, cat do dai."""
+    res = reply.get('verify') if isinstance(reply, dict) else None
+    if not isinstance(res, dict):
+        return None
+    checks = res.get('checks') if isinstance(res.get('checks'), dict) else {}
+    pkgs = checks.get('packages') if isinstance(checks.get('packages'), dict) else {}
+    iso = checks.get('isolation') if isinstance(checks.get('isolation'), dict) else {}
+    pending = res.get('pending_sample') if isinstance(res.get('pending_sample'), dict) else {}
+    return {'gate_status': str(res.get('status'))[:20],
+            'sample_sha256': str(pending.get('sha256') or '')[:64] or None,
+            'root': str(checks.get('root') or '')[:10] or None,
+            'canary': str(checks.get('canary') or '')[:20] or None,
+            'packages_left': [str(p)[:80] for p in (pkgs.get('left') or [])][:10],
+            'package_count': pkgs.get('count') if type(pkgs.get('count')) is int else None,
+            'isolation': str(iso.get('status') or '')[:20] or None,
+            'probes': [{'target': str(p.get('target'))[:30], 'tcp_exit': p.get('tcp_exit'),
+                        'icmp_exit': p.get('icmp_exit')}
+                       for p in (iso.get('probes') or [])[:8] if isinstance(p, dict)]}
+
+
 def auto_reset(cfg, verify, api_factory=None, sleep=time.sleep, clock=time.monotonic):
     """Rollback + verify-reset. verify(timeout) -> dict tra loi cua cong (hoac None neu loi SSH).
 
@@ -94,7 +117,9 @@ def auto_reset(cfg, verify, api_factory=None, sleep=time.sleep, clock=time.monot
         else:
             last = {'gate_status': None, 'reason': 'ssh error / reply not JSON'}
         if status == 'verified':
-            return dict(out, status='verified', seconds=round(clock() - started, 1))
+            return dict(out, status='verified', seconds=round(clock() - started, 1),
+                        finished_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'),
+                        evidence=verify_evidence(reply))
         if status is not None and status not in RETRY_STATUSES:
             # failed / sandbox_dirty / error / bad_request: dung, cong da danh dau ban neu can
             return dict(out, **last, status='verify_failed')

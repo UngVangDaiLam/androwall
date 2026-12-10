@@ -366,5 +366,83 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(cov["monkey"]["best"], 0)
 
 
+VERIFY_REPLY = {"gate_version": "0.5", "status": "verified", "note": None, "verify": {
+    "version": "0.5", "status": "verified", "pending_sample": {"sha256": SHA, "package": "com.x"},
+    "checks": {"root": "ok", "packages": {"count": 3, "left": []}, "canary": "gone",
+               "isolation": {"status": "blocked", "probes": [
+                   {"target": "1.1.1.1:443", "tcp_exit": 1, "icmp_exit": 1},
+                   {"target": "8.8.8.8:53", "tcp_exit": 1, "icmp_exit": 1}]}}}}
+
+
+class ResetEvidenceTests(unittest.TestCase):
+    def test_verify_evidence_keeps_checks(self):
+        from web import layer4_autoreset as AR
+        ev = AR.verify_evidence(VERIFY_REPLY)
+        self.assertEqual((ev["canary"], ev["packages_left"], ev["isolation"], ev["sample_sha256"]),
+                         ("gone", [], "blocked", SHA))
+        self.assertEqual(len(ev["probes"]), 2)
+        self.assertIsNone(AR.verify_evidence({"status": "verified"}))
+        self.assertIsNone(AR.verify_evidence(None))
+
+    def test_auto_reset_returns_evidence(self):
+        from web import layer4_autoreset as AR
+        R = AR.revert_module()
+        t = [0.0]
+
+        class Api:
+            def __init__(self, cfg):
+                pass
+        with mock.patch.object(R, "rollback", lambda api, cfg, sleep, clock: {"seconds": 49.0}):
+            res = AR.auto_reset({"vmid": 113, "snapshot": "clean"}, lambda timeout: VERIFY_REPLY,
+                                api_factory=Api, sleep=lambda s: t.__setitem__(0, t[0] + s),
+                                clock=lambda: t[0])
+        self.assertEqual(res["status"], "verified")
+        self.assertEqual(res["rollback_s"], 49.0)
+        self.assertEqual(res["evidence"]["canary"], "gone")
+        self.assertTrue(res["finished_at"])
+
+    def test_batch_forces_foreground_reset(self):
+        self.assertEqual(batch.run_env("monkey", "on", 60, {"LAYER4_RESET_IN_BACKGROUND": "1"})
+                         ["LAYER4_RESET_IN_BACKGROUND"], "0")
+
+    def test_batch_reset_rounds_and_csv(self):
+        good = {"status": "auto_verified", "auto": {"status": "verified", "snapshot": "clean", "rollback_s": 49.0,
+                                                    "seconds": 91.0, "tries": 1, "finished_at": "2026-12-10T10:00:00",
+                                                    "evidence": {"canary": "gone", "packages_left": [],
+                                                                 "isolation": "blocked", "probes": [
+                                                                     {"tcp_exit": 1, "icmp_exit": 1}]}}}
+        bad = {"status": "auto_failed", "auto": {"status": "verify_failed", "reason": "canary still present"}}
+        rounds = batch.reset_rounds({"reset": good})
+        self.assertEqual(len(rounds), 1)
+        self.assertTrue(batch.reset_ok(rounds[0]))
+        self.assertEqual(rounds[0]["probes_blocked"], "1/1")
+        self.assertFalse(batch.reset_ok(batch.reset_rounds({"reset": bad})[0]))
+        self.assertFalse(batch.reset_ok(batch.reset_rounds(
+            {"reset": {"status": "auto_verified", "auto": {"status": "verified"}}})[0]),
+            "khong co bang chung thi khong tinh la dat")
+        pre = batch.reset_rounds({"auto_pre_reset": good["auto"], "reset": good})
+        self.assertEqual([r["when"] for r in pre], ["truoc_luot", "sau_luot"])
+
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            rows = [dict(key="k1", sample="m.apk", sha256=SHA, label="malicious", driver="monkey", frida="on",
+                         outcome="report", status="completed", available=True, behaviour=False,
+                         time="2026-12-10T10:00:00", reset_evidence=batch.reset_rounds({"reset": good})),
+                    dict(key="k2", sample="m.apk", sha256=SHA, label="malicious", driver="monkey", frida="off",
+                         outcome="report", status="completed", available=True, behaviour=False,
+                         time="2026-12-10T10:05:00", reset_evidence=batch.reset_rounds({"reset": bad}))]
+            (out / "results.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            with mock.patch.object(sys, "stdout", io.StringIO()):
+                batch.write_summary(out)
+            md = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("Khôi phục VM 113 sau mỗi lượt", md)
+            self.assertIn("Lượt đã cài APK: 2. Có vòng khôi phục sau lượt: 2; kiểm chứng sạch đủ cả ba điều kiện "
+                          "(tệp mốc đã mất, không còn gói lạ, mạng ra vẫn bị chặn): 1", md)
+            self.assertIn("Lượt thiếu bằng chứng khôi phục đạt: m.apk/monkey/off", md)
+            csv_text = (out / "reset_evidence.csv").read_text(encoding="utf-8")
+            self.assertIn("gone", csv_text)
+            self.assertEqual(len(csv_text.strip().splitlines()), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

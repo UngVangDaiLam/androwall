@@ -59,6 +59,16 @@ EOF
 Báo cáo phải có `"frida_mode": "off"`, `"status": "completed"`, `observed.samples` > 0 và `observed.uid` là số.
 `hooks.js` và gói `sandbox/` không đổi.
 
+Rồi kiểm sandbox sẵn sàng cho mẫu lạ (sau lượt app sạch ở trên phải rollback VM 113 + verify-reset trước):
+
+```bash
+set -a; . ~/lab/layer4.env; set +a
+~/lab-venv/bin/python ~/lab/run_sample.py --self-test; echo "exit=$?"
+```
+
+Phải thấy `"ready_for_unknown_samples": true` và `exit=0`. Chụp nguyên màn hình (giữ thanh tác vụ có giờ)
+làm bằng chứng.
+
 ## 4. Bật trên web
 
 Thêm vào `.env` (cần `LAYER4_AUTO_RESET=1` đã bật theo mục 12 của `TANG4_CHEP_LEN_VM101.md`):
@@ -114,7 +124,24 @@ Kết quả trong `reports/local/l4_batch_20261210/` (thư mục `reports/` khô
 |---|---|
 | `summary.md` | Bảng 1 theo driver × Frida (có hành vi, độc bị phát hiện, sạch bị gắn cờ, TB capability/điểm/thời gian, tỷ lệ nghi né); Bảng 2 độ phủ giữa các driver (capability chỉ driver đó thấy); Bảng 3 so sánh có/không Frida từng mẫu. Có ghi số mẫu từng nhãn |
 | `summary_runs.csv`, `per_sample.csv` | Số liệu để vẽ biểu đồ / đưa vào báo cáo |
+| `reset_evidence.csv` + mục 4 của `summary.md` | Bằng chứng khôi phục VM 113 **sau mỗi lượt** (xem mục 5.1) |
 | `results.jsonl`, `reports/*.json` | Từng lượt và báo cáo đầy đủ của bộ chạy |
+
+### 5.1 Bằng chứng khôi phục snapshot sau mỗi lượt
+
+Bộ chạy hàng loạt luôn khôi phục **đồng bộ** (`LAYER4_RESET_IN_BACKGROUND=0`), nên mỗi lượt có vòng khôi phục
+nằm ngay trong báo cáo của lượt đó (`reset.auto`). Từ 10/12, khi verify-reset đạt, bộ kết nối giữ lại kết quả
+kiểm của cổng (`reset.auto.evidence`). `reset_evidence.csv` có một dòng cho mỗi vòng, gồm: thời điểm, mẫu,
+driver, Frida, snapshot, thời gian rollback, thời gian cả vòng, số lần verify, **tệp mốc** (`gone` nghĩa là đĩa
+đã thật sự quay về), **số gói còn sót**, **mạng ra** (`blocked` + số đầu dò bị chặn), và cột "Đạt". Một vòng
+chỉ được tính là đạt khi đủ cả ba điều kiện: tệp mốc đã mất, không còn gói sót, mạng ra bị chặn.
+`summary.md` mục 4 liệt kê lượt nào thiếu vòng đạt.
+
+Nên lưu thêm bên ngoài (chụp nguyên khung, giữ thanh tác vụ có giờ hệ thống):
+
+- Proxmox → VM 113 → **Task History**: các dòng `VM 113 - Rollback` có giờ khớp cột `finished_at`.
+- Màn hình lúc chạy lệnh `--run` (log `[i/n] mẫu driver frida=...`).
+- `summary.md` mục 4 mở trong VS Code.
 
 ## 6. Giới hạn cần ghi trong báo cáo
 
@@ -134,7 +161,8 @@ Kết quả trong `reports/local/l4_batch_20261210/` (thư mục `reports/` khô
 | `web/layer4_connector.py` | `LAYER4_FRIDA`, `LAYER4_FRIDA_FALLBACK` (khôi phục rồi chạy lại không Frida) |
 | `web/layer4_jobs.py`, `web/templates/scan.html` | nhận kết quả lượt không Frida, hiện "né phân tích"/"nghi né" |
 | `scanner/layer4_compare.py` (mới), `scanner/dynamic_features.py`, `scanner/capabilities.py` | so sánh hai lượt, capability `anti_analysis_evasion` |
-| `scripts/layer4_batch.py` (mới) | chạy hàng loạt + tổng hợp |
+| `scripts/layer4_batch.py` (mới) | chạy hàng loạt + tổng hợp + `reset_evidence.csv` |
+| `web/layer4_autoreset.py` | giữ kết quả kiểm của verify-reset (`evidence`) khi khôi phục đạt |
 | `tests/test_run_sample.py`, `tests/test_layer4_antifrida.py` (mới) | thêm 34 test |
 
 Bản sao lưu trước khi sửa: `*.bak-20261210` cạnh từng tệp.
