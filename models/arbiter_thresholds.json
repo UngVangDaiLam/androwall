@@ -6,8 +6,8 @@
       0.8791
     ],
     "B": [
-      0.1925,
-      0.256
+      0.2329,
+      0.3646
     ],
     "C": [
       0.2501,
@@ -19,9 +19,9 @@
     "target_fpr_weak": 0.05,
     "target_fpr_strong": 0.01,
     "n_samples": 3531,
-    "n_benign": "A: 1229, B: 70, C: 23",
+    "n_benign": "A: 1229, B: 100, C: 23",
     "n_malicious": 2302,
-    "benign_source": "A: F-Droid + Google Play (OOF model 9 lop); B: F-Droid; C: 23 app sach chay Tang 4",
+    "benign_source": "A: F-Droid + Google Play (OOF model 9 lop); B: 100 app sach (bang 302 mau 9 nhom); C: 23 app sach chay Tang 4",
     "families": {
       "A": {
         "weak": 0.3056,
@@ -45,25 +45,24 @@
         ]
       },
       "B": {
-        "weak": 0.1925,
-        "strong": 0.256,
-        "n_benign": 70,
-        "n_malicious": 69,
+        "weak": 0.2329,
+        "strong": 0.3646,
+        "n_benign": 100,
+        "n_malicious": 202,
         "ci95_weak": [
-          0.1614,
+          0.1755,
           0.2559
         ],
         "ci95_strong": [
-          0.16950000000000004,
-          0.25590000000000007
+          0.2402,
+          0.36460000000000004
         ],
-        "fpr_weak": 0.04285714285714286,
-        "fpr_strong": 0.0,
-        "detect_weak_in_sample": 0.34782608695652173,
-        "detect_strong_in_sample": 0.30434782608695654,
+        "fpr_weak": 0.05,
+        "fpr_strong": 0.01,
+        "detect_weak_in_sample": 0.45544554455445546,
+        "detect_strong_in_sample": 0.15841584158415842,
         "notes": [
-          "so mau sach (70) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat",
-          "B hieu chinh tren bang 11/11 (70 sach) vi khong phu thuoc model Tang 1"
+          "11/12/2026: hieu chinh tren bang 302 mau 9 nhom (sach 100 / doc 202), family_b_scores_9lop.csv"
         ]
       },
       "C": {
@@ -90,6 +89,7 @@
       }
     },
     "score_a": "1 - p_Benign, diem out-of-fold cua Tang 1",
-    "rounding": "lam tron LEN 4 chu so (round_up4) tu 11/12/2026"
+    "rounding": "lam tron LEN 4 chu so (round_up4) tu 11/12/2026",
+    "updated_B": "2026-12-11T11:14:25"
   }
 }

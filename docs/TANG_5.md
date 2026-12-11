@@ -240,6 +240,19 @@ Họ B một mình bắt kém Ransomware (điểm B tối đa 0,16) và Banking;
 Nhận xét: kết hợp A+B giảm báo động giả (0,048 → 0,012–0,030) với recall giảm 3–4 điểm; HOẶC tăng báo động giả.
 Giới hạn: 100 sạch nên mức FPR 1% chỉ có độ phân giải 0,01; họ C chưa có trên tập này.
 
+**Ngưỡng họ B hiệu chỉnh lại trên bảng này (11/12/2026)** — `calibrate_arbiter.py --oof oof_layer1_8nhom_subsetB.csv
+--family-b family_b_scores_9lop.csv`, chỉ ghép phần B vào `models/arbiter_thresholds.json` (A, C giữ nguyên):
+
+| Họ B | Ngưỡng | KTC95% | Báo động giả (sạch n=100) | Phát hiện trên chính tập (độc n=202, chỉ tham khảo) |
+|---|---|---|---|---|
+| yếu | 0,2329 (trước 0,1925, 70 sạch) | 0,175–0,256 | 0,05 | 0,455 |
+| mạnh | 0,3646 (trước 0,2560) | 0,240–0,365 | 0,01 | 0,158 |
+
+Hình: `docs/hinh/tang5_so_sanh_ket_hop.png` (tạo bằng `scripts/make_report_figures.py`).
+
+Lưu ý: 53/100 mẫu sạch có điểm B là **cận dưới** (phân tích bị cắt), nên báo động giả thật có thể cao hơn một chút.
+Ngưỡng mạnh bằng đúng điểm sạch cao nhất (0,3646) vì mục 1% trên 100 sạch cho phép đúng 1 mẫu sạch vượt.
+
 ## 5. Tệp
 
 | Tệp | Vai trò |
