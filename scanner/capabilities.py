@@ -99,7 +99,7 @@ NO_CAPABILITY_RULES = {
     "yara_Native_Dynamic_Linker": "retired",           # 24/11/2026: 18/75 sach vs 14/118 doc
 }
 
-# Tang 3: rule cung ham va rule lien ham 1 buoc (v2.3.0) cung anh xa theo loai du lieu.
+# Tang 3: rule cung ham va rule lien ham 1 buoc (v2.3.0; v2.4.0 chi them dich Volley) cung anh xa theo loai du lieu.
 # Muc nghiem trong cua lien ham thap hon (low/info) nen SEVERITY_WEIGHT tu giam dong gop.
 DATA_TYPE_RULES = ("sensitive_network_same_method", "sensitive_network_call_chain")
 

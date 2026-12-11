@@ -87,6 +87,25 @@ class TechniqueEvaluationTests(unittest.TestCase):
         self.assertEqual(result['fn'], 0)
         self.assertEqual(result['exclusions'][0]['reason'], 'truncated')
 
+    def test_truncated_report_with_rule_counts_is_scored(self):
+        path = self.fixture({'reflection': True, 'native_loading': False})
+        report_path = self.root/'report.json'
+        report = json.loads(report_path.read_text())
+        report['layer2'].update(truncated=True, rule_counts={'reflection': 7})
+        report_path.write_text(json.dumps(report))
+        result = evaluate(path)['techniques']
+        self.assertEqual(result['reflection']['tp'], 1)       # luật bị cắt khỏi danh sách vẫn được đếm
+        self.assertEqual(result['native_loading']['tn'], 1)
+
+    def test_truncated_rule_counts_not_used_for_class_scope(self):
+        path = self.fixture(scope_classes=['Lapp/Main;'])
+        report_path = self.root/'report.json'
+        report = json.loads(report_path.read_text())
+        report['layer2'].update(truncated=True, rule_counts={'reflection': 7})
+        report_path.write_text(json.dumps(report))
+        result = evaluate(path)['techniques']['reflection']
+        self.assertEqual(result['exclusions'][0]['reason'], 'truncated')
+
     def test_omitted_findings_cannot_silently_become_negative(self):
         path = self.fixture()
         report_path = self.root/'report.json'

@@ -127,14 +127,23 @@ def unwrap_report(report):
     return report.get('deep', report)
 
 
-def _usable(layer):
+def _rule_counts(layer):
+    """Đếm theo luật trước khi cắt (code_layers >= 2.4.0); None nếu báo cáo cũ/không hợp lệ."""
+    counts = layer.get('rule_counts')
+    if isinstance(counts, dict) and all(isinstance(k, str) and type(v) is int and v >= 0 for k, v in counts.items()):
+        return counts
+    return None
+
+
+def _usable(layer, whole_apk=True):
     if not layer:
         return 'layer_missing'
     if layer.get('status') != 'completed' or layer.get('available') is not True:
         return 'analysis_' + str(layer.get('status', 'unavailable'))
     if layer.get('analysis_errors', 0):
         return 'analysis_errors'
-    if layer.get('truncated'):
+    # Báo cáo bị cắt chỉ chấm được ở phạm vi cả APK và khi có rule_counts đếm trước khi cắt.
+    if layer.get('truncated') and not (whole_apk and _rule_counts(layer) is not None):
         return 'truncated'
     return None
 
@@ -190,21 +199,28 @@ def evaluate(labels_path, threshold=15, manifest_path=None, reports_dir=None):
                 known[key] += 1
             name = 'layer2' if key == 'layer2_legacy_endpoint' else TECHNIQUES[key][0]
             layer = report.get(name, {})
-            reason = 'label_unknown' if truth is None else report_issue or _usable(layer)
+            reason = 'label_unknown' if truth is None else report_issue or _usable(layer, classes is None)
             if not reason and classes is not None and key in ('embedded_payload', 'name_obfuscation'):
                 reason = 'file_level_indicator_outside_class_scope'
             prediction = None
+            counts = _rule_counts(layer) if classes is None else None
+
+            def matched(rules, findings):
+                # rule_counts gồm cả phát hiện bị cắt khỏi danh sách; không có thì dùng danh sách.
+                if counts is not None:
+                    return any(counts.get(rule, 0) > 0 for rule in rules)
+                return any(f.get('rule_id') in rules for f in findings)
             if not reason:
                 if key == 'layer2_legacy_endpoint':
                     if 'layer2_reflection' in row and 'layer2_dynamic_dex' in row:
                         rules = TECHNIQUES['reflection'][1] | TECHNIQUES['dynamic_loading'][1]
-                        prediction = any(f.get('rule_id') in rules for f in finding_sets['layer2'])
+                        prediction = matched(rules, finding_sets['layer2'])
                     elif layer.get('score') is not None:
                         prediction = layer['score'] >= threshold
                     else:
                         reason = 'score_unavailable'
                 else:
-                    prediction = any(f.get('rule_id') in TECHNIQUES[key][1] for f in finding_sets[name])
+                    prediction = matched(TECHNIQUES[key][1], finding_sets[name])
             outcome = 'excluded' if reason else ('TP' if truth and prediction else 'FN' if truth else 'FP' if prediction else 'TN')
             entry['techniques'][key] = {'truth': truth, 'prediction': prediction,
                                          'outcome': outcome, 'excluded_reason': reason}
