@@ -87,6 +87,13 @@ def describe(t):
 
 
 # ---------------------------------------------------------------- hieu chinh nguong
+def round_up4(t):
+    """Lam tron 4 chu so nhung KHONG nho hon t: nguong 'ngay tren diem sach cao nhat'
+    (nextafter) ma lam tron xuong se bang dung diem do -> mau sach bi bao (so sanh >=)."""
+    r = round(float(t), 4)
+    return min(1.0, round(r + 1e-4, 4) if r < t else r)
+
+
 def threshold_at_fpr(benign_scores, alpha):
     """Nguong t NHO NHAT sao cho ti le mau sach co diem >= t khong vuot alpha."""
     s = np.sort(np.asarray(benign_scores, dtype=float))
@@ -113,7 +120,7 @@ def calibrate(t, fpr_weak, fpr_strong, min_benign=20):
             continue
         weak = threshold_at_fpr(s, fpr_weak)
         strong = max(weak, threshold_at_fpr(s, fpr_strong))
-        th[K] = (round(weak, 4), round(strong, 4))
+        th[K] = (round_up4(weak), round_up4(strong))
         notes = []
         if len(s) * fpr_strong < 1:
             notes.append("so mau sach (%d) qua it cho muc %.1f%%: nguong manh = ngay tren diem sach "

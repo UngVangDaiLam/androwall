@@ -53,6 +53,15 @@ def quiet(fn, *args):
 
 
 class ThresholdTests(unittest.TestCase):
+    def test_lam_tron_khong_ha_nguong_xuong_bang_diem_sach(self):
+        # Nguong ngay tren diem sach cao nhat; lam tron xuong 4 chu so se bang dung diem do.
+        s = np.array([0.0, 0.0, 0.1, 0.25, 0.25])
+        t = fc.round_up4(fc.threshold_at_fpr(s, 0.0))
+        self.assertGreater(t, 0.25)
+        self.assertEqual(t, 0.2501)
+        self.assertEqual(fc.round_up4(0.3056), 0.3056)
+        self.assertEqual(fc.round_up4(1.0), 1.0)
+
     def test_nguong_giu_bao_dong_gia_duoi_muc_tieu(self):
         s = np.linspace(0.0, 0.99, 100)
         for alpha in (0.10, 0.05, 0.01):

@@ -170,6 +170,55 @@ Kiểm tra bổ sung (cùng ngày):
 Giới hạn: 139 mẫu, 5 lớp cũ, sạch chỉ F-Droid, nhãn theo nguồn. Số này minh họa phương pháp, cần
 chạy lại khi có model 9 lớp và tập sạch Google Play/AndroZoo (≥ 100 mẫu sạch để ngưỡng 1% có nghĩa).
 
+## 4b. Cập nhật 11/12/2026: model Tầng 1 9 lớp và Tầng 4 hàng loạt
+
+**Họ A hiệu chỉnh lại** theo OOF của model 9 lớp (`dataset/processed/oof_layer1_8nhom.csv`: sạch 1229,
+độc 2302). Ngưỡng ghi vào `models/arbiter_thresholds.json` (bản cũ: `.bak-20261211`):
+
+| Họ | Ngưỡng yếu | Ngưỡng mạnh | Mẫu sạch | Ghi chú |
+|---|---|---|---|---|
+| A | 0,3056 (KTC95% 0,202–0,478) | 0,8791 (0,797–0,956) | 1229 | trước: 0,3651 / 0,7958 trên 70 sạch |
+| B | 0,1925 | 0,2560 | 70 | hiệu chỉnh trên bảng 11/11 — họ B không phụ thuộc model Tầng 1; bảng mới chỉ còn 55 sạch có điểm B |
+| C | 0,2501 | 0,2501 | 23 | 23 app sạch chạy Tầng 4, **chưa có mẫu độc**; yếu = mạnh vì điểm sạch tối đa 0,25 |
+
+**Sửa lỗi làm tròn ngưỡng (11/12/2026).** `fusion_common.calibrate` làm tròn ngưỡng bằng `round(.., 4)`.
+Ngưỡng chọn "ngay trên điểm sạch cao nhất" (vd 0,25000000000000006) bị làm tròn **xuống** đúng bằng điểm đó,
+trong khi trọng tài so sánh `>=`, nên chính mẫu sạch đó bị tính là vượt ngưỡng. Lỗi có từ bản 11/11 (ngưỡng mạnh
+B 0,2559 = điểm sạch cao nhất). Nay làm tròn **lên** (`round_up4`, có test); B mạnh thành 0,2560.
+
+**Đánh giá kết hợp** (`eval_fusion.py`, CV nhóm 5 fold × 5 lần, ngưỡng chọn trên fold train):
+
+- Trên toàn bộ 3531 mẫu, họ A đơn lẻ: precision 0,973 / recall 0,975 / FPR 0,050 / AUC 0,995 (sạch 1229, độc 2302).
+  Họ B chỉ có điểm ở 107/3531 mẫu nên các dòng kết hợp trên bảng này gần như chỉ phản ánh họ A
+  (`reports/layer5_9lop_20261211/`).
+- Trên **107 mẫu có cả A và B** (sạch 55; độc 52 gồm Banking 17, Riskware 17, Adware 9, SMS 9 — chỉ 4 nhóm cũ;
+  `reports/layer5_9lop_coB_20261211/`):
+
+| Cách kết hợp | Precision | Recall | FPR |
+|---|---|---|---|
+| Họ A đơn lẻ | 0,960 | 1,000 | 0,040 |
+| Họ B đơn lẻ | 0,887 | 0,331 | 0,040 |
+| HOẶC | 0,942 | 1,000 | 0,058 |
+| VÀ / bỏ phiếu đa số | 0,934 | 0,331 | 0,022 |
+| Xác nhận chéo từ "Đáng ngờ" | 0,977 | 0,965 | 0,022 |
+| Bỏ phiếu có trọng số (baseline) | 1,000 | 0,962 | 0,000 |
+
+  n quá nhỏ (55 sạch) để phân biệt các cách kết hợp có ý nghĩa thống kê; FPR 0,000 nghĩa là 0/55 trung bình.
+  Tương quan lỗi A–B thấp (phi 0,048): khi B sai thì A thường đúng.
+
+**Tầng 4 hàng loạt (họ C), 11/12/2026** — `reports/local/l4_batch_20261211/` (không vào git): 20 app sạch
+có trong OOF 9 lớp, Monkey 60 s, Frida bật, chạy qua đúng đường của web trên VM 100.
+
+- Lượt bổ sung `l4_batch_20261211b` (6 app sạch, chọn app có mã x86 hoặc không có mã native): 5/6 dùng được,
+  BatteryIndicator `not_launched`; 0/5 có hành vi; 6/6 khôi phục đạt, mạng ra bị chặn 7/7. Tổng họ C: **23 app sạch có điểm**.
+- Lượt chính: 18/20 lượt dùng được. Shazam (Google Play) `install_failed` (gói chỉ có mã ARM, BlissOS x86);
+  flashdim `not_launched` (app không có màn hình chính). Hai mẫu này coi là vắng họ C, không coi là sạch.
+- Khôi phục VM 113 sau **mỗi** lượt: 20/20 đạt cả ba điều kiện (tệp mốc mất, 0 gói sót, mạng ra bị chặn 7/7 đích:
+  3 địa chỉ Internet, router 192.168.2.1, Proxmox, NAS, VM 100). Rollback 51–76 s, cả vòng 97–122 s.
+- 5/18 app sạch có hành vi (capability trọng số > 0,05), điểm C tối đa 0,25 (`shell_exec` ở app đo pin / quản lý
+  tiến trình, `sensitive_data_access`). Không lượt nào nghi né Frida.
+- Chưa có mẫu độc nào chạy trên Tầng 4, nên **chưa có số phát hiện của họ C**.
+
 ## 5. Tệp
 
 | Tệp | Vai trò |

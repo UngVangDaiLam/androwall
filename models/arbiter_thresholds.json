@@ -2,47 +2,51 @@
   "calibrated": true,
   "thresholds": {
     "A": [
-      0.3651,
-      0.7958
+      0.3056,
+      0.8791
     ],
     "B": [
       0.1925,
-      0.2559
+      0.256
+    ],
+    "C": [
+      0.2501,
+      0.2501
     ]
   },
   "meta": {
-    "created": "2026-11-11T13:37:26",
+    "created": "2026-12-11T10:14:52",
     "target_fpr_weak": 0.05,
     "target_fpr_strong": 0.01,
-    "n_samples": 139,
-    "n_benign": 70,
-    "n_malicious": 69,
-    "benign_source": "F-Droid (chua co Google Play/AndroZoo)",
+    "n_samples": 3531,
+    "n_benign": "A: 1229, B: 70, C: 23",
+    "n_malicious": 2302,
+    "benign_source": "A: F-Droid + Google Play (OOF model 9 lop); B: F-Droid; C: 23 app sach chay Tang 4",
     "families": {
       "A": {
-        "weak": 0.3651,
-        "strong": 0.7958,
-        "n_benign": 70,
-        "n_malicious": 69,
+        "weak": 0.3056,
+        "strong": 0.8791,
+        "n_benign": 1229,
+        "n_malicious": 2302,
         "ci95_weak": [
-          0.2926972508430481,
-          0.7958296239376068
+          0.20201683044433594,
+          0.47828924655914307
         ],
         "ci95_strong": [
-          0.33631050586700445,
-          0.7958296239376069
+          0.7965456694364548,
+          0.9561877846717834
         ],
-        "fpr_weak": 0.04285714285714286,
-        "fpr_strong": 0.0,
-        "detect_weak_in_sample": 0.9710144927536232,
-        "detect_strong_in_sample": 0.8985507246376812,
+        "fpr_weak": 0.04963384865744508,
+        "fpr_strong": 0.009764035801464606,
+        "detect_weak_in_sample": 0.9739357080799305,
+        "detect_strong_in_sample": 0.9178974804517811,
         "notes": [
-          "so mau sach (70) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat"
+          "11/12/2026: theo OOF model 9 lop (sach 1229 / doc 2302)"
         ]
       },
       "B": {
         "weak": 0.1925,
-        "strong": 0.2559,
+        "strong": 0.256,
         "n_benign": 70,
         "n_malicious": 69,
         "ci95_weak": [
@@ -58,10 +62,34 @@
         "detect_weak_in_sample": 0.34782608695652173,
         "detect_strong_in_sample": 0.30434782608695654,
         "notes": [
-          "so mau sach (70) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat"
+          "so mau sach (70) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat",
+          "B hieu chinh tren bang 11/11 (70 sach) vi khong phu thuoc model Tang 1"
+        ]
+      },
+      "C": {
+        "weak": 0.2501,
+        "strong": 0.2501,
+        "n_benign": 23,
+        "n_malicious": 0,
+        "ci95_weak": [
+          0.2305,
+          0.25000000000000006
+        ],
+        "ci95_strong": [
+          0.23050000000000004,
+          0.25000000000000006
+        ],
+        "fpr_weak": 0.0,
+        "fpr_strong": 0.0,
+        "detect_weak_in_sample": NaN,
+        "detect_strong_in_sample": NaN,
+        "notes": [
+          "so mau sach (23) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat",
+          "23 app sach chay Tang 4 (monkey + Frida), CHUA co mau doc; yeu = manh vi diem sach toi da 0,25"
         ]
       }
     },
-    "score_a": "1 - p_Benign, diem out-of-fold cua Tang 1"
+    "score_a": "1 - p_Benign, diem out-of-fold cua Tang 1",
+    "rounding": "lam tron LEN 4 chu so (round_up4) tu 11/12/2026"
   }
 }
