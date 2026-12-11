@@ -17,7 +17,7 @@ INDEX_URL = "https://f-droid.org/repo/index-v2.json"
 REPO_BASE = "https://f-droid.org/repo"
 OUTPUT_DIR = "dataset/raw_apk/benign"
 MANIFEST_PATH = "dataset/raw_apk/manifest.csv"
-TARGET_COUNT = 80
+TARGET_COUNT = int(os.environ.get("FDROID_TARGET", "80"))  # 10/12/2026: cho phep dat qua bien moi truong
 SEED = 42
 
 

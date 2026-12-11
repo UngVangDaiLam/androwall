@@ -59,3 +59,12 @@ scan_history.json
 /work/
 /exports/
 /models/experiments/
+
+# 10/12/2026: khong dua mau ma doc, du lieu va thu muc tam len git
+/dataset/
+*.zip
+*.tar.gz
+/_gop_an/
+/_to_delete/
+/.claude/
+/ket_qua_tang5.txt
