@@ -40,6 +40,7 @@ from scanner.detect_and_classify import MalwareDetector
 from scanner.pipeline_runner import run_apk_analysis as analyze_apk_pipeline
 from scanner.meta_arbiter import arbitrate_from_results, UNKNOWN as T5_UNKNOWN
 from scanner.progress import Timeline
+from web.scan_cache import ScanCache
 from web.layer4_jobs import Layer4Jobs, LAYER4_STATES, layer4_setting, rearbitrate_callback
 
 # Tầng 4 mặc định TẮT (chưa đưa vào sử dụng cho tới khi xong Monkey + YARA + agent).
@@ -401,6 +402,9 @@ def scan_csv():
         _crash_safe("scan_csv that bai", e)
         return _error_json("E_CSV", e)
  
+scan_cache = ScanCache(max_items=int(os.getenv('SCAN_CACHE_ITEMS', '64')))
+
+
 @app.route('/scan/apk', methods=['POST'])
 def scan_apk():
     """Stream the upload to disk; all parsing shares one worker deadline."""
@@ -432,13 +436,26 @@ def scan_apk():
         def report_progress(stage, message):
             _log(f"PROGRESS::{stage}::{message}")
 
-        result = analyze_apk_pipeline(
-            filepath,
-            filename,
-            timeout=app.config['APK_ANALYSIS_TIMEOUT'],
-            progress=report_progress,
-            timeline=timeline,
-        )
+        with open(filepath, 'rb') as saved_apk:
+            upload_sha = hashlib.file_digest(saved_apk, 'sha256').hexdigest()
+        result = scan_cache.get(upload_sha)
+        if result is not None:
+            # Cung APK, cung model/nguong/luat: dung lai ket qua tinh, khong phan tich lai.
+            _log('Đã quét APK này trước đó với cùng model và luật: dùng lại kết quả phân tích tĩnh.')
+            timeline.mark('cache_hit', 'Dùng lại kết quả phân tích tĩnh đã có (cùng SHA256, cùng model/luật)',
+                          'receive', 'cache', 'completed')
+            result['from_cache'] = True
+            result['filename'] = filename
+        else:
+            result = analyze_apk_pipeline(
+                filepath,
+                filename,
+                timeout=app.config['APK_ANALYSIS_TIMEOUT'],
+                progress=report_progress,
+                timeline=timeline,
+            )
+            if scan_cache.put(upload_sha, result):
+                result['from_cache'] = False
         if not result.get('success'):
             _log(result.get('error', 'Không hoàn tất phân tích'), level='ERROR')
             timeline.mark('report_failed', 'Không có báo cáo đầy đủ', 'report', None, 'failed',
@@ -465,9 +482,7 @@ def scan_apk():
 
         # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
         # Khi công tắc tắt (mặc định), layer4_jobs không có lệnh nên submit trả None: không gửi gì đi.
-        with open(filepath, 'rb') as saved_apk:
-            layer4_task_id = layer4_jobs.submit(filepath, hashlib.file_digest(saved_apk, 'sha256').hexdigest(),
-                                                on_complete=rearbitrate_callback(result))
+        layer4_task_id = layer4_jobs.submit(filepath, upload_sha, on_complete=rearbitrate_callback(result))
         layer4_state = 'queued' if layer4_task_id else LAYER4_STATE
         if layer4_state == 'enabled':   # bật nhưng submit không nhận (không xảy ra với cấu hình hợp lệ)
             layer4_state = 'not_configured'

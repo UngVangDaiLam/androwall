@@ -396,6 +396,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const tone = incomplete ? 'caution' : (isDanger ? 'danger' : 'safe');
         const fact = (label, value, cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${value}</dd></div>`;
+        // Ba lop co xac suat cao nhat (Tang 1): giup doc trang thai "chua xac dinh loai"
+        const top3Html = hasProbs ? Object.entries(data.all_probabilities)
+            .sort((a, b) => b[1] - a[1]).slice(0, 3)
+            .map(([k, v]) => `${escapeHtml(k)} <strong>${Number(v).toFixed(1)}%</strong>`).join(' · ') : '';
 
         let html = `
             ${timeline.length ? `<div class="mb-4">${ProcessFlow.renderShell('resultFlow', 'Quá trình xử lý — bấm từng bước để xem chi tiết')}</div>` : ''}
@@ -430,6 +434,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     ${fact('Nguồn đọc manifest', `<code>${escapeHtml(data.manifest_source || 'N/A')}</code>`)}
                     ${fact('Manifest bị làm méo', flagBadge(data.manifest_tampered))}
                     ${fact('Cấu trúc ZIP bị làm méo', flagBadge(data.zip_tampered))}
+                    ${top3Html ? fact('Ba nhóm khả năng nhất (Tầng 1)', top3Html, 'wide') : ''}
+                    ${data.group_threshold != null && data.group_status ? fact('Ngưỡng xác định nhóm', `${Math.round(data.group_threshold * 100)}% (${data.group_status === 'undetermined' ? 'chưa đạt' : 'đạt'})`) : ''}
+                    ${data.from_cache ? fact('Kết quả tĩnh', 'Dùng lại lượt quét trước (cùng SHA256, cùng model/luật)', 'wide') : ''}
                 </dl>
             </section>
 

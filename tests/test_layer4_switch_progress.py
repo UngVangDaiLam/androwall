@@ -177,6 +177,10 @@ class WebProgressTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.webapp.app.config.update(SCAN_FOLDER=self.temp.name, TESTING=True, APK_ANALYSIS_TIMEOUT=5)
+        # Cac test gui cung mot APK gia: tat bo nho ket qua de moi lan deu chay pipeline (da gia lap).
+        from web.scan_cache import ScanCache
+        patcher = patch.object(self.webapp, 'scan_cache', ScanCache(max_items=0))
+        patcher.start(); self.addCleanup(patcher.stop)
         for name in ('apk', 'csv', 'uploads', 'other'):
             (Path(self.temp.name) / name).mkdir()
         self.client = self.webapp.app.test_client()
