@@ -89,6 +89,24 @@ Chạy theo thứ tự (PowerShell, ở gốc repo):
 .\venv\Scripts\python.exe scanner\eval_fusion.py --permute      # kiểm tra rò rỉ: mô hình học phải về AUC ~ 0,5
 ```
 
+Hiệu chỉnh họ C (khi đã chạy Tầng 4 hàng loạt bằng `scripts\layer4_batch.py`):
+
+```powershell
+# Chạy Tầng 4 trên các APK CÓ TRONG oof_layer1.csv: tối thiểu 20 app sạch + một số mẫu độc
+.\venv\Scripts\python.exe scripts\layer4_batch.py --apk-dir dataset\l4_batch --out reports\local\l4_batch_<ngay> --drivers monkey --frida on --run
+# Gộp mỗi mẫu thành một điểm họ C (xem trước; --write để ghi dataset\processed\family_c_scores.csv)
+.\venv\Scripts\python.exe scripts\layer4_to_family_c.py reports\local\l4_batch_<ngay>
+.\venv\Scripts\python.exe scripts\layer4_to_family_c.py reports\local\l4_batch_<ngay> --write
+# Sau đó chạy lại calibrate_arbiter.py --write và eval_fusion.py như trên
+```
+
+`layer4_to_family_c.py` chỉ lấy **một** cấu hình cho mỗi mẫu, mặc định giống web (`monkey`, Frida
+bật). Nếu VM 100 đặt `LAYER4_DRIVER`/`LAYER4_FRIDA` khác thì truyền `--driver`/`--frida` cho khớp,
+vì ngưỡng phải hiệu chỉnh đúng trên cấu hình người dùng gặp. Lượt không dùng được → họ C vắng mặt
+(không coi là sạch). Script in số mẫu sạch khớp với `oof_layer1.csv` và cảnh báo khi dưới 20.
+Đã thử đầu-cuối bằng điểm giả lập (không ghi vào dữ liệu thật): hiệu chỉnh nhận họ C, bảng so sánh
+có thêm dòng "bỏ họ C", VÀ và bỏ phiếu đa số tách nhau khi có ba họ.
+
 `score_family_b.py` phải chạy lại một lần sau bản cập nhật này để có cột `observed_score_b`
 (dùng cache nên nhanh); nếu không, các mẫu bị cắt bằng chứng sẽ bị coi là thiếu họ B.
 
@@ -163,6 +181,7 @@ chạy lại khi có model 9 lớp và tập sạch Google Play/AndroZoo (≥ 10
 | `scanner/eval_fusion.py` | So sánh cách kết hợp, ablation, tương quan lỗi, mô hình học |
 | `scanner/pipeline_runner.py` | Thêm khối `arbiter` vào báo cáo (không đổi `verdict`) |
 | `scanner/score_family_b.py` | Thêm cột `observed_score_b`, `status_b` |
+| `scripts/layer4_to_family_c.py` | Gộp kết quả Tầng 4 hàng loạt thành `family_c_scores.csv` (một cấu hình/mẫu) |
 | `models/known_signers.json` | Danh sách chữ ký đã biết (nhóm tự điền) |
 | `tests/test_family_arbiter.py`, `tests/test_fusion.py`, `tests/test_arbiter_ui.cjs` | Kiểm thử |
 
