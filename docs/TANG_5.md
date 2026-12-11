@@ -253,6 +253,73 @@ Hình: `docs/hinh/tang5_so_sanh_ket_hop.png` (tạo bằng `scripts/make_report_
 Lưu ý: 53/100 mẫu sạch có điểm B là **cận dưới** (phân tích bị cắt), nên báo động giả thật có thể cao hơn một chút.
 Ngưỡng mạnh bằng đúng điểm sạch cao nhất (0,3646) vì mục 1% trên 100 sạch cho phép đúng 1 mẫu sạch vượt.
 
+## 4d. Họ C trên 20 mẫu độc thật (11/12/2026)
+
+Lần đầu chạy mẫu độc thật trên Tầng 4. 20 mẫu thuộc 8 nhóm, đều x86 và nằm trong OOF Tầng 1
+(`reports/local/l4_malware_plan_20261211.csv`). Chạy qua đúng đường web: `layer4_batch.py` → `layer4_gate`
+→ `run_sample.py`, cấu hình monkey + Frida, 60 s/lượt, mọi mẫu được coi là "chưa rõ" (không có `--benign`).
+Kết quả ở `reports/local/l4_mal_20261211/`.
+
+**An toàn.** Có 21 vòng khôi phục VM 113: 20 vòng sau lượt chạy và 1 vòng trước lượt. Cả 21 vòng đều
+`auto_verified`: tệp mốc đã mất, 0 gói sót, mạng ra bị chặn 7/7 đích. Rollback mất 51–90 s; cả vòng khôi phục 97–136 s (trung vị 99 s).
+
+**Trạng thái lượt chạy (n=20):**
+
+| Trạng thái | Số mẫu | Mẫu |
+|---|---|---|
+| `completed` (có điểm C) | 15 | |
+| `hooks_failed` (Frida không nạp được hook, 0 hook) | 2 | RAT `com.brata.rat`, Riskware `ivory.tournament.stroke` |
+| `not_launched` (cài được nhưng không lên tiến trình) | 3 | Ransomware `com.XPhantom.id`, SMS `com.datemark.camera.fulleffect`, Spyware `com.example.myapplication` |
+
+5 mẫu không dùng được thì họ C **vắng mặt** (không coi là sạch), đúng như người dùng web sẽ gặp.
+Hai mẫu `hooks_failed` khiến Frida treo tới hết thời gian chờ (khoảng 300 s). Có thể mẫu chống Frida
+hoặc mã native làm hỏng tiến trình được spawn. Chưa kiểm chứng nguyên nhân.
+
+**Phát hiện theo nhóm**, với ngưỡng C = 0,2501. Ngưỡng này chọn trên 23 app sạch, trước khi có mẫu độc nào:
+
+| Nhóm | n | Có điểm C | Vượt ngưỡng C | Năng lực thấy được ở mẫu vượt |
+|---|---|---|---|---|
+| Banking | 3 | 3 | 3 | nạp mã lúc chạy, thả payload mã, truy cập dữ liệu nhạy cảm, WebView JS bridge |
+| Dropper | 2 | 2 | 1 | nạp mã lúc chạy, dữ liệu nhạy cảm, WebView JS bridge |
+| RAT | 3 | 2 | 1 | chạy lệnh shell |
+| SMS | 3 | 2 | 1 | dữ liệu nhạy cảm, chạy lệnh shell |
+| Spyware | 3 | 2 | 1 | nạp mã lúc chạy, dữ liệu nhạy cảm, WebView JS bridge |
+| Adware | 2 | 2 | 0 | (cao nhất 0,214) |
+| Ransomware | 2 | 1 | 0 | |
+| Riskware | 2 | 1 | 0 | |
+| **Tổng** | **20** | **15** | **7** | |
+
+Họ C đơn lẻ phát hiện 7/15 mẫu có điểm, tức 7/20 nếu tính cả mẫu vắng mặt. Trên 23 app sạch thì
+0/23 vượt ngưỡng, nhưng con số này **không độc lập** vì ngưỡng được chọn trên chính 23 app đó.
+Điểm C của mẫu độc: trung vị 0,214, cao nhất 0,652. Của app sạch: cao nhất 0,250.
+
+**Kết hợp với họ A trên 38 mẫu có điểm C** (sạch 23, độc 15). Điểm A lấy từ OOF, ngưỡng yếu là 0,3056:
+
+| | Sạch (n=23) | Độc (n=15) |
+|---|---|---|
+| A ≥ ngưỡng yếu | 1 | 14 |
+| C ≥ ngưỡng | 0 | 7 |
+| A hoặc C | 1 | 14 |
+| A và C (hai họ độc lập cùng báo) | 0 | 7 |
+| Chỉ C báo, A bỏ sót | 0 | 0 |
+
+Nhận xét:
+- Với tập này, họ C **không thêm mẫu nào** mà A bỏ sót. Mẫu Ransomware `ir.kamiyar.kamiyarvirus`
+  có A = 0,06 và C = 0, nên cả hai họ đều bỏ sót.
+- Giá trị của họ C là **xác nhận chéo**: 7/15 mẫu độc có hai họ độc lập cùng báo, nên đủ điều kiện
+  lên "Nguy hiểm".
+- Mẫu sạch duy nhất bị A báo nhầm (`com.ammar.sharing`, A = 0,819) có C = 0, nên không được xác nhận.
+- Chỉ 3/15 mẫu độc có điểm B, nên chưa đánh giá được ba họ cùng lúc.
+
+`eval_fusion.py` chạy trên toàn bộ 3531 mẫu OOF (`reports/local/eval_fusion_c_20261211/`) không cho
+thông tin về C, vì chỉ 38/3531 mẫu có điểm C. Bảng con ở trên mới là kết quả cần báo cáo. Không chạy
+CV riêng cho C: mỗi fold train chỉ còn khoảng 18 mẫu sạch, dưới mức tối thiểu 20 để hiệu chỉnh ngưỡng.
+Ngưỡng C giữ nguyên, vì ngưỡng chỉ chọn trên mẫu sạch và số mẫu sạch không đổi.
+
+Giới hạn: n rất nhỏ (2–3 mẫu mỗi nhóm), nên tỉ lệ phát hiện theo nhóm chỉ mang tính minh họa.
+Mỗi mẫu chạy một lượt, 60 s, Monkey ngẫu nhiên, một seed. Hành vi cần tương tác thật hoặc chờ lâu
+(máy chủ C2, hẹn giờ) không quan sát được.
+
 ## 5. Tệp
 
 | Tệp | Vai trò |
@@ -280,7 +347,8 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
   chạy được; khoảng tin cậy rộng. Với 70 mẫu sạch, mục tiêu 5% nghĩa là tối đa 3 mẫu sạch vượt
   ngưỡng, còn ngưỡng mạnh 1% sẽ nằm ngay trên điểm sạch cao nhất (cần ≥ 100 mẫu sạch mới có nghĩa).
 - **Danh sách 5 lớp vẫn viết cứng** ở `meta_arbiter.py`, `oof_scores.py`, `stacking.py` (chưa gom).
-- **Họ C vắng mặt**: Nguy hiểm chỉ đạt được khi A và B cùng vượt; ablation hiện chỉ có hai họ.
+- **Họ C mới có trên 38 mẫu** (23 sạch, 15 độc; mục 4d). Ablation ba họ trên toàn tập chưa có ý nghĩa.
+  5/20 mẫu độc không chạy được: 2 làm Frida không nạp được hook, 3 không khởi động.
 - **Ngữ cảnh nguồn cài và thời gian dùng** cần đọc từ thiết bị qua ADB; chưa nối. Ngữ cảnh chưa
   tham gia `eval_fusion.py` vì bảng điểm không có các cột này.
 - **Phân loại nhiều cấp** (loại/họ mã độc) chưa làm; trọng tài hiện chỉ ra mức rủi ro và năng lực.

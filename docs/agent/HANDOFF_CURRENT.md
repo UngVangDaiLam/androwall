@@ -1,5 +1,9 @@
 # Checkpoint hiện tại — 11/12/2026
 
+- Chạy 20 mẫu độc thật trên Tầng 4 (VM 100 → VM 113, monkey + Frida): 15 có điểm C, 7 vượt ngưỡng;
+  khôi phục 21/21 `auto_verified`. Đã ghi `dataset/processed/family_c_scores.csv` (38 mẫu: 23 sạch, 15 độc;
+  bản trước `.bak-20261211`) và `docs/TANG_5.md` mục 4d. Ngưỡng C không đổi. Chưa commit.
+
 - Đã push tới `0cb8e1e` (Tầng 5: họ B 302 mẫu). Phiên 11/12 sau đó (chưa commit):
   `web/scan_cache.py` (nhớ kết quả quét theo SHA256, đổi model/luật thì tự hết hiệu lực) + test,
   ngưỡng B mới trên 100 sạch, `scripts/make_report_figures.py` + `docs/hinh/*.png`, cập nhật `docs/agent/*`.

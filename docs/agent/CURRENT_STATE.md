@@ -19,10 +19,12 @@ Bản cũ (tới 23/11) lưu ở `CURRENT_STATE.md.bak-20261211`; số liệu tr
 ## Tầng 4 — động (họ C)
 - Web connector → `layer4_gate` → `run_sample.py`, khôi phục VM 113 và verify sau mỗi lượt.
 - 26 app sạch (monkey + Frida): 23 dùng được, khôi phục 26/26, chặn mạng 7/7 đích, điểm C sạch tối đa 0,25.
-- **Chưa chạy mẫu độc.** Danh sách 20 mẫu: `reports/local/l4_malware_plan_20261211.csv`.
+- **20 mẫu độc thật (11/12)**: 15 có điểm C, 2 `hooks_failed`, 3 `not_launched`; khôi phục 21/21 `auto_verified`, chặn 7/7.
+  C vượt ngưỡng 7/15 (Banking 3/3; Dropper, RAT, SMS, Spyware 1 mỗi nhóm; Adware, Ransomware, Riskware 0). Xem `docs/TANG_5.md` mục 4d.
 
 ## Tầng 5 — trọng tài
-- Ngưỡng (yếu/mạnh): A 0,3056/0,8791 (1229 sạch), B 0,2329/0,3646 (100 sạch), C 0,2501/0,2501 (23 sạch, chưa có mẫu độc).
+- Ngưỡng (yếu/mạnh): A 0,3056/0,8791 (1229 sạch), B 0,2329/0,3646 (100 sạch), C 0,2501/0,2501 (23 sạch).
+- Trên 38 mẫu có điểm C: A và C cùng báo 7/15 độc, 0/23 sạch; C không thêm mẫu nào A bỏ sót.
 - Ngưỡng làm tròn LÊN (`round_up4`) để mẫu sạch cao nhất không bị tính là vượt.
 - Kết hợp A+B trên 302 mẫu (sạch 100, độc 202): A đơn lẻ FPR 0,048 / recall 0,971;
   xác nhận chéo từ "Đáng ngờ" FPR 0,030 / recall 0,941; Logistic Regression FPR 0,012 / recall 0,942.
