@@ -219,6 +219,27 @@ có trong OOF 9 lớp, Monkey 60 s, Frida bật, chạy qua đúng đường c�
   tiến trình, `sensitive_data_access`). Không lượt nào nghi né Frida.
 - Chưa có mẫu độc nào chạy trên Tầng 4, nên **chưa có số phát hiện của họ C**.
 
+## 4c. Họ B mở rộng lên 302 mẫu, đủ 9 nhóm (11/12/2026)
+
+Tập con chọn ngẫu nhiên có phân tầng từ OOF model 9 lớp (`oof_layer1_8nhom_subsetB.csv`, mỗi mẫu mới một leakage group):
+Benign 100; Spyware 30, RAT 30, Dropper 30, Banking 27, Riskware 27, Ransomware 20, Adware 19, SMS 19 (299 package).
+Chấm bằng `scanner/score_family_b.py --path-map` (302/302 có điểm; 140 mẫu có điểm B là cận dưới vì phân tích bị cắt).
+Đánh giá `eval_fusion.py`, CV nhóm 5 fold × 5 lần lặp, ngưỡng chọn trên fold train (`reports/layer5_9lop_302B_20261211/`):
+
+| Cách | Precision | Recall | FPR | AUC |
+|---|---|---|---|---|
+| Họ A đơn lẻ | 0,976 | 0,971 | 0,048 | 0,997 |
+| Họ B đơn lẻ | 0,954 | 0,476 | 0,046 | 0,779 |
+| HOẶC | 0,963 | 0,971 | 0,076 | – |
+| Xác nhận chéo từ "Đáng ngờ" | 0,985 | 0,941 | 0,030 | 0,968 |
+| Bỏ phiếu có trọng số (baseline) | 1,000 | 0,931 | 0,000 | 0,996 |
+| Logistic Regression (học) | 0,994 | 0,942 | 0,012 | 0,997 |
+
+(sạch n=100, độc n=202.) Tương quan lỗi A–B: phi 0,15; cả hai cùng sai 8/302 mẫu.
+Họ B một mình bắt kém Ransomware (điểm B tối đa 0,16) và Banking; mạnh ở Dropper, RAT, Spyware.
+Nhận xét: kết hợp A+B giảm báo động giả (0,048 → 0,012–0,030) với recall giảm 3–4 điểm; HOẶC tăng báo động giả.
+Giới hạn: 100 sạch nên mức FPR 1% chỉ có độ phân giải 0,01; họ C chưa có trên tập này.
+
 ## 5. Tệp
 
 | Tệp | Vai trò |

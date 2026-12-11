@@ -120,7 +120,16 @@ def summarize(df):
 def run(a, analyze=None):
     oof = pd.read_csv(a.oof, usecols=["sha256", "package_name", "label"])
     want = oof.drop_duplicates("sha256").set_index("sha256")
-    found = find_apks(a.apk_dir, set(want.index))
+    if getattr(a, "path_map", None):
+        # CSV sha256,path da biet (vd tu cache trich dac trung): bo qua buoc bam toan bo APK.
+        # Van kiem lai SHA256 cua tung tep duoc dung, tep khong khop thi bo.
+        pm = pd.read_csv(a.path_map, usecols=["sha256", "path"]).drop_duplicates("sha256")
+        found = {}
+        for s, p in zip(pm["sha256"], pm["path"]):
+            if s in want.index and os.path.exists(p) and sha256_file(p) == s:
+                found[s] = p
+    else:
+        found = find_apks(a.apk_dir, set(want.index))
     miss = [s for s in want.index if s not in found]
     print("Mau can cham: %d | tim thay APK: %d | KHONG thay APK: %d" % (len(want), len(found), len(miss)))
     rows, new = [], 0
@@ -172,6 +181,7 @@ def main():
     ap.add_argument("--oof", default=os.path.join(p, "oof_layer1.csv"))
     ap.add_argument("--cache", default=os.path.join(p, "layers_cache"))
     ap.add_argument("--out", default=os.path.join(p, "family_b_scores.csv"))
+    ap.add_argument("--path-map", default="", help="CSV sha256,path: bo qua buoc bam toan bo APK")
     ap.add_argument("--limit", type=int, default=0, help="chi phan tich moi N mau chua co cache (0 = het)")
     run(ap.parse_args())
 
