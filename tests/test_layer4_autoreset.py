@@ -19,6 +19,18 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Bo ket noi chi chay tren Linux (fcntl.flock, os.fork). Tren Windows dung fcntl gia de import duoc;
+# cac test can khoa file / tach tien trinh that thi bo qua (POSIX_ONLY).
+POSIX_ONLY = unittest.skipIf(os.name == "nt", "can fcntl.flock/os.fork that (chi Linux)")
+try:
+    import fcntl  # noqa: F401
+except ImportError:
+    import types
+    _f = types.ModuleType("fcntl")
+    _f.LOCK_EX, _f.LOCK_NB, _f.LOCK_UN = 2, 4, 8
+    _f.flock = lambda fd, op: None
+    sys.modules["fcntl"] = _f
+
 from web import layer4_autoreset as AR  # noqa: E402
 from web import layer4_connector as conn  # noqa: E402
 from web.layer4_jobs import Layer4Jobs, Layer4ReportError  # noqa: E402
@@ -281,6 +293,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
 
     BG = {"LAYER4_RESET_IN_BACKGROUND": "1"}
 
+    @POSIX_ONLY
     def test_background_parent_returns_report_before_rollback(self):
         code, rep, log, apis, _ = self.call(
             [self.report(reset={"status": "awaiting_external"})], [gate("verified")], env=self.BG,
@@ -290,6 +303,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
         self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey"])
         self.assertEqual(apis, [])          # rollback khong chay o tien trinh cha
 
+    @POSIX_ONLY
     def test_background_child_rolls_back_and_verifies(self):
         exits = []
 
@@ -313,6 +327,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
                                                "LAYER4_AUTO_RESET": "1"}))
         self.assertFalse(conn.background_reset({"LAYER4_AUTO_RESET": "1"}))
 
+    @POSIX_ONLY
     def test_next_run_waits_for_background_reset_lock(self):
         import fcntl
         lock = Path(self.tmp.name) / "held.lock"
