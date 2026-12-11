@@ -1,3 +1,14 @@
+# Checkpoint hiện tại — 11/12/2026
+
+- Đã push tới `0cb8e1e` (Tầng 5: họ B 302 mẫu). Phiên 11/12 sau đó (chưa commit):
+  `web/scan_cache.py` (nhớ kết quả quét theo SHA256, đổi model/luật thì tự hết hiệu lực) + test,
+  ngưỡng B mới trên 100 sạch, `scripts/make_report_figures.py` + `docs/hinh/*.png`, cập nhật `docs/agent/*`.
+- Test: 578 Python OK (skipped=11), 7 JS OK.
+- Việc tiếp theo: chạy 20 mẫu độc Tầng 4 (xem OPEN_TASKS.md), cần người dùng đồng ý.
+
+---
+**Phần dưới là checkpoint cũ (tới 23/11/2026), giữ làm lịch sử; đường dẫn `D:\ĐACN\...` đã đổi.**
+
 # Checkpoint công việc hiện tại
 
 ## Dừng phát triển để push và so sánh tuần — 23/11

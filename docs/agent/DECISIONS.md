@@ -45,7 +45,7 @@ bản hiện tại dùng luật cho Tầng 2/3; dữ liệu cần thêm chủ y�
 
 ## Git và bảo toàn công việc
 
-Quy tắc gốc nằm trong `D:\ĐACN\DACN_C02\AGENTS.md` ngoài Git repo.
+Quy tắc gốc nằm trong `AGENTS.md ở gốc repo` ngoài Git repo.
 
 - Dùng danh tính Git thật đã được người dùng xác nhận/đối chiếu; không tự đặt
   author/committer. Phiên push trước dùng `Nguyen Van An` và email đã có trong

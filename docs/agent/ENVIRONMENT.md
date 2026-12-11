@@ -2,7 +2,7 @@
 
 ## Đường dẫn và công cụ
 
-- Repo: `D:\ĐACN\DACN_C02\DACN`; shell PowerShell.
+- Repo: `D:\DoAn\DACS+DACN\Malware\android-malware-detection\android-malware-detection`; shell PowerShell.
 - Python: `.venv\Scripts\python.exe`; đã quan sát Python 3.14.3 và
   `include-system-site-packages=true`. Không mặc định đây là môi trường khóa đủ.
 - Dependency trực tiếp cho CLI tĩnh ở `requirements-layers.txt`; toàn dự án ở
@@ -40,7 +40,7 @@ service nền bằng `Start-Process -WindowStyle Hidden`; chỉ dừng PID đã 
 là tiến trình của phiên dự án, không kill toàn bộ Python.
 
 Thư mục mặc định Windows của app vẫn là `C:\scans`, có thể không ghi được trong
-môi trường hạn chế. Cấu hình `SCAN_FOLDER` sang `D:\ĐACN\DACN_C02\DACN\scans`.
+môi trường hạn chế. Cấu hình `SCAN_FOLDER` sang `<repo>\scans`.
 Đây là sửa cấu hình phiên demo, không phải đã đổi mặc định trong code.
 
 ## Lỗi và cách phân biệt

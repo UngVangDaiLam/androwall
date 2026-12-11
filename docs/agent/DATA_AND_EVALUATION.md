@@ -23,7 +23,7 @@ samples/real_adware_review_v1: 7 APK review SDK độc lập, 49 ô gồm 8 Có/
 T3 dương sơ bộ A0001/A0251; freeze trước detector, một reviewer/chưa review thứ hai.
 
 Snapshot đường dẫn: 21/11/2026. Đường dẫn tương đối tính từ repo
-`D:\ĐACN\DACN_C02\DACN`. Chỉ đọc đúng bộ cần làm; không liệt kê/quét mọi APK.
+`D:\DoAn\DACS+DACN\Malware\android-malware-detection\android-malware-detection`. Chỉ đọc đúng bộ cần làm; không liệt kê/quét mọi APK.
 
 **Đã đọc manifest 23/11:** `D:\DACN\Dataset_Analysis\adware_manifest.csv` có
 1.515 dòng, 1.514 APK_CANDIDATE và A1512 UNKNOWN (.sh, 271 byte). Không thiếu
@@ -37,7 +37,7 @@ bên dưới là mốc trước khi người dùng cung cấp đường dẫn AS
 
 | Nội dung | Đường dẫn | Trạng thái |
 |---|---|---|
-| 50 DroidBench gốc | `..\samples\` = `D:\ĐACN\DACN_C02\samples` | Ngoài repo; đã có APK, nhãn và bằng chứng |
+| 50 DroidBench gốc | `..\samples\` = `D:\ĐACN\DACN_C02\samples (đường dẫn cũ, không còn tồn tại 12/2026)` | Ngoài repo; đã có APK, nhãn và bằng chứng |
 | Nhãn DroidBench | `..\samples\labels.xlsx`, `labels.json`, `labels.csv` | Chốt trước detector; dùng JSON cho công cụ |
 | Bằng chứng DroidBench | `..\samples\source\`, `evidence\`, `source_index.json` | 90 file Java, SDK dexdump, review từng mẫu |
 | Baseline 2.0.0 | `..\samples\results.csv`, `metrics.json`, `reports\` | Giữ nguyên; không ghi đè bằng kết quả 2.2.0 |
