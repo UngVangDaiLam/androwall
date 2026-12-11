@@ -1,0 +1,9 @@
+{
+  "threshold": 0.86,
+  "rule": "Nhan doan khac Benign va xac suat lop cao nhat < threshold -> 'Ma doc, chua xac dinh loai'",
+  "chosen_on": "OOF 5 fold phan development (dataset/processed/oof_layer1_8nhom.csv), nguong nho nhat co do dung nhom >= 0.90 tren mau doan doc & that doc",
+  "oof": {"n_malware_predicted_malware": 2186, "kept_ratio": 0.672, "group_accuracy_kept": 0.925, "group_accuracy_no_threshold": 0.726},
+  "test_heldout": {"n_malware_predicted_malware": 621, "kept_ratio": 0.802, "group_accuracy_kept": 0.934, "group_accuracy_no_threshold": 0.842},
+  "model": "models_candidate/8nhom_20261211 (static_model.pkl sha256 6cd43990ecf5dd8a...)",
+  "date": "2026-12-11"
+}

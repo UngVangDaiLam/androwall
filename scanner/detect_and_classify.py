@@ -81,6 +81,29 @@ RISK_RULES = [
 ]
 
 
+GROUP_UNDETERMINED_NAME = "Mã độc – chưa xác định loại"
+GROUP_THRESHOLD_PATH = os.path.join(_MODEL_DIR, "static_group_threshold.json")
+
+
+def load_group_threshold(path=GROUP_THRESHOLD_PATH):
+    """Ngưỡng tin cậy nhóm (chọn trên OOF). Không có tệp / tệp hỏng -> None: luôn gán nhóm."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            t = float(json.load(f)["threshold"])
+        return t if 0.0 < t < 1.0 else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def group_status(label, confidence_pct, threshold):
+    """'determined' / 'undetermined' (độc nhưng xác suất nhóm < ngưỡng) / None với Benign."""
+    if label == "Benign":
+        return None
+    if threshold is not None and confidence_pct / 100.0 < threshold:
+        return "undetermined"
+    return "determined"
+
+
 class MalwareDetector:
     def __init__(self,
                  model_path=os.path.join(_MODEL_DIR, "static_model.pkl"),
@@ -103,6 +126,7 @@ class MalwareDetector:
         unknown_lbl = [c for c in self.class_names if c not in MALWARE_INFO]
         if unknown_lbl:
             raise ValueError(f"Nhãn không có trong MALWARE_INFO: {unknown_lbl}")
+        self.group_threshold = load_group_threshold()
 
     # ------------------------------------------------------------------ core
     def _predict(self, X: pd.DataFrame):
@@ -264,6 +288,13 @@ class MalwareDetector:
         info = MALWARE_INFO[label]
 
         notes = [ADWARE_NOTE] if label == "Adware" else []
+        status = group_status(label, probs[label], self.group_threshold)
+        name = info["name"]
+        if status == "undetermined":
+            # Vẫn là mã độc (P(Benign) không đổi); chỉ không đủ tin cậy để gán một nhóm cụ thể.
+            name = GROUP_UNDETERMINED_NAME
+            notes.append(f"Xác suất nhóm cao nhất {probs[label]:.1f}% < ngưỡng "
+                         f"{self.group_threshold * 100:.0f}% (chọn trên OOF); nhóm gần nhất: {info['name']}.")
 
         importances = getattr(self.model, "feature_importances_", None)
         absent_important = []
@@ -286,7 +317,9 @@ class MalwareDetector:
             "all_probabilities": probs,      # khoa cu ma scan.html dung de ve bieu do
             "confidence": probs[label],
             "class": info["class"],
-            "name": info["name"],
+            "name": name,
+            "group_status": status,              # None (Benign) / determined / undetermined
+            "group_threshold": self.group_threshold,
             "icon": info["icon"],
             "color": info["color"],
             "risk_level": info["risk_level"],
