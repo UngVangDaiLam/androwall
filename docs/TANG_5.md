@@ -320,6 +320,50 @@ Giới hạn: n rất nhỏ (2–3 mẫu mỗi nhóm), nên tỉ lệ phát hi�
 Mỗi mẫu chạy một lượt, 60 s, Monkey ngẫu nhiên, một seed. Hành vi cần tương tác thật hoặc chờ lâu
 (máy chủ C2, hẹn giờ) không quan sát được.
 
+## 4e. Báo động giả trên 99 app sạch Google Play (12/12/2026)
+
+**Mục đích:** kiểm tra ngưỡng A/B (chọn trên tập sạch cũ, chủ yếu F-Droid) trên app thương mại lớn **chưa từng dùng
+để train hay hiệu chỉnh**. Đây là tập kiểm tra độc lập: không app nào trùng package với tập OOF của Tầng 1.
+
+**Dữ liệu:** 100 app tải từ Google Play bằng apkeep (hồ sơ thiết bị Pixel 9a), 13 thể loại; nhãn "sạch" theo nguồn,
+chưa tra VirusTotal. Kích thước trung vị 108 MB/app. 1 app hỏng file (`tasks`) → còn **99 app có điểm A và B**.
+Chỉ phân tích tĩnh APK chính (base); file split không phân tích. Không có mẫu độc trong thí nghiệm này,
+nên **chỉ báo tỉ lệ báo động giả**, không báo Recall/F1.
+
+| Họ | Ngưỡng | Vượt (n = 99 sạch) | Tỉ lệ | Mục tiêu khi hiệu chỉnh |
+|---|---|---|---|---|
+| A yếu | 0,3056 | 12 | 12,1% | 5% |
+| A mạnh | 0,8791 | 3 | 3,0% | 1% |
+| B yếu | 0,2329 | 50 | 50,5% | 5% |
+| B mạnh | 0,3646 | 15 | 15,2% | 1% |
+| A yếu **hoặc** B yếu | | 56 | 56,6% | |
+| A yếu **và** B yếu | | 6 | 6,1% | |
+| A mạnh **và** B mạnh | | 0 | 0% | |
+
+- **Họ A:** trung vị A = 0,0097; Tầng 1 đoán 91/99 là Benign, 8 app bị đoán là mã độc (SMS 6, Riskware 1, Spyware 1),
+  ví dụ Facebook Lite (A = 0,998), Khan Academy (0,979), TikTok Lite (0,986). Tỉ lệ báo nhầm gấp khoảng 2,4 lần
+  mục tiêu (nguyên nhân: xem SHAP bên dưới).
+- **Vì sao A báo nhầm (SHAP, 12 app vượt ngưỡng yếu; `reports/local/dem_20261211/SHAP_GPLAY.md`):**
+  - `num_providers` (số content provider): app Play có 5–18 (Firebase, WorkManager...), trong khi trong tập train chỉ 3,8% app
+    sạch có ≥ 5 nhưng khoảng 20% mẫu SMS/Adware/RAT/Riskware có → app thương mại bị kéo về lớp **SMS** (6/8 app bị đoán sai).
+  - `file_size_kb`: app Play 18–165 MB, trung vị app sạch trong train 6,6 MB → mô hình phải ngoại suy ngoài vùng dữ liệu.
+  - `perm__REQUEST_INSTALL_PACKAGES = 0` đẩy về lớp SMS (lớp SMS gần như không có quyền này: 1,2%), tức là đặc trưng
+    phân biệt giữa các nhóm mã độc, không phải bằng chứng độc.
+  - Facebook Lite bị đoán Spyware do xin `READ_CALENDAR`, `READ_CALL_LOG`, vị trí, 73 quyền (trung vị sạch 5).
+  → Nguyên nhân chính là **lệch phân bố** giữa app sạch trong train (nhỏ, ít thành phần) và app thương mại lớn.
+- **Họ B:** 97/99 app ở trạng thái `partial` (app quá lớn, phân tích bị cắt; điểm là cận dưới, xử lý giống bảng 302 mẫu).
+  Hầu hết app lớn đều có `reflection_use`, `encoded_payload_hint`, `native_code_loading`, `crypto_use`, nhiều app có
+  `dynamic_code_loading` (LinkedIn, Lazada B = 0,526). Các năng lực này phổ biến ở app thương mại nên **họ B một mình
+  không tách được app sạch lớn khỏi mã độc**.
+- **Ngưỡng B ứng viên** (gộp 100 sạch cũ + 99 Play = 199 sạch): yếu 0,3998, mạnh 0,5263. Khi đó phát hiện trên
+  202 mẫu độc có điểm B (bảng 302 mẫu) giảm từ 45,5% xuống 14,9% (yếu) và từ 15,8% xuống 1,0% (mạnh).
+  Tính lại chỉ trên 100 sạch cũ ra đúng ngưỡng đang chạy (kiểm tra chéo). **Không thay ngưỡng đang triển khai**;
+  B chỉ dùng làm bằng chứng phụ, cần đi cùng A hoặc C (ô "A mạnh và B mạnh" không báo nhầm app nào).
+- **Tầng 4:** chỉ 6/100 app cài được lên BlissOS x86 (91 app là split APK, phần còn lại chỉ có mã ARM).
+
+Tệp (không commit): `reports/local/dem_20261211/cham_tinh_gplay.py`, `gplay_static_scores.csv`, `nguong_moi_gplay.py`,
+`NGUONG_GPLAY.md`.
+
 ## 5. Tệp
 
 | Tệp | Vai trò |
@@ -341,8 +385,9 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
 ## 6. Chưa làm được và giới hạn
 
 - **Số thật đã có cho n = 139** (mục 4a); chưa có cho model 9 lớp và tập sạch mới.
-- **Tập sạch chỉ từ F-Droid**: ngưỡng hiệu chỉnh trên đó có thể không đúng với app Google Play.
-  File ngưỡng ghi rõ nguồn; cần hiệu chỉnh lại khi có AndroZoo.
+- **Ngưỡng hiệu chỉnh trên tập sạch chủ yếu F-Droid không giữ được FPR trên app Google Play** (mục 4e):
+  A yếu 12,1% (mục tiêu 5%), B yếu 50,5% trên 99 app Play. Chưa thay ngưỡng; cần thêm app sạch thương mại vào train
+  Tầng 1 và tập hiệu chỉnh.
 - **139 mẫu (Benign 70, độc 69), nhãn trùng nguồn tải, chưa có ngày**: chia theo thời gian chưa
   chạy được; khoảng tin cậy rộng. Với 70 mẫu sạch, mục tiêu 5% nghĩa là tối đa 3 mẫu sạch vượt
   ngưỡng, còn ngưỡng mạnh 1% sẽ nằm ngay trên điểm sạch cao nhất (cần ≥ 100 mẫu sạch mới có nghĩa).
