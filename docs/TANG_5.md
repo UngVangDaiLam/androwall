@@ -359,10 +359,72 @@ nên **chỉ báo tỉ lệ báo động giả**, không báo Recall/F1.
   202 mẫu độc có điểm B (bảng 302 mẫu) giảm từ 45,5% xuống 14,9% (yếu) và từ 15,8% xuống 1,0% (mạnh).
   Tính lại chỉ trên 100 sạch cũ ra đúng ngưỡng đang chạy (kiểm tra chéo). **Không thay ngưỡng đang triển khai**;
   B chỉ dùng làm bằng chứng phụ, cần đi cùng A hoặc C (ô "A mạnh và B mạnh" không báo nhầm app nào).
-- **Tầng 4:** chỉ 6/100 app cài được lên BlissOS x86 (91 app là split APK, phần còn lại chỉ có mã ARM).
+- **Tầng 4:** chỉ 6/100 app có thể chạy trên BlissOS x86 (91 app là split APK, phần còn lại chỉ có mã ARM);
+  khi chạy thật (mục 4f) thêm 4/6 báo thiếu split, chỉ 2 app chạy được.
 
 Tệp (không commit): `reports/local/dem_20261211/cham_tinh_gplay.py`, `gplay_static_scores.csv`, `nguong_moi_gplay.py`,
 `NGUONG_GPLAY.md`.
+
+## 4f. Tầng 4 trên 40 mẫu độc mới, app Google Play và trình điều khiển kịch bản (14/12/2026)
+
+**Cách chạy:** chuỗi `l4_dem.sh` trên VM 100 (10:15 → 14:14, khoảng 4 giờ), 3 chặng nối tiếp, Frida bật, mỗi lượt 60 giây
+tương tác rồi khôi phục VM 113 về snapshot `clean`. Kết quả: `reports/local/l4_mal40_20261212/`,
+`l4_sach_gplay_20261212/`, `l4_mal_scripted_20261212/`; phân tích: `reports/local/dem_20261211/PHAN_TICH_VM.md`.
+Thời gian trung bình mỗi lượt Monkey: mẫu độc khoảng 3,8 phút, app sạch khoảng 2,8 phút (gồm cài, chạy, quét bộ nhớ, khôi phục).
+
+| Chặng | Số lượt | Trạng thái | Khôi phục kiểm chứng |
+|---|---|---|---|
+| 40 mẫu độc mới, Monkey | 40 | completed 27, hooks_failed 7, not_launched 6 | 41/41 đạt (gồm 1 lượt cũ) |
+| 6 app sạch Google Play, Monkey | 6 | completed 2, install_failed 4 | 6/6 đạt |
+| 20 mẫu độc cũ (mục 4d), kịch bản | 20 | completed 13, not_launched 5, hooks_failed 2 | 20/20 đạt |
+
+**Khôi phục snapshot đạt 67/67 lượt**, không lượt nào để lại trạng thái bẩn cho lượt sau.
+
+**App Google Play:** 4/6 app (Authenticator, Calculator, Clock, Quora) báo `INSTALL_FAILED_MISSING_SPLIT`: app phát hành
+dạng split APK, apkeep chỉ tải file base nên Android từ chối cài. Chỉ 2 app chạy được: Authy (C = 0,03) và
+Audible (C = 0,2725, có năng lực `shell_exec`). **Audible vượt ngưỡng C đang chạy (0,2501)**; A = 0,009 (dưới ngưỡng),
+B quan sát = 0,240 (vượt B yếu 0,2329). Đây là báo nhầm của họ C trên app sạch.
+
+**Gộp họ C (Monkey + Frida bật), n = 67 mẫu có điểm: sạch 25, độc 42** (25 = 23 sạch mục 4b + 2 Play; 42 = 15 mục 4d + 27 mới):
+
+| Ngưỡng C | Giá trị | Sạch vượt (n = 25) | Độc vượt (n = 42) |
+|---|---|---|---|
+| Đang chạy (23 sạch) | 0,2501 | 1 (Audible) | 21 (50,0%) |
+| Ứng viên (25 sạch) | 0,2725 | 0 | 20 (47,6%) |
+
+Với 25 mẫu sạch, ngưỡng chỉ nằm ngay trên điểm sạch cao nhất; chưa đủ 20 mẫu sạch có **cả** điểm A và C trong
+`oof_layer1.csv` để `calibrate_arbiter.py` hiệu chỉnh họ C. **Không thay ngưỡng đang triển khai**; ghi nhận làm giới hạn.
+
+**A + B + C trên 40 mẫu độc mới (ngưỡng yếu đang chạy, n = 5 mỗi nhóm):**
+
+| Nhóm | n | có điểm C | A bắt | B bắt | C bắt | A hoặc B hoặc C | chỉ C bắt |
+|---|---|---|---|---|---|---|---|
+| Adware | 5 | 3 | 5 | 1 | 1 | 5 | 0 |
+| Banking | 5 | 4 | 5 | 1 | 2 | 5 | 0 |
+| Dropper | 5 | 5 | 4 | 1 | 2 | 4 | 0 |
+| RAT | 5 | 1 | 5 | 3 | 0 | 5 | 0 |
+| Ransomware | 5 | 5 | 4 | 0 | 5 | 5 | 1 |
+| Riskware | 5 | 2 | 5 | 1 | 1 | 5 | 0 |
+| SMS | 5 | 4 | 5 | 2 | 2 | 5 | 0 |
+| Spyware | 5 | 3 | 5 | 3 | 1 | 5 | 0 |
+| **Tổng** | **40** | **27** | **38** | **12** | **14** | **39** | **1** |
+
+- Họ C **cứu 1 mẫu** mà A và B cùng bỏ lọt: Ransomware `seyedcyber.com` (A = 0,134, B = 0, C = 0,45).
+- Mẫu lọt cả ba họ: Dropper `com.xifeng.xjvvjqrdv` (A = 0,117, B = 0,117, C = 0,2305, dưới ngưỡng C).
+- C bắt tốt nhất ở Ransomware (5/5) và kém ở RAT (0/5, chỉ 1/5 có điểm): RAT thường chờ lệnh từ máy chủ điều khiển,
+  mà sandbox cắt mạng nên hành vi không lộ ra trong 60 giây.
+- Mỗi nhóm chỉ 5 mẫu: các tỉ lệ theo nhóm chỉ mang tính minh họa, không đủ để so sánh thống kê.
+
+**Kịch bản so với Monkey (cùng 20 mẫu độc mục 4d):**
+
+| Trình điều khiển | completed | có điểm C | vượt ngưỡng C | trung vị C |
+|---|---|---|---|---|
+| Monkey | 15 | 15 | 7 | 0,214 |
+| Kịch bản | 13 | 13 | 5 | 0,127 |
+
+Trên 13 mẫu cả hai cùng có điểm: kịch bản thấp hơn ở 4 mẫu, bằng ở 9, không cao hơn ở mẫu nào. Kịch bản cố định
+(bấm theo nút/chữ đã biết) **không kích hoạt thêm hành vi** so với Monkey ngẫu nhiên; kịch bản cũng mất thêm 2 mẫu
+`not_launched`. Đây là lý do thử trình điều khiển agent (Ollama cục bộ) ở bước sau.
 
 ## 5. Tệp
 
@@ -392,8 +454,10 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
   chạy được; khoảng tin cậy rộng. Với 70 mẫu sạch, mục tiêu 5% nghĩa là tối đa 3 mẫu sạch vượt
   ngưỡng, còn ngưỡng mạnh 1% sẽ nằm ngay trên điểm sạch cao nhất (cần ≥ 100 mẫu sạch mới có nghĩa).
 - **Danh sách 5 lớp vẫn viết cứng** ở `meta_arbiter.py`, `oof_scores.py`, `stacking.py` (chưa gom).
-- **Họ C mới có trên 38 mẫu** (23 sạch, 15 độc; mục 4d). Ablation ba họ trên toàn tập chưa có ý nghĩa.
-  5/20 mẫu độc không chạy được: 2 làm Frida không nạp được hook, 3 không khởi động.
+- **Họ C mới có trên 67 mẫu** (25 sạch, 42 độc; mục 4d, 4f). Ablation ba họ trên toàn tập chưa có ý nghĩa.
+  Mẫu độc không chạy được: 5/20 (mục 4d) và 13/40 (mục 4f: 7 Frida không nạp được hook, 6 không khởi động).
+  Ngưỡng C đang chạy báo nhầm 1/25 app sạch (Audible, `shell_exec`); chưa đủ mẫu sạch để hiệu chỉnh lại.
+- **App Google Play trên Tầng 4:** split APK (apkeep chỉ tải base) không cài được: 4/6 app x86 thất bại, chỉ 2 app chạy.
 - **Ngữ cảnh nguồn cài và thời gian dùng** cần đọc từ thiết bị qua ADB; chưa nối. Ngữ cảnh chưa
   tham gia `eval_fusion.py` vì bảng điểm không có các cột này.
 - **Phân loại nhiều cấp** (loại/họ mã độc) chưa làm; trọng tài hiện chỉ ra mức rủi ro và năng lực.
