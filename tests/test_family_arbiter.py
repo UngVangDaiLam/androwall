@@ -160,6 +160,10 @@ class ContextTests(unittest.TestCase):
 
 
 class ThresholdFileTests(unittest.TestCase):
+    def test_meta_nguong_dang_chay_ghi_duoc_json_khong_nan(self):
+        # Worker ghi bao cao voi allow_nan=False; NaN trong meta lam hong moi luot quet APK.
+        json.dumps(fa.load_thresholds()[2], allow_nan=False)
+
     def test_khong_co_file_thi_dung_de_xuat(self):
         th, calibrated, _ = fa.load_thresholds(os.path.join(tempfile.gettempdir(), "khong-ton-tai.json"))
         self.assertEqual(th, fa.DEFAULT_THRESHOLDS)

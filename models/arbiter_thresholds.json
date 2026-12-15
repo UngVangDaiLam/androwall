@@ -80,8 +80,8 @@
         ],
         "fpr_weak": 0.0,
         "fpr_strong": 0.0,
-        "detect_weak_in_sample": NaN,
-        "detect_strong_in_sample": NaN,
+        "detect_weak_in_sample": null,
+        "detect_strong_in_sample": null,
         "notes": [
           "so mau sach (23) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat",
           "23 app sach chay Tang 4 (monkey + Frida), CHUA co mau doc; yeu = manh vi diem sach toi da 0,25"

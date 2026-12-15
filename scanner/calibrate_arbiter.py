@@ -65,7 +65,9 @@ def run(a):
         out[K] = {"weak": weak, "strong": strong, "n_benign": len(sb), "n_malicious": len(sm),
                   "ci95_weak": ci_w, "ci95_strong": ci_s,
                   "fpr_weak": i["fpr_weak_actual"], "fpr_strong": i["fpr_strong_actual"],
-                  "detect_weak_in_sample": det_w, "detect_strong_in_sample": det_s,
+                  # NaN (chua co mau doc) -> null: worker ghi bao cao bang json allow_nan=False.
+                  "detect_weak_in_sample": None if len(sm) == 0 else det_w,
+                  "detect_strong_in_sample": None if len(sm) == 0 else det_s,
                   "notes": i["notes"]}
     print("\nLUU Y: ti le 'phat hien' o tren la tren chinh tap nay (chi de tham khao). So lieu bao cao "
           "phai lay tu scanner\\eval_fusion.py (nguong chon tren fold train, do tren fold test).")
