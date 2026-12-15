@@ -426,6 +426,24 @@ Trên 13 mẫu cả hai cùng có điểm: kịch bản thấp hơn ở 4 mẫu,
 (bấm theo nút/chữ đã biết) **không kích hoạt thêm hành vi** so với Monkey ngẫu nhiên; kịch bản cũng mất thêm 2 mẫu
 `not_launched`. Đây là lý do thử trình điều khiển agent (Ollama cục bộ) ở bước sau.
 
+## 4g. Tầng 4: agent Ollama so với Monkey (14–15/12/2026)
+
+Chi tiết: `docs/TANG4_AGENT_4GIB_20261215.md`. VM 113 4 GiB, runner v0.5, agent `qwen2.5:3b` (Ollama cục bộ trên VM 101),
+Frida bật, mỗi lượt agent dừng ở 40 bước. Khôi phục snapshot đạt 32/32 lượt (12 sạch + 20 độc).
+
+| Tập | n | Trình điều khiển | Lượt dùng được | Vượt ngưỡng C 0,2501 | Thời gian TB/lượt |
+|---|---|---|---|---|---|
+| App sạch | 6 | Monkey | 5 | 1 (Audible) | – |
+| App sạch | 6 | Agent | 6 | 1 (Audible) | 40 bước × 11,6 s |
+| Mẫu độc | 10 | Monkey | 9 | 3 | 647 s |
+| Mẫu độc | 10 | Agent | 8 | 2 | 399 s |
+
+Trên 7 mẫu độc cả hai cùng chạy được, cả hai vượt ngưỡng ở đúng 2 mẫu như nhau (Banking 33ece839, Dropper fceae66b).
+Agent không phát hiện thêm năng lực nào; Monkey thấy thêm `clipboard_read` ở 1 mẫu. Báo nhầm Audible (`shell_exec`)
+lặp lại với cả hai trình điều khiển, nên đây là đặc điểm của app chứ không phải của Monkey. 10 mẫu độc được chọn trong
+số mẫu đã chạy được ngày 12/12 (thiên lệch chọn mẫu), mỗi nhóm 1–2 mẫu: chỉ minh họa. **Không đổi ngưỡng C; Monkey
+vẫn là mặc định cho chạy hàng loạt.** Các lượt này chưa gộp vào `family_c_scores.csv` (số liệu mục 4f giữ nguyên).
+
 ## 5. Tệp
 
 | Tệp | Vai trò |
@@ -457,6 +475,8 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
 - **Họ C mới có trên 67 mẫu** (25 sạch, 42 độc; mục 4d, 4f). Ablation ba họ trên toàn tập chưa có ý nghĩa.
   Mẫu độc không chạy được: 5/20 (mục 4d) và 13/40 (mục 4f: 7 Frida không nạp được hook, 6 không khởi động).
   Ngưỡng C đang chạy báo nhầm 1/25 app sạch (Audible, `shell_exec`); chưa đủ mẫu sạch để hiệu chỉnh lại.
+- **Agent Tầng 4 (Ollama 3b) không bắt thêm mẫu độc so với Monkey** (mục 4g, n = 10 độc, 6 sạch); dừng cứng 40 bước,
+  mô hình 7b không chạy được do máy chủ thiếu RAM.
 - **App Google Play trên Tầng 4:** split APK (apkeep chỉ tải base) không cài được: 4/6 app x86 thất bại, chỉ 2 app chạy.
 - **Ngữ cảnh nguồn cài và thời gian dùng** cần đọc từ thiết bị qua ADB; chưa nối. Ngữ cảnh chưa
   tham gia `eval_fusion.py` vì bảng điểm không có các cột này.
