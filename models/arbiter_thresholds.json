@@ -2,8 +2,8 @@
   "calibrated": true,
   "thresholds": {
     "A": [
-      0.3056,
-      0.8791
+      0.3707,
+      0.9044
     ],
     "B": [
       0.2329,
@@ -19,29 +19,29 @@
     "target_fpr_weak": 0.05,
     "target_fpr_strong": 0.01,
     "n_samples": 3531,
-    "n_benign": "A: 1229, B: 100, C: 23",
+    "n_benign": "A: 1265, B: 100, C: 23",
     "n_malicious": 2302,
-    "benign_source": "A: F-Droid + Google Play (OOF model 9 lop); B: 100 app sach (bang 302 mau 9 nhom); C: 23 app sach chay Tang 4",
+    "benign_source": "A: F-Droid + Google Play (OOF model dexmoi_20261216); B: 100 app sach (bang 302 mau 9 nhom); C: 23 app sach chay Tang 4",
     "families": {
       "A": {
-        "weak": 0.3056,
-        "strong": 0.8791,
-        "n_benign": 1229,
-        "n_malicious": 2302,
+        "weak": 0.3707,
+        "strong": 0.9044,
+        "n_benign": 1265,
+        "n_malicious": 2313,
         "ci95_weak": [
-          0.20201683044433594,
-          0.47828924655914307
+          0.23676037192344668,
+          0.5096048712730408
         ],
         "ci95_strong": [
-          0.7965456694364548,
-          0.9561877846717834
+          0.8215691298246384,
+          0.9594562090933323
         ],
-        "fpr_weak": 0.04963384865744508,
-        "fpr_strong": 0.009764035801464606,
-        "detect_weak_in_sample": 0.9739357080799305,
-        "detect_strong_in_sample": 0.9178974804517811,
+        "fpr_weak": 0.04980237154150197,
+        "fpr_strong": 0.009486166007905139,
+        "detect_weak_in_sample": 0.9762213575443147,
+        "detect_strong_in_sample": 0.9174232598357112,
         "notes": [
-          "11/12/2026: theo OOF model 9 lop (sach 1229 / doc 2302)"
+          "16/12/2026: theo OOF model dexmoi_20261216 (sach 1265 / doc 2313); cu 0.3056/0.8791"
         ]
       },
       "B": {
@@ -90,6 +90,7 @@
     },
     "score_a": "1 - p_Benign, diem out-of-fold cua Tang 1",
     "rounding": "lam tron LEN 4 chu so (round_up4) tu 11/12/2026",
-    "updated_B": "2026-12-11T11:14:25"
+    "updated_B": "2026-12-11T11:14:25",
+    "updated_A": "2026-12-16"
   }
 }

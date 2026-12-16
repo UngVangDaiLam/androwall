@@ -1,9 +1,9 @@
 {
-  "threshold": 0.86,
+  "threshold": 0.93,
   "rule": "Nhan doan khac Benign va xac suat lop cao nhat < threshold -> 'Ma doc, chua xac dinh loai'",
-  "chosen_on": "OOF 5 fold phan development (dataset/processed/oof_layer1_8nhom.csv), nguong nho nhat co do dung nhom >= 0.90 tren mau doan doc & that doc",
-  "oof": {"n_malware_predicted_malware": 2186, "kept_ratio": 0.672, "group_accuracy_kept": 0.925, "group_accuracy_no_threshold": 0.726},
-  "test_heldout": {"n_malware_predicted_malware": 621, "kept_ratio": 0.802, "group_accuracy_kept": 0.934, "group_accuracy_no_threshold": 0.842},
-  "model": "models_candidate/8nhom_20261211 (static_model.pkl sha256 6cd43990ecf5dd8a...)",
-  "date": "2026-12-11"
+  "chosen_on": "OOF 5 fold phan development (dataset/processed/oof_layer1_dexmoi_20261216.csv), nguong nho nhat (buoc 0.01 tu 0.50) co do dung nhom >= 0.90 tren mau doan doc & that doc; cung quy tac tai lap dung 0.86 tren OOF 8nhom_20261211",
+  "oof": {"n_malware_predicted_malware": 2227, "kept_ratio": 0.619, "group_accuracy_kept": 0.914, "group_accuracy_no_threshold": 0.715},
+  "test_heldout": {"n_malware_predicted_malware": 658, "kept_ratio": 0.783, "group_accuracy_kept": 0.918, "group_accuracy_no_threshold": 0.837},
+  "model": "models_candidate/dexmoi_20261216 (static_model.pkl sha256 60c46f703e2e3e15...)",
+  "date": "2026-12-16"
 }

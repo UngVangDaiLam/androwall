@@ -481,3 +481,11 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
 - **Ngữ cảnh nguồn cài và thời gian dùng** cần đọc từ thiết bị qua ADB; chưa nối. Ngữ cảnh chưa
   tham gia `eval_fusion.py` vì bảng điểm không có các cột này.
 - **Phân loại nhiều cấp** (loại/họ mã độc) chưa làm; trọng tài hiện chỉ ra mức rủi ro và năng lực.
+
+## 4h. Ngưỡng họ A theo model Tầng 1 mới (16/12/2026)
+
+Model Tầng 1 đã được huấn luyện lại, có thêm 42 mẫu Dropper chứa DEX mồi (`docs/DEX_MOI_20261216.md` mục 6). Ngưỡng họ A vì vậy được hiệu chỉnh lại bằng `calibrate_arbiter.py --oof oof_layer1_dexmoi_20261216.csv` (sạch 1265, độc 2313):
+- Ngưỡng yếu: 0,3056 → **0,3707**.
+- Ngưỡng mạnh: 0,8791 → **0,9044**.
+
+Họ B (0,2329 / 0,3646) và họ C (0,2501) giữ nguyên. Các số liệu Tầng 5 ghi trước ngày này dùng model và ngưỡng cũ.
