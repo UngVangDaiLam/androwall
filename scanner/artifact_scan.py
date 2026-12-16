@@ -9,6 +9,8 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
+from scanner.dex_loader import decoy_dex_names
+
 RULE_FILE = Path(__file__).with_name("rules") / "layer2.yar"
 MAX_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 256 * 1024 * 1024
@@ -47,12 +49,20 @@ def scan_artifacts(apk_path, timeout=30):
         yara_status = "unavailable"
         issues.append({"component": "yara", "reason": f"{type(exc).__name__}: {exc}"})
     archive_readable = False
+    seen_content = set()
     try:
         with zipfile.ZipFile(apk_path) as archive:
             archive_readable = True
             entries = archive.infolist()
             if len(entries) > MAX_ENTRIES:
                 issues.append({"component": "archive", "reason": "Giới hạn số mục ZIP"})
+            decoys = decoy_dex_names(m.filename for m in entries)
+            if decoys:
+                # Chong phan tich: Android khong nap cac tep nay, chi de lam hong cong cu doc DEX.
+                counts["decoy_dex"] = len(decoys)
+                findings.append({"rule_id": "decoy_dex", "title": "DEX mồi Android không nạp (né công cụ phân tích)",
+                                 "severity": "medium", "file_path": decoys[0], "count": len(decoys),
+                                 "examples": decoys[:5]})
             for member in sorted(entries[:MAX_ENTRIES], key=lambda m: m.filename):
                 name = member.filename
                 if member.is_dir():
@@ -72,6 +82,12 @@ def scan_artifacts(apk_path, timeout=30):
                         data = stream.read(MAX_MEMBER_BYTES + 1)
                     if len(data) > MAX_MEMBER_BYTES or bytes_scanned + len(data) > MAX_TOTAL_BYTES:
                         raise ValueError("Vượt giới hạn byte giải nén")
+                    digest = hashlib.sha256(data).digest()
+                    if digest in seen_content:
+                        # Noi dung trung (vd hang tram DEX moi rong) chi quet 1 lan, khong tinh vao ngan sach byte.
+                        counts["duplicate_members"] += 1
+                        continue
+                    seen_content.add(digest)
                     bytes_scanned += len(data)
                     counts["members_scanned"] += 1
                     embedded = name.startswith(("assets/", "res/raw/"))

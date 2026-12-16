@@ -18,7 +18,7 @@ import re
 import hashlib
 from collections import Counter, defaultdict
 
-from androguard.misc import AnalyzeAPK
+from scanner.dex_loader import analyze_apk
 from scanner.code_layers import analyze_code_layers
 from scanner.artifact_scan import scan_artifacts
 from scanner.family_scores import score_family_b
@@ -463,11 +463,13 @@ def _grade(score):
 def analyze_deep(apk_path):
     """Chạy toàn bộ các lớp phân tích tĩnh cục bộ. Trả về dict báo cáo (JSON-serializable)."""
     parse_error = None
+    dex_errors = []
     _progress("deep_parse", "Androguard đang đọc manifest và toàn bộ DEX", "layer2", "parse", "started")
     try:
-        a, d, dx = AnalyzeAPK(apk_path)
+        a, d, dx, dex_meta = analyze_apk(apk_path)
+        dex_errors = dex_meta["dex_errors"]
         _progress("deep_parse", "Đã dựng mô hình lớp/hàm từ DEX", "layer2", "parse", "completed",
-                  dex_files=len(d))
+                  dex_files=len(d), decoy_dex=len(dex_meta["decoy_dex"]))
     except Exception as exc:
         # Keep file-level evidence when a deliberately damaged DEX cannot be parsed.
         from androguard.core.apk import APK
@@ -535,6 +537,8 @@ def analyze_deep(apk_path):
         layer['sha256'] = hashes['sha256']
         if parse_error:
             layer['parse_error'] = parse_error
+        if dex_errors:
+            layer['dex_errors'] = dex_errors
     for _name, _step in (("layer2", "methods"), ("layer3", "flows")):
         _layer = code_layers.get(_name) or {}
         _progress("deep_" + _step, "Đã duyệt xong các hàm", _name, _step,

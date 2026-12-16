@@ -25,7 +25,7 @@ import warnings
 from collections import Counter
 
 from androguard.core.apk import APK
-from androguard.misc import AnalyzeAPK
+from scanner.dex_loader import analyze_apk
 from apkInspector.axml import parse_apk_for_manifest
 from apkInspector.indicators import apk_tampering_check
 
@@ -262,7 +262,7 @@ def extract_features(apk_path: str) -> dict:
     cong them metadata (khong dua vao model): sha256, package_name, manifest_source.
     """
     try:
-        a, d, dx = AnalyzeAPK(apk_path)
+        a, d, dx, _ = analyze_apk(apk_path)
     except Exception as e:
         # DEX bi lam hong -> van doc manifest/quyen/component, opcode = 0.0
         warnings.warn(f"AnalyzeAPK loi, chi doc manifest: {e!r}")

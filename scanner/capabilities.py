@@ -94,9 +94,11 @@ RULE_TO_CAPABILITY = {
 # Rule hop le nhung KHONG mang capability (khong vao diem ho B). Danh sach tuong minh:
 #  - display_only: luat trong layer2.yar co meta display_only = true (test kiem hai noi khop nhau);
 #  - retired: luat da bo khoi layer2.yar; bao cao/cache cu van co the chua ten nay.
+#  - artifact_only: phat hien muc tep cua artifact_scan (khong phai luat YARA), chi hien thi.
 NO_CAPABILITY_RULES = {
     "yara_DEX_Emulator_Checks_Weak": "display_only",   # 24/11/2026: SDK chong gian lan app tai chinh
     "yara_Native_Dynamic_Linker": "retired",           # 24/11/2026: 18/75 sach vs 14/118 doc
+    "decoy_dex": "artifact_only",                       # 16/12/2026: chi hien thi, chua hieu chinh vao diem ho B
 }
 
 # Tang 3: rule cung ham va rule lien ham 1 buoc (v2.3.0; v2.4.0 chi them dich Volley) cung anh xa theo loai du lieu.
