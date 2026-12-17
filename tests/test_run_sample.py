@@ -1111,6 +1111,44 @@ class AntiFridaTests(unittest.TestCase):
         self.assertIn("not_launched", rep["anti_analysis"]["signals"])
         self.assertTrue(any("--no-frida" in x for x in rep["limitations"]))
 
+    START = ("12-16 20:39:15.618   600   620 I ActivityManager: Start proc 4242:%s/u0a123 for "
+             "pre-top-activity {%s/%s.Main}\n" % (PKG, PKG, PKG))
+
+    def test_crash_after_start_is_crashed_early_and_keeps_events(self):
+        w = World(launched=False, **self.base.hook_and_drop())
+        w.logcat_out = self.START + (
+            "12-16 20:39:16.900   999   999 E AndroidRuntime: Caused by: java.lang.Other: app khac\n"
+            "12-16 20:39:16.994  4242  4242 E AndroidRuntime: FATAL EXCEPTION: main\n"
+            "12-16 20:39:16.994  4242  4242 E AndroidRuntime: Process: %s, PID: 4242\n"
+            "12-16 20:39:16.994  4242  4242 E AndroidRuntime: java.lang.RuntimeException: Unable to instantiate\n"
+            "12-16 20:39:16.994  4242  4242 E AndroidRuntime: \tat android.app.ActivityThread.x(A.java:1)\n"
+            "12-16 20:39:16.994  4242  4242 E AndroidRuntime: Caused by: java.lang.ClassNotFoundException: a.B on path: DexPathList[]\n"
+            % PKG)
+        rep, _, code = self.go(w)
+        self.assertEqual((rep["status"], code), ("crashed_early", 1))
+        self.assertEqual(rep["crash"], "java.lang.ClassNotFoundException: a.B")
+        self.assertEqual(rep["dynamic_available"], 0)
+        self.assertGreater(rep["event_count"], 0)
+        self.assertIn("not_launched", rep["anti_analysis"]["signals"])    # van kich hoat luot khong Frida
+
+    def test_native_crash_and_silent_exit(self):
+        w = World(launched=False)
+        w.logcat_out = self.START + ("12-16 20:39:16.994  4242  4250 F libc    : Fatal signal 11 (SIGSEGV), "
+                                     "code 1 in tid 4250\n")
+        rep, _, _ = self.go(w)
+        self.assertEqual(rep["status"], "crashed_early")
+        self.assertTrue(rep["crash"].startswith("Fatal signal 11 (SIGSEGV)"))
+        w = World(launched=False)
+        w.logcat_out = self.START                       # tu thoat, khong co vet crash
+        rep, _, _ = self.go(w)
+        self.assertEqual((rep["status"], rep["crash"]), ("crashed_early", None))
+
+    def test_start_proc_of_another_package_is_still_not_launched(self):
+        w = World(launched=False)
+        w.logcat_out = self.START.replace("4242:" + PKG, "4242:" + PKG + ".other")
+        rep, _, _ = self.go(w)
+        self.assertEqual(rep["status"], "not_launched")
+
     def test_logcat_hits_only_from_app_pid_and_not_avc(self):
         w = World(**self.base.hook_and_drop())
         w.logcat_out = ("12-10 10:00:00.000  4242  4250 W Guard   : frida server detected, exiting\n"

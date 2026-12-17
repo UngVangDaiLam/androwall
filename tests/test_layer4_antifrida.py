@@ -57,6 +57,8 @@ def report(status="completed", frida="on", alive=1.0, endpoints=(), dropped=(), 
 
 class CompareTests(unittest.TestCase):
     def test_not_launched_with_frida_but_runs_without(self):
+        crashed = compare_runs(report("crashed_early", alive=0.0), report(frida="off", alive=0.9))
+        self.assertIn("có Frida app không chạy được, không Frida thì chạy", crashed["reasons"])
         c = compare_runs(report("not_launched", alive=0.0), report(frida="off", alive=0.9))
         self.assertEqual(c["verdict"], "evasion_observed")
         self.assertTrue(any("không chạy được" in r for r in c["reasons"]))
@@ -248,9 +250,10 @@ class JobsTests(unittest.TestCase):
         self.assertEqual(out["report"]["no_frida_run"]["status"], "completed")
         self.assertTrue(out["report"]["anti_analysis"]["suspected"])
 
-    def test_not_launched_without_rerun_still_errors(self):
-        with self.assertRaises(Layer4ReportError):
-            self.go(report("not_launched", suspected=True, signals=["not_launched"]))
+    def test_not_launched_without_rerun_has_no_family_c(self):
+        out = self.go(report("not_launched", suspected=True, signals=["not_launched"]))
+        self.assertEqual(out["status"], "no_data")
+        self.assertNotIn("family_c", out)
 
     def test_no_frida_run_alone(self):
         out = self.go(report(frida="off"))

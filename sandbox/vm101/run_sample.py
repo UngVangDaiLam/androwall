@@ -635,6 +635,26 @@ def app_log_lines(logcat_text, pids, pkg):
     return out
 
 
+def early_exit(logcat_text, pkg):
+    """(started, crash line) for an app that has no process left after the launcher intent.
+    crash is None when the process ended without a Java/native crash in logcat."""
+    pids = set(re.findall(r'ActivityManager: Start proc (\d+):%s/' % re.escape(pkg), logcat_text or ''))
+    if not pids:
+        return False, None
+    first = cause = None
+    for line in app_log_lines(logcat_text, pids, pkg):
+        if ' AndroidRuntime: ' in line:
+            msg = line.split(' AndroidRuntime: ', 1)[1].strip()
+            if msg.startswith('Caused by: '):
+                cause = msg[len('Caused by: '):]        # the last one is the root cause
+            elif first is None and not msg.startswith(('FATAL EXCEPTION', 'Process: ', 'at ')) \
+                    and re.match(r'[\w.$]+(:|$)', msg):
+                first = msg
+        elif first is None and 'Fatal signal' in line:
+            first = line[line.index('Fatal signal'):].strip()
+    return True, (cause or first or '').split(' on path: ')[0][:300] or None
+
+
 def anti_analysis(frida_on, launched, raw_text, logcat_text, observed, driver_s, pkg=None):
     """Signals that the sample noticed Frida. Only computed for runs WITH Frida; suspicion,
     not proof (a crash looks the same). Lines are cut and limited."""
@@ -1009,8 +1029,12 @@ def main(argv=None):
         report['limitations'].append('the sample may have detected Frida (%s); rerun with '
                                      '--no-frida and compare' % ', '.join(report['anti_analysis']['signals']))
     if not launched:
+        started, report['crash'] = early_exit(logcat_text, pkg)
+        if started:
+            finish('crashed_early', 'the app process started, then ended within 5 s (%s); events '
+                   'are partial' % (report['crash'] or 'no crash in logcat'))
         finish('not_launched', 'no process after launcher intent (no launcher '
-               'activity, or crash at start)')
+               'activity, or the app could not start)')
     if a.driver == 'monkey':
         report['limitations'].append('Monkey random input; '
                                      + ('Java-level hooks only; ' if frida_on else '')

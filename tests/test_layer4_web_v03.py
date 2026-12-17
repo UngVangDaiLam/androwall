@@ -22,7 +22,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from web import layer4_connector as conn  # noqa: E402
-from web.layer4_jobs import (Layer4Jobs, Layer4ReportError, REPORT_STATUS_MESSAGES,  # noqa: E402
+from web.layer4_jobs import (Layer4Jobs, Layer4ReportError, MISSING_SPLIT_MESSAGE, NO_DATA_MESSAGES,  # noqa: E402
+                             NO_DATA_NOTE, REPORT_STATUS_MESSAGES,
                              CONNECTOR_EXIT_MESSAGES, JOB_MARGIN_S)
 from sandbox.models import check_base_url, openai_compatible  # noqa: E402
 
@@ -207,11 +208,55 @@ class JobsTests(unittest.TestCase):
 
     def test_every_refusal_status_has_a_message(self):
         for status in ("isolation_failed", "reset_unavailable", "sandbox_dirty", "awaiting_reset", "device_unavailable",
-                       "driver_unavailable", "install_failed", "package_unknown", "not_launched", "hooks_failed"):
+                       "driver_unavailable"):
             msg, _ = self.run_with(stdout=self.report(status=status))
             self.assertEqual(msg, "%s (%s)" % (REPORT_STATUS_MESSAGES[status], status))
         msg, _ = self.run_with(stdout=self.report(status="weird"))
         self.assertEqual(msg, "Sandbox không hoàn tất lượt chạy.")
+
+    def test_sample_that_cannot_run_is_no_data_not_error(self):
+        for status in ("package_unknown", "not_launched", "hooks_failed"):
+            out, _ = self.run_with(stdout=self.report(status=status, dynamic_available=0))
+            self.assertEqual(out["status"], "no_data")
+            self.assertEqual(out["message"], "%s %s (%s)" % (NO_DATA_MESSAGES[status], NO_DATA_NOTE, status))
+            self.assertNotIn("family_c", out)                # Tang 5 khong cham diem C cho luot do dang
+
+    def test_install_failure_of_the_sandbox_stays_an_error(self):
+        for why in ("error: device offline", "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", ""):
+            out, _ = self.run_with(stdout=self.report(status="install_failed", limitations=[why]))
+            self.assertEqual(out, REPORT_STATUS_MESSAGES["install_failed"] + " (install_failed)")
+
+    def test_crashed_early_keeps_partial_events(self):
+        events = [{"capability": "dynamic_code_loading", "api": "InMemoryDexClassLoader", "detail": "x"}] * 2
+        out, _ = self.run_with(stdout=self.report(
+            status="crashed_early", dynamic_available=0, events=events, event_count=2,
+            crash="java.lang.ClassNotFoundException: a.B", reset={"status": "auto_background"}))
+        self.assertEqual(out["status"], "no_data")
+        self.assertIn("crash", out["message"])
+        self.assertIn("ClassNotFoundException: a.B", out["message"])
+        self.assertIn("chạy ngầm", out["message"])
+        self.assertEqual((out["report"]["event_count"], len(out["report"]["events"])), (2, 2))
+        out, _ = self.run_with(stdout=self.report(status="crashed_early", dynamic_available=0, crash=None))
+        self.assertIn("tự thoát", out["message"])
+
+    def test_no_data_with_failed_reset_says_so(self):
+        out, _ = self.run_with(stdout=self.report(status="not_launched", reset={"status": "auto_failed"}))
+        self.assertIn("Tự khôi phục sandbox thất bại", out["message"])
+
+    def test_early_refusal_without_events_is_no_data(self):
+        rep = {"layer": 4, "status": "package_unknown", "sha256": self.sha, "dynamic_available": 0}
+        out, _ = self.run_with(stdout=json.dumps(rep))
+        self.assertEqual((out["status"], out["report"]["event_count"]), ("no_data", 0))
+
+    def test_missing_split_is_explained(self):
+        adb = "adb: failed to install a.apk: Failure [INSTALL_FAILED_MISSING_SPLIT: Missing split for p]"
+        out, _ = self.run_with(stdout=self.report(status="install_failed", limitations=["x", adb]))
+        self.assertEqual(out["status"], "no_data")
+        self.assertEqual(out["message"], "%s %s (install_failed)" % (MISSING_SPLIT_MESSAGE, NO_DATA_NOTE))
+        out, _ = self.run_with(stdout=self.report(
+            status="install_failed", limitations=["Failure [INSTALL_FAILED_NO_MATCHING_ABIS]"]))
+        self.assertEqual(out["status"], "no_data")
+        self.assertIn("INSTALL_FAILED_NO_MATCHING_ABIS", out["message"])
 
     def test_completed_run_awaiting_external_reset_says_so(self):
         out, _ = self.run_with(stdout=self.report(reset={"status": "awaiting_external", "canary_set": True}))

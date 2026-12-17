@@ -136,8 +136,10 @@ class JobsOnCompleteTests(unittest.TestCase):
 
     def test_not_called_on_failed_run(self):
         called = []
-        st = self.drive(lambda state: called.append(1), report_status="not_launched")
+        st = self.drive(lambda state: called.append(1), report_status="device_unavailable")
         self.assertEqual(st["status"], "error")
+        st = self.drive(lambda state: called.append(1), report_status="not_launched")
+        self.assertEqual(st["status"], "no_data")
         self.assertEqual(called, [])
 
 

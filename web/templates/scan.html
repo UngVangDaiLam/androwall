@@ -789,6 +789,20 @@ document.addEventListener('DOMContentLoaded', function() {
         const evidence = card.querySelector('[data-layer4-evidence]');
         let lastLayer4 = null;
 
+        function showLayer4Events({ event_count: count, events }) {
+            if (!events.length) return;
+            const shown = events.length < count ? `${events.length}/${count}` : count;
+            evidence.innerHTML = `<details class="small mt-2">
+                <summary>Xem bằng chứng (${shown})</summary>
+                <ul class="mt-2 mb-0">${events.map(event => `
+                    <li class="mb-2" style="overflow-wrap:anywhere;">
+                        <strong>${escapeHtml(event.capability)}</strong>
+                        <code>${escapeHtml(event.api)}</code>
+                        <div>${escapeHtml(event.detail)}</div>
+                    </li>`).join('')}</ul>
+            </details>`;
+        }
+
         async function poll() {
             if (!card.isConnected) return;
             try {
@@ -799,9 +813,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 status.textContent = state.message;
                 if (window._resultFlow && state.status !== lastLayer4) {
                     lastLayer4 = state.status;
-                    const map = { queued: 'started', running: 'started', completed: 'completed', error: 'failed' };
-                    const extra = state.status === 'completed' && state.report ? { events: state.report.event_count } : {};
-                    const finished = state.status === 'completed' || state.status === 'error';
+                    const map = { queued: 'started', running: 'started', completed: 'completed', no_data: 'skipped', error: 'failed' };
+                    const extra = state.report ? { events: state.report.event_count } : {};
+                    const finished = ['completed', 'no_data', 'error'].includes(state.status);
                     window._resultFlow.append([{ stage: 'layer4_' + state.status, message: state.message || '',
                         t: null, node: 'layer4', state: map[state.status] || 'info', data: extra },
                         ...(finished ? (window._heldFlowEvents || []) : [])], true);
@@ -809,7 +823,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 if (state.status === 'completed') {
                     refreshTang5AfterLayer4(state);
-                    const { event_count: count, events } = state.report;
+                    const count = state.report.event_count;
                     status.textContent += ` ${count} sự kiện quan sát được.`;
                     const ag = state.report.agent;
                     if (state.report.driver === 'agent' && ag) {
@@ -837,22 +851,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                     }
                     if (state.report.frida_mode === 'off') status.textContent += ' Lượt này chạy không Frida (không hook API).';
-                    if (events.length) {
-                        const shown = events.length < count ? `${events.length}/${count}` : count;
-                        evidence.innerHTML = `<details class="small mt-2">
-                            <summary>Xem bằng chứng (${shown})</summary>
-                            <ul class="mt-2 mb-0">${events.map(event => `
-                                <li class="mb-2" style="overflow-wrap:anywhere;">
-                                    <strong>${escapeHtml(event.capability)}</strong>
-                                    <code>${escapeHtml(event.api)}</code>
-                                    <div>${escapeHtml(event.detail)}</div>
-                                </li>`).join('')}</ul>
-                        </details>`;
-                    }
+                    showLayer4Events(state.report);
                 } else if (state.status === 'queued' || state.status === 'running') {
                     setTimeout(poll, 1500);
                 } else {
-                    showTang5Final(null);   // Tầng 4 lỗi: kết luận Tầng 5 chỉ với bằng chứng tĩnh
+                    if (state.report) showLayer4Events(state.report);   // app crash sớm: một phần sự kiện
+                    showTang5Final(null);   // Tầng 4 lỗi hoặc không có dữ liệu: Tầng 5 chỉ dùng bằng chứng tĩnh
                 }
             } catch {
                 if (card.isConnected) status.textContent = 'Không đọc được trạng thái Tầng 4.';

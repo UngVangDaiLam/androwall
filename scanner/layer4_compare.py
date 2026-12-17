@@ -32,7 +32,7 @@ def run_metrics(report):
     return {
         "status": status,
         "frida_mode": str(report.get("frida_mode") or "on"),
-        "launched": status not in ("not_launched", "install_failed", "package_unknown", ""),
+        "launched": status not in ("not_launched", "crashed_early", "install_failed", "package_unknown", ""),
         "alive_ratio": alive if isinstance(alive, (int, float)) else None,
         "first_gone_s": obs.get("first_gone_s"),
         "endpoints": sorted({"%s:%s" % (e.get("ip"), e.get("port")) for e in endpoints

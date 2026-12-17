@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import subprocess
 import threading
 import uuid
@@ -49,10 +50,18 @@ REPORT_STATUS_MESSAGES = {
     "device_unavailable": "Không kết nối được thiết bị Android trong sandbox.",
     "driver_unavailable": "Bộ điều khiển (Monkey/agent) trong sandbox chưa sẵn sàng.",
     "install_failed": "Sandbox không cài được APK.",
-    "package_unknown": "Sandbox không xác định được gói ứng dụng sau khi cài.",
-    "not_launched": "Ứng dụng không khởi động được trong sandbox.",
-    "hooks_failed": "Hook Frida không sẵn sàng, không có dữ liệu động.",
 }
+# Mau khong chay duoc (khong phai sandbox hong) -> trang thai "no_data": khong bao do, khong cham ho C.
+NO_DATA_MESSAGES = {
+    "package_unknown": "Không có dữ liệu động: đã cài APK nhưng không xác định được gói ứng dụng.",
+    "not_launched": "Không có dữ liệu động: ứng dụng không khởi động (không có màn hình chính "
+                    "hoặc không chạy được trên máy ảo).",
+    "hooks_failed": "Không có dữ liệu động: Frida không gắn được hook vào ứng dụng này.",
+}
+NO_DATA_NOTE = "Đây không phải kết luận an toàn."
+# install_failed: ly do that cua Android nam trong limitations (run_sample.py ghi lai loi adb).
+MISSING_SPLIT_MESSAGE = ("APK này chỉ là phần base của một gói tách (App Bundle), thiếu split nên Android "
+                         "không cho cài.")
 # Khoi phuc ngoai (run_sample.py v0.4, khong co L4_RESET_COMMAND): luot nay xong nhung sandbox
 # cho rollback tay + verify-reset truoc luot ke tiep.
 AWAITING_RESET_NOTE = ("Sandbox đang chờ khôi phục (rollback VM 113 về clean rồi chạy "
@@ -79,6 +88,38 @@ CONNECTOR_EXIT_MESSAGES = {
 }
 # Du phong ngoai han chot cua bo ket noi (bo ket noi tu dung truoc).
 JOB_MARGIN_S = 60
+
+
+def _no_data_message(report):
+    """Ly do mau khong cho du lieu dong, hoac None neu loi thuoc ve sandbox (van bao do)."""
+    status = report.get("status")
+    if status == "crashed_early":
+        crash = str(report.get("crash") or "")[:300]
+        text = ("Ứng dụng chạy rồi crash, thu được một phần hành vi. Lỗi: %s." % crash.rstrip(".") if crash
+                else "Ứng dụng chạy rồi tự thoát, thu được một phần hành vi.")
+    elif status == "install_failed":
+        # Khong co ma INSTALL_* (adb mat ket noi, qua gio) hoac het dung luong: loi cua sandbox.
+        why = str(report.get("limitations"))
+        code = re.search(r"INSTALL_[A-Z0-9_]+", why)
+        if code is None or "INSUFFICIENT_STORAGE" in why:
+            return None
+        text = (MISSING_SPLIT_MESSAGE if code[0] == "INSTALL_FAILED_MISSING_SPLIT"
+                else "Không có dữ liệu động: Android từ chối cài APK này (%s)." % code[0])
+    elif status in NO_DATA_MESSAGES:
+        text = NO_DATA_MESSAGES[status]
+    else:
+        return None
+    return "%s %s (%s)" % (text, NO_DATA_NOTE, status)
+
+
+def _reset_note(report):
+    reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
+    status = reset.get("status")
+    if status == "auto_failed":
+        return " " + AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
+    note = {"awaiting_external": AWAITING_RESET_NOTE, "auto_background": AUTO_RESET_BACKGROUND_NOTE,
+            "auto_verified": AUTO_RESET_OK_NOTE}.get(status)
+    return " " + note if note else ""
 
 
 class Layer4ReportError(Exception):
@@ -125,7 +166,7 @@ class Layer4Jobs:
                     "status": "running", "message": "Đang chạy APK trong sandbox."
                 }
                 state = self.run(filepath, sha256)
-                if on_complete is not None:
+                if on_complete is not None and state["status"] == "completed":
                     try:
                         state.update(on_complete(state) or {})
                     except Exception as exc:     # Tang 5 tinh lai hong: van giu ket qua Tang 4
@@ -178,6 +219,13 @@ class Layer4Jobs:
                 raise Layer4ReportError(
                     AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
                     + " APK không được chạy. (awaiting_reset)")
+            no_data = _no_data_message(report)
+            if no_data is not None:
+                events = [e for e in (report.get("events") or []) if isinstance(e, dict)]
+                count = report.get("event_count")
+                return {"status": "no_data", "message": no_data + _reset_note(report),
+                        "report": _report_summary(
+                            report, events, count if type(count) is int else len(events))}
             if status in REPORT_STATUS_MESSAGES:
                 raise Layer4ReportError(f"{REPORT_STATUS_MESSAGES[status]} ({status})")
             raise Layer4ReportError("Sandbox không hoàn tất lượt chạy.")
@@ -207,43 +255,40 @@ class Layer4Jobs:
             message += " Nghi mẫu phát hiện Frida; kết quả lượt có Frida có thể không đầy đủ."
         elif not frida_on:
             message += " Lượt chạy không dùng Frida (chỉ quan sát tiến trình, kết nối, log, tệp thả ra)."
-        reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
-        if reset.get("status") == "awaiting_external":
-            message += " " + AWAITING_RESET_NOTE
-        elif reset.get("status") == "auto_background":
-            message += " " + AUTO_RESET_BACKGROUND_NOTE
-        elif reset.get("status") == "auto_verified":
-            message += " " + AUTO_RESET_OK_NOTE
-        elif reset.get("status") == "auto_failed":
-            message += " " + AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
+        message += _reset_note(report)
         return {
             "status": "completed",
             "message": message,
             "family_c": family_c,
-            "report": {
-                "driver": str(report.get("driver") or "")[:40],
-                "frida_mode": "on" if frida_on else "off",
-                "anti_analysis": _anti_summary(report.get("anti_analysis")),
-                "no_frida_run": _second_summary(second),
-                "observed": _observed_summary(report.get("observed")),
-                "isolation": str((report.get("isolation") or {}).get("status") or "")[:20],
-                "reset": str((report.get("reset") or {}).get("status") or "")[:20],
-                "agent": _agent_summary(report.get("agent_trace")),
-                "monkey": _small_dict(report.get("monkey"), (
-                    "requested_events", "events_injected", "crashed", "anr", "timed_out")),
-                "dropped_files": [
-                    {"path": str(item.get("path", ""))[:300],
-                     "yara": [str(rule)[:80] for rule in (item.get("yara") or [])][:10]}
-                    for item in (report.get("dropped_files") or [])[:20] if isinstance(item, dict)
-                ],
-                "limitations": [str(item)[:300] for item in (report.get("limitations") or [])][:12],
-                "event_count": event_count,
-                "events": [
-                    {key: str(event.get(key, ""))[:500] for key in ("capability", "api", "detail")}
-                    for event in events[:50]
-                ],
-            },
+            "report": _report_summary(report, events, event_count),
         }
+
+
+def _report_summary(report, events, event_count):
+    """Phan bao cao gui ra the Tang 4 (da cat ngan)."""
+    return {
+        "driver": str(report.get("driver") or "")[:40],
+        "frida_mode": "on" if str(report.get("frida_mode") or "on") == "on" else "off",
+        "anti_analysis": _anti_summary(report.get("anti_analysis")),
+        "no_frida_run": _second_summary(report.get("no_frida_run")),
+        "observed": _observed_summary(report.get("observed")),
+        "isolation": str((report.get("isolation") or {}).get("status") or "")[:20],
+        "reset": str((report.get("reset") or {}).get("status") or "")[:20],
+        "agent": _agent_summary(report.get("agent_trace")),
+        "monkey": _small_dict(report.get("monkey"), (
+            "requested_events", "events_injected", "crashed", "anr", "timed_out")),
+        "dropped_files": [
+            {"path": str(item.get("path", ""))[:300],
+             "yara": [str(rule)[:80] for rule in (item.get("yara") or [])][:10]}
+            for item in (report.get("dropped_files") or [])[:20] if isinstance(item, dict)
+        ],
+        "limitations": [str(item)[:300] for item in (report.get("limitations") or [])][:12],
+        "event_count": event_count,
+        "events": [
+            {key: str(event.get(key, ""))[:500] for key in ("capability", "api", "detail")}
+            for event in events[:50]
+        ],
+    }
 
 
 def rearbitrate_callback(result):
