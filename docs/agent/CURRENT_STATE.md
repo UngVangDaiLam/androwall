@@ -10,7 +10,8 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 
 ## Tầng 2/3 — luật tĩnh (họ B)
 - Luật 2.5.0 (cục bộ): `encoded_strings` chỉ tính chuỗi giải ra có nghĩa; quét payload ngoài `assets/`, `res/raw/`.
-- Số Precision/Recall trong `docs/TANG2_MAU_THAT_20261210.md` là của 2.4.0; 2.5.0 chưa đo trên 380 APK.
+- Lâm đã chạy 2.5.0 trên 380 APK (18/12, `status=completed`, commit `0a572b1`): `encoded_strings` F1 0,503→0,938 (FP 69→0, 7 TP thành FN), `embedded_payload` F1 0,750→0,987 (Recall 0,615→1,0), `name_obfuscation` 0,706→0,702, còn lại ~1,0. Kết quả: `reports/layer2_real_20261210/r250/` (`SO_SANH_L2.md`). 380 APK là tập phát triển, số có thể lạc quan.
+- Số trong `docs/TANG2_MAU_THAT_20261210.md` là của 2.4.0, kèm phần cập nhật 2.5.0.
 - Đã sửa lỗi của `ac34524`: payload trùng nội dung với DEX gốc hoặc với nhau bị bỏ khỏi danh sách.
 - Tầng 3: chưa có mẫu dương APK thật đã gán nhãn.
 
@@ -22,6 +23,11 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 - Ngưỡng yếu/mạnh: A 0,3707/0,9044; B 0,2329/0,3646 (hiệu chỉnh với luật 2.4.0); C 0,2501/0,2501.
 - **Điểm yếu lớn nhất:** 99 app Google Play sạch (đo 12/12, ngưỡng A cũ): A yếu báo nhầm 12,1%, B yếu 50,5%,
   "A yếu và B yếu" 6,1%, "A mạnh và B mạnh" 0% (`docs/TANG_5.md` 4e). Chưa đo lại với model 16/12 và luật 2.5.0.
+
+## Đo báo nhầm app Google Play mới (18/12, model 16/12 + luật 2.5.0, timeout 600 s, 1 luồng)
+- 97 app Play sạch không có trong tập train của Lâm (`reports/local/sach_20261218/ket_qua_play_moi.csv`); 92 có điểm A/B (completed 55, partial 37; timeout 3, rejected 2).
+- A ≥ yếu 23/92 (25%), A ≥ mạnh 6/92 (6,5%); B ≥ yếu 78/92 (85%), B ≥ mạnh 28/92 (30%); A và B cùng yếu 19/92 (21%), cùng mạnh 3/92 (3%). Mức Tầng 5: danger 19, warning 24, caution 39, safe 8 trên 97.
+- Tệ hơn số cũ (12/12: A yếu 12,1%, B yếu 50,5%): app mới lớn hơn và luật 2.5.0 giữ đủ tổ hợp nên điểm B không còn là cận dưới. **Vượt xa 5%: cần thêm app sạch vào train/hiệu chỉnh A và B.**
 
 ## Kiểm tra trên máy này (17/12)
 - Python 607 test OK (skipped=5); 8 tệp `tests/*.cjs` đạt.

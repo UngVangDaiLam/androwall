@@ -1,5 +1,11 @@
 # Checkpoint hiện tại — 11/12/2026
 
+## 18/12/2026 (tối) — Lâm gửi nhóm 2 + L2 luật 2.5.0
+- Gói `APK/AndroWall_phan_da_xong_20261218.zip`: SHA256 khớp 100%. Đã chép: `reports/layer2_real_20261210/{run3,summary,...}`, `r250/` (L2 2.5.0), `reports/local/dem_20261211/`, `dataset/processed/malicious_sha256_nhom.csv` (3001 file, 2999 hash, nhóm: Banking 841, Spyware 601, SMS 600, RAT 475, Dropper 276, Adware 92, Riskware 73, Ransomware 38, Malware 5).
+- Chưa nhận: L3 (họ C 17/20), L4 (cần công cụ C3 — việc của Claude), L5, L6.
+- Đã viết `scripts/label_layer3_real.py` + `tests/test_label_layer3_real.py` (chưa commit). Đối chiếu scanner: 200 F-Droid + 50 mẫu mô phỏng đều âm, khớp; 133 app Play: 8 dương, citymapper khớp 2/2 chuỗi gọi.
+- Xong đo 97 app Play mới: A yếu 25%, B yếu 85%, cùng yếu 21% (xem CURRENT_STATE). Tiếp: train lại Tầng 1 + hiệu chỉnh A/B (cần người dùng đồng ý hướng).
+
 ## 18/12/2026 — dữ liệu nhóm 1 của Lâm + đo app sạch
 - Gói Lâm (`APK/nhom1_20261218.zip`) đủ 13 file, SHA256 khớp; đã chép vào `dataset/` (gitignore), `reports/`, `models_candidate/dexmoi_20261216/`. CSV Adware 1507 dòng cũ giữ ở `static_features_adware_cic_1507.csv`.
 - Xác nhận: 4554 mẫu, 3699 nhóm, OOF 3578; model ứng viên trùng `models/static_model.pkl` (60c46f70); tái lập ngưỡng họ A 0,3707/0,9044 từ OOF.
