@@ -1,5 +1,9 @@
 # Checkpoint hiện tại — 11/12/2026
 
+## 19/12/2026 — train lại Tầng 1 với app Play
+- Xong: trích 97 app, train `models_candidate/play_20261219`, OOF, ngưỡng A mới, so 48 app giữ riêng (xem CURRENT_STATE). Chưa triển khai, chưa đổi `models/`. Máy từng crash `VIDEO_TDR_FAILURE` (driver NVIDIA); script trích đặc trưng chạy tiếp được (`reports/local/retrain_20261218/extract97.py`).
+- Chờ người dùng quyết định: thêm nhiều app Play sạch (cần mạng + VT key) hay coi B chỉ là bằng chứng phụ.
+
 ## 18/12/2026 (tối) — Lâm gửi nhóm 2 + L2 luật 2.5.0
 - Gói `APK/AndroWall_phan_da_xong_20261218.zip`: SHA256 khớp 100%. Đã chép: `reports/layer2_real_20261210/{run3,summary,...}`, `r250/` (L2 2.5.0), `reports/local/dem_20261211/`, `dataset/processed/malicious_sha256_nhom.csv` (3001 file, 2999 hash, nhóm: Banking 841, Spyware 601, SMS 600, RAT 475, Dropper 276, Adware 92, Riskware 73, Ransomware 38, Malware 5).
 - Chưa nhận: L3 (họ C 17/20), L4 (cần công cụ C3 — việc của Claude), L5, L6.

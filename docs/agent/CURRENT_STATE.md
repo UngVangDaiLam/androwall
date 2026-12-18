@@ -29,6 +29,12 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 - A ≥ yếu 23/92 (25%), A ≥ mạnh 6/92 (6,5%); B ≥ yếu 78/92 (85%), B ≥ mạnh 28/92 (30%); A và B cùng yếu 19/92 (21%), cùng mạnh 3/92 (3%). Mức Tầng 5: danger 19, warning 24, caution 39, safe 8 trên 97.
 - Tệ hơn số cũ (12/12: A yếu 12,1%, B yếu 50,5%): app mới lớn hơn và luật 2.5.0 giữ đủ tổ hợp nên điểm B không còn là cận dưới. **Vượt xa 5%: cần thêm app sạch vào train/hiệu chỉnh A và B.**
 
+## Train lại Tầng 1 với app Play (19/12, ứng viên chưa triển khai)
+- Thêm 49/97 app Play mới vào train (4603 mẫu, Benign 1621); 48 app giữ riêng (45 có điểm B). Model: `models_candidate/play_20261219/`; OOF: `reports/local/retrain_20261218/oof_play_20261219.csv`; ngưỡng A mới (OOF): yếu 0,3235, mạnh 0,9301 (cũ 0,3707/0,9044).
+- Trên 48 app giữ riêng: model cũ A yếu 16/48 (33%), mạnh 5/48; model mới 12/48 (25%) và 2/48 ở ngưỡng cũ; ngưỡng mới yếu 12/48, mạnh 2/48. Giảm nhưng chưa đạt 5%.
+- Họ B: app Play có B trung vị 0,34, F-Droid 0,18. Ngưỡng B 5% tính từ F-Droid 220 + Play 47 là 0,3636 nhưng vẫn vượt 17/45 app Play giữ riêng (38%); mức 1% là 0,4614 vượt 2/45. B tĩnh gần như không phân biệt được app thương mại lớn; chưa đổi ngưỡng.
+- Hướng tiếp: thêm nhiều app sạch Play (cần mạng + VT key), hoặc coi B chỉ là bằng chứng phụ khi A không báo.
+
 ## Kiểm tra trên máy này (17/12)
 - Python 607 test OK (skipped=5); 8 tệp `tests/*.cjs` đạt.
 - Pipeline tĩnh trên 5 app Google Play: 4 hoàn tất; `squareup.cash` 134 MB quá hạn 240 s; Facebook Lite bị Tầng 5 xếp `danger`
