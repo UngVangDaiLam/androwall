@@ -101,11 +101,20 @@ class CompletedCodeLayersTests(unittest.TestCase):
         self.assertEqual(many['finding_count'], 150)
 
     def test_truncated_report_still_scores_all_techniques(self):
-        methods = [Method('Lorg/example/Main;', f'load{i}', [DEX]) for i in range(MAX_FINDINGS)]
+        methods = [Method('Lorg/example/Main;', f'load{i}', [DEX]) for i in range(MAX_FINDINGS + 5)]
         methods.append(Method('Lcom/google/sdk/Main;', 'reflect', [call('Ljava/lang/reflect/Method;', 'invoke')]))
         layer = analyze(methods)['layer2']
         self.assertTrue(layer['truncated'])
         self.assertGreater(layer['score'], 20)
+
+    def test_new_combination_is_kept_beyond_cap_and_score_is_complete(self):
+        methods = [Method('Lorg/example/Main;', f'load{i}', [DEX]) for i in range(MAX_FINDINGS + 5)]
+        methods.append(Method('Lcom/google/sdk/Main;', 'reflect', [call('Ljava/lang/reflect/Method;', 'invoke')]))
+        layer = analyze(methods)['layer2']
+        self.assertIn('third_party', {f['origin'] for f in layer['findings']})
+        self.assertTrue(layer['truncated'])
+        self.assertTrue(layer['score_complete'])
+        self.assertLessEqual(len(layer['findings']), MAX_FINDINGS + 50)
 
     def test_evidence_ids_stable_and_duplicates_removed(self):
         method = Method('Lorg/example/Main;', 'load', [DEX])

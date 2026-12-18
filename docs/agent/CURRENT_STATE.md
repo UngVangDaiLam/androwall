@@ -1,38 +1,29 @@
-# Hiện trạng (11/12/2026)
+# Hiện trạng (17/12/2026)
 
-Bản cũ (tới 23/11) lưu ở `CURRENT_STATE.md.bak-20261211`; số liệu trong đó đã lỗi thời.
+Nền: GitHub `androwall` `182ae3a`; nhánh cục bộ `capnhat-20261217` có thêm luật Tầng 2 2.5.0 (chưa commit/push).
+Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy lại trên máy này.
 
 ## Tầng 1 — học máy tĩnh (họ A)
-- Model triển khai: XGBoost 2.0.3, 9 lớp, 71 đặc trưng, train trên 4511 mẫu
-  (Benign 1572, Banking 838, SMS 599, Spyware 598, RAT 473, Dropper 230, Adware 92, Riskware 71, Ransomware 38).
-- Tách nhóm chống rò rỉ: test ngoài 980 mẫu, OOF 5 fold theo nhóm trên 3531 mẫu phát triển.
-- Test ngoài: accuracy 0,874 (Benign-only 0,350), macro F1 0,74; nhị phân bỏ sót 16/637 độc, báo nhầm 10/343 sạch.
-- OOF: accuracy 0,788, macro F1 0,62; SMS hay bị nhầm sang Banking (220/437).
-- Ngưỡng "chưa xác định loại" τ = 0,86 chọn trên OOF: giữ 67,2%, độ chính xác nhóm 0,925 (không ngưỡng 0,726).
-- Bản 5 lớp cũ: `models/*.bak-20261211`. Chi tiết: `docs/TANG1_9LOP_20261211.md`.
+- XGBoost 9 lớp, 71 đặc trưng, 4554 mẫu (Dropper 272, thêm mẫu DEX mồi). Ngưỡng nhóm 0,93 (OOF: giữ 61,9%, đúng nhóm 0,914).
+- Test giữ riêng 976 mẫu: accuracy 0,87; độc bị đoán sạch 11/669, sạch bị đoán độc 6/307. OOF 3578 mẫu: accuracy 0,790.
+- 42 mẫu DEX mồi gần giống nhau nằm cả train lẫn test nên 41/42 là lạc quan. Chi tiết `docs/DEX_MOI_20261216.md`.
 
 ## Tầng 2/3 — luật tĩnh (họ B)
-- Luật 2.4.0 (Volley `RequestQueue.add` thêm sau khi xem mẫu Projectspy → mẫu đó là dữ liệu phát triển).
-- Đo trên APK thật: `docs/TANG2_MAU_THAT_20261210.md`.
-- Điểm B trên 302 mẫu 9 nhóm: recall đơn lẻ 0,48, FPR 0,046; yếu với Ransomware.
+- Luật 2.5.0 (cục bộ): `encoded_strings` chỉ tính chuỗi giải ra có nghĩa; quét payload ngoài `assets/`, `res/raw/`.
+- Số Precision/Recall trong `docs/TANG2_MAU_THAT_20261210.md` là của 2.4.0; 2.5.0 chưa đo trên 380 APK.
+- Đã sửa lỗi của `ac34524`: payload trùng nội dung với DEX gốc hoặc với nhau bị bỏ khỏi danh sách.
+- Tầng 3: chưa có mẫu dương APK thật đã gán nhãn.
 
 ## Tầng 4 — động (họ C)
-- Web connector → `layer4_gate` → `run_sample.py`, khôi phục VM 113 và verify sau mỗi lượt.
-- 26 app sạch (monkey + Frida): 23 dùng được, khôi phục 26/26, chặn mạng 7/7 đích, điểm C sạch tối đa 0,25.
-- **20 mẫu độc thật (11/12)**: 15 có điểm C, 2 `hooks_failed`, 3 `not_launched`; khôi phục 21/21 `auto_verified`, chặn 7/7.
-  C vượt ngưỡng 7/15 (Banking 3/3; Dropper, RAT, SMS, Spyware 1 mỗi nhóm; Adware, Ransomware, Riskware 0). Xem `docs/TANG_5.md` mục 4d.
+- 40 mẫu độc mới (12/12): completed 27, hooks_failed 7, not_launched 6. Agent Ollama 3b không hơn Monkey.
+- Họ C có điểm trên 67 mẫu (25 sạch, 42 độc); ngưỡng 0,2501 báo nhầm 1/25 (Audible). 4/6 app Play thiếu split, không cài được.
 
 ## Tầng 5 — trọng tài
-- Ngưỡng (yếu/mạnh): A 0,3056/0,8791 (1229 sạch), B 0,2329/0,3646 (100 sạch), C 0,2501/0,2501 (23 sạch).
-- Trên 38 mẫu có điểm C: A và C cùng báo 7/15 độc, 0/23 sạch; C không thêm mẫu nào A bỏ sót.
-- Ngưỡng làm tròn LÊN (`round_up4`) để mẫu sạch cao nhất không bị tính là vượt.
-- Kết hợp A+B trên 302 mẫu (sạch 100, độc 202): A đơn lẻ FPR 0,048 / recall 0,971;
-  xác nhận chéo từ "Đáng ngờ" FPR 0,030 / recall 0,941; Logistic Regression FPR 0,012 / recall 0,942.
+- Ngưỡng yếu/mạnh: A 0,3707/0,9044; B 0,2329/0,3646 (hiệu chỉnh với luật 2.4.0); C 0,2501/0,2501.
+- **Điểm yếu lớn nhất:** 99 app Google Play sạch (đo 12/12, ngưỡng A cũ): A yếu báo nhầm 12,1%, B yếu 50,5%,
+  "A yếu và B yếu" 6,1%, "A mạnh và B mạnh" 0% (`docs/TANG_5.md` 4e). Chưa đo lại với model 16/12 và luật 2.5.0.
 
-## Web
-- Chạy trên VM 100 (Docker, tự kéo code từ GitHub ~2 phút sau push).
-- Trang kết quả có top-3 nhóm, ngưỡng xác định nhóm, nhớ kết quả quét theo SHA256 (`web/scan_cache.py`).
-
-## Kiểm thử
-- Python: 578 test, OK (skipped=11; 3 test Tầng 4 cần fcntl/fork chỉ chạy trên Linux).
-- JS: 7 tệp `tests/*.cjs` đạt.
+## Kiểm tra trên máy này (17/12)
+- Python 607 test OK (skipped=5); 8 tệp `tests/*.cjs` đạt.
+- Pipeline tĩnh trên 5 app Google Play: 4 hoàn tất; `squareup.cash` 134 MB quá hạn 240 s; Facebook Lite bị Tầng 5 xếp `danger`
+  (khớp điểm yếu nêu trên).

@@ -34,8 +34,11 @@ def score_family_b(layer2, layer3, cap=CAP_B):
     notes = []
     if any(l.get("status") == "partial" for l in present):
         notes.append("Phan tich khong day du (status=partial): diem co the thap hon thuc te")
-    if any(l.get("truncated") for l in present):
+    cut = [l for l in present if l.get("truncated") and not l.get("score_complete")]
+    if cut:
         notes.append("Danh sach finding bi cat bot (truncated)")
+    elif any(l.get("truncated") for l in present):
+        notes.append("Danh sach finding bi cat bot nhung van du moi nang luc/muc do: diem day du")
     merged = merge_family_b(*present)
     items = sorted(merged.items(), key=lambda kv: (-kv[1]["weight"], kv[0]))
     score = noisy_or([m["weight"] for _, m in items], cap)
@@ -45,7 +48,7 @@ def score_family_b(layer2, layer3, cap=CAP_B):
                 for c, m in items]
     incomplete = len(present) != len(supplied) or any(
         l.get('status', 'completed') != 'completed' or l.get('analysis_errors', 0)
-        or l.get('truncated') for l in present)
+        or (l.get('truncated') and not l.get('score_complete')) for l in present)
     if len(present) != len(supplied):
         notes.append('Mot tang khong kha dung: khong coi bang chung thieu la diem 0')
     # The retained findings can provide an observed score, but partial/truncated
