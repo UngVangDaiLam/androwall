@@ -5,7 +5,7 @@
 - Xác nhận: 4554 mẫu, 3699 nhóm, OOF 3578; model ứng viên trùng `models/static_model.pkl` (60c46f70); tái lập ngưỡng họ A 0,3707/0,9044 từ OOF.
 - Đo 263 app sạch (`reports/local/sach_20261218/`): F-Droid 220 hoàn tất, A yếu 3,2%, B yếu 2,7%. 28/43 app Play đã nằm trong tập train của Lâm (không dùng làm kiểm tra độc lập); 39/43 quá hạn 180 s (chạy 3 luồng).
 - Sửa: `score_complete` (scanner/code_layers.py, family_scores.py): 62/92 app "chưa đủ bằng chứng" thành "an toàn", điểm A/B không đổi. Còn 30 app. 610 test OK.
-- Chưa commit/push. Tiếp: chạy lại app Play tuần tự timeout dài; xử lý 30 app còn lại; chờ Lâm chạy Tầng 2 luật 2.5.0 trên 380 APK.
+- Đã commit `f4d7ed3` và push nhánh `capnhat-20261217` (chưa merge `main`). Tiếp: đo app Play mới (đang tải nền), chạy lại app Play tuần tự timeout dài; xử lý 30 app còn lại; chờ Lâm chạy Tầng 2 luật 2.5.0 trên 380 APK.
 
 ## 17/12/2026 (sau) — đã cập nhật lên `182ae3a`
 - Nhánh `capnhat-20261217` từ `182ae3a`; phần chưa commit đã áp lại + bản sửa bỏ trùng + test mới. Chưa commit/push.

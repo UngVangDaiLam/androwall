@@ -1,6 +1,6 @@
 # Hiện trạng (17/12/2026)
 
-Nền: GitHub `androwall` `182ae3a`; nhánh cục bộ `capnhat-20261217` có thêm luật Tầng 2 2.5.0 (chưa commit/push).
+Nền: GitHub `androwall` `182ae3a`; nhánh cục bộ `capnhat-20261217` có thêm luật Tầng 2 2.5.0, đã commit `f4d7ed3` và push lên nhánh `capnhat-20261217` của `androwall` (chưa vào `main`; push `main` sẽ làm web VM 100 tự cập nhật).
 Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy lại trên máy này.
 
 ## Tầng 1 — học máy tĩnh (họ A)
