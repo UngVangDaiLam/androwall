@@ -102,7 +102,8 @@ def load_thresholds(path=None):
     th.update({k: tuple(v) for k, v in (data.get("thresholds") or {}).items()})
     value = (validate_thresholds(th), bool(data.get("calibrated")),
              dict(data.get("meta") or {}, source=os.path.basename(path),
-                  calibrated_families=sorted((data.get("thresholds") or {}).keys())))
+                  calibrated_families=sorted((data.get("thresholds") or {}).keys()),
+                  b_support_only=bool(data.get("b_support_only"))))
     _cache.update(path=path, mtime=mtime, value=value)
     return value
 
@@ -270,7 +271,7 @@ def decide_level(over_strengths, core_complete, tampered=False):
     return level
 
 
-def arbitrate(layer1=None, family_b=None, layer4=None, context=None, thresholds=None):
+def arbitrate(layer1=None, family_b=None, layer4=None, context=None, thresholds=None, b_support_only=None):
     """Ket luan 4 muc tu ba ho bang chung.
 
     thresholds: dict {'A': (yeu, manh), ...}; None -> doc file hieu chinh / mac dinh.
@@ -280,6 +281,8 @@ def arbitrate(layer1=None, family_b=None, layer4=None, context=None, thresholds=
         th, calibrated, th_meta = load_thresholds()
     else:
         th, calibrated, th_meta = validate_thresholds(thresholds), False, {"source": "tham so"}
+    if b_support_only is not None:   # tham so ghi de gia tri trong file nguong
+        th_meta = dict(th_meta, b_support_only=bool(b_support_only))
     fams = [family_a_from_layer1(layer1, th), family_b_from_report(family_b, th),
             family_c_from_layer4(layer4, th)]
     tampered = bool(layer1 and (layer1.get("manifest_tampered") or layer1.get("zip_tampered")))
@@ -301,10 +304,18 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
     over = [f for f in fams if f["over"]]
     absent = [f["key"] for f in fams if not f["available"]]
     core_complete = all(by_key[k]["available"] and not by_key[k]["partial"] for k in ("A", "B"))
-    level = decide_level([f["strength"] for f in over], core_complete, tampered)
+    # b_support_only (tuy chon trong file nguong): ho B dung mot minh KHONG du de bao dong,
+    # chi dung de xac nhan cheo voi ho khac. Ly do: tren app Google Play thuong mai diem B
+    # trung vi cao hon app F-Droid nen B don le bao nham nhieu (docs/agent/CURRENT_STATE.md).
+    b_alone = bool((th_meta or {}).get("b_support_only")) and [f["key"] for f in over] == ["B"]
+    counted = [] if b_alone else over
+    level = decide_level([f["strength"] for f in counted], core_complete, tampered)
 
     reasons = []
-    if len(over) >= 2:
+    if b_alone:
+        reasons.append("Chỉ họ B vượt ngưỡng: B chỉ dùng để xác nhận chéo, không tự báo động "
+                       "(cấu hình b_support_only)")
+    elif len(over) >= 2:
         reasons.append("Các họ %s cùng vượt ngưỡng (xác nhận chéo)" % ", ".join(f["key"] for f in over))
     elif len(over) == 1:
         f = over[0]
@@ -317,7 +328,7 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
     else:
         reasons.append("Không họ nào vượt ngưỡng nhưng họ A/B vắng mặt hoặc chưa đầy đủ — "
                        "không coi là sạch")
-    if tampered and level == "caution" and not over:
+    if tampered and level == "caution" and not counted:
         reasons.append("APK bị làm méo manifest/zip — tối thiểu Cần lưu ý")
     if delta:
         reasons.append("Ngữ cảnh cài đặt điều chỉnh điểm mỗi họ %+.2f" % delta)
@@ -337,6 +348,7 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
         "families_absent": absent,
         "capabilities": capabilities,
         "reasons": reasons,
+        "b_support_only": bool((th_meta or {}).get("b_support_only")),
         "recommend_dynamic": level in ("warning", "caution", "unknown") and "C" in absent,
         "thresholds_calibrated": calibrated,
         "thresholds_meta": th_meta,

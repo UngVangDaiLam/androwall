@@ -92,5 +92,6 @@
     "rounding": "lam tron LEN 4 chu so (round_up4) tu 11/12/2026",
     "updated_B": "2026-12-11T11:14:25",
     "updated_A": "2026-12-16"
-  }
+  },
+  "b_support_only": true
 }

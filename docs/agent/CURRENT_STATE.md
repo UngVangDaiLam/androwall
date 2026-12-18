@@ -35,6 +35,11 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 - Họ B: app Play có B trung vị 0,34, F-Droid 0,18. Ngưỡng B 5% tính từ F-Droid 220 + Play 47 là 0,3636 nhưng vẫn vượt 17/45 app Play giữ riêng (38%); mức 1% là 0,4614 vượt 2/45. B tĩnh gần như không phân biệt được app thương mại lớn; chưa đổi ngưỡng.
 - Hướng tiếp: thêm nhiều app sạch Play (cần mạng + VT key), hoặc coi B chỉ là bằng chứng phụ khi A không báo.
 
+## Tầng 5: họ B chỉ hỗ trợ (19/12, trên nhánh, chưa vào `main`)
+- Cờ `b_support_only` trong `models/arbiter_thresholds.json` (đã bật trên nhánh): B vượt ngưỡng một mình không tự báo động, chỉ xác nhận chéo với A/C. `families_over` vẫn ghi B vượt; kết quả có `b_support_only: true`.
+- Đo: 92 app Play mới: mức Tầng 5 cũ caution 39/warning 24/danger 19/safe 10 → mới safe 69/danger 19/caution 2/warning 2. 160 mẫu độc có nhãn (điểm B luật 2.4.0, A từ OOF): phát hiện không đổi (safe 6/caution 9/warning 75/danger 70 ở cả hai); 89 app sạch: caution 3→1.
+- Còn 19/92 danger do A yếu và B yếu cùng vượt: phải giảm báo nhầm của họ A (thêm app Play sạch). 621 test OK. Push `main` sẽ đổi hành vi web VM 100: báo Lâm.
+
 ## Kiểm tra trên máy này (17/12)
 - Python 607 test OK (skipped=5); 8 tệp `tests/*.cjs` đạt.
 - Pipeline tĩnh trên 5 app Google Play: 4 hoàn tất; `squareup.cash` 134 MB quá hạn 240 s; Facebook Lite bị Tầng 5 xếp `danger`

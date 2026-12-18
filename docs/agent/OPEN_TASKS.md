@@ -12,6 +12,7 @@ Phân việc chi tiết cho Lâm, người dùng và Claude: `docs/KE_HOACH_HOAN
 4. App lớn quá hạn (app Play >20 MB hay quá 180 s). Đã xử lý 'cận dưới' do cắt 100 phát hiện (score_complete + giữ mỗi tổ hợp 1 phát hiện); F-Droid 220 app: 'chưa đủ bằng chứng' 92 -> 0.
 5. `name_obfuscation`: tính theo từng package thay vì theo nhóm nguồn (cần mẫu độc để đo).
 6. Tầng 3: công cụ nhãn độc lập `scripts/label_layer3_real.py` đã viết (18/12, 9 test; trên 133 app Play: 8 dương, 2 app Tầng 3 hoàn tất khớp số phát hiện, 6 app lệch đều do Tầng 3 quá hạn 180 s). Còn: Lâm chạy trên `F:\AndroWall` (`--output reports/layer3_real/labels.json`), chạy Tầng 3, hai người kiểm chéo ~30 mẫu.
+6b. Tầng 5 `b_support_only` đã bật trên nhánh (19/12); Lâm quyết định khi gộp `main`.
 7. Tầng 4: nguyên nhân `hooks_failed`; app split APK (apkeep chỉ tải base); thêm mẫu sạch cho ngưỡng C.
 
 ## Sau đó
