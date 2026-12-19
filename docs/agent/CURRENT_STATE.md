@@ -1,6 +1,6 @@
-# Hiện trạng (17/12/2026)
+# Hiện trạng (20/12/2026)
 
-Nền: GitHub `androwall` `182ae3a`; nhánh cục bộ `capnhat-20261217` có thêm luật Tầng 2 2.5.0, đã commit `f4d7ed3` và push lên nhánh `capnhat-20261217` của `androwall` (chưa vào `main`; push `main` sẽ làm web VM 100 tự cập nhật).
+Nền (20/12): `androwall/main` = `76a5e58` (Lâm gộp E7 `989c4a2`, rồi nhánh `capnhat-20261217` ở `b33d424`: luật 2.5.0 + `b_support_only`; sau đó người dùng cho phép triển khai mô hình A mới `76a5e58`). VM 100 tự cập nhật từ `main`; chưa xác minh trên server. Các mục có ngày 17–19/12 bên dưới là lịch sử; mục mới nhất ở cuối.
 Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy lại trên máy này.
 
 ## Tầng 1 — học máy tĩnh (họ A)
@@ -45,3 +45,12 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 - Python 607 test OK (skipped=5); 8 tệp `tests/*.cjs` đạt.
 - Pipeline tĩnh trên 5 app Google Play: 4 hoàn tất; `squareup.cash` 134 MB quá hạn 240 s; Facebook Lite bị Tầng 5 xếp `danger`
   (khớp điểm yếu nêu trên).
+
+## Triển khai mô hình A mới (20/12, `76a5e58` trên `main`)
+- Dữ liệu: tải 1712 APK Play vào `D:\apk_benign` (SHA khớp, 0 trùng; chưa kiểm VT lúc tải). Trích đặc trưng 254 app ≤150 MB (Pool(2, maxtasksperchild=1); Pool thường bị MemoryError sau app lớn); `static_features_v5_play.csv` 4851 mẫu (Benign 1869), `static_features_play_hold3.csv` 202 app giữ riêng.
+- Mô hình `play_20261220b` → `models/`. Ngưỡng A (OOF) yếu 0,3159 / mạnh 0,8933 (cũ 0,3707/0,9044); ngưỡng nhóm 0,93→0,95 (quy tắc cũ). Test 848 passed.
+- 202 app giữ riêng, 190 có VT 0 phát hiện (11 không có trên VT, 1 app có 1 engine báo): A yếu cũ 58/190 (30,5%) → mới 15/190 (7,9%); mạnh 13/190 (6,8%) → 3/190 (1,6%). Chưa đạt 5%.
+- Đo đầu-cuối Tầng 5 (luật 2.5.0 + `b_support_only` + model mới, timeout 300 s) trên 70 app Play giữ riêng đã được VT xác nhận: safe 48, caution 4, danger 3 (4,3%), unknown 15 (Tầng 2 `partial`, đều có điểm A/B). Chỉ tính 55 app đầy đủ: danger 5,5%. 3 app danger đều A và B cùng vượt ngưỡng yếu. Chưa có họ C. `reports/local/retrain_20261218/ket_qua_e2e_hold.csv`.
+- Họ B (luật 2.5.0, điểm mẫu độc của Lâm `family_b_scores_doc_luat250.csv`, 263 mẫu có điểm; sạch 98 F-Droid + 92 Play): ngưỡng 5%/1% là 0,470/0,577 nhưng chỉ phát hiện 9,9%/0,4% mẫu độc; ngưỡng đang chạy 0,2329/0,3646 vượt 56% sạch và 56% độc. B không phân biệt độc/sạch một mình → giữ `b_support_only`, không đổi ngưỡng B.
+- Họ C (gói Lâm 18–19/12: 41 app sạch có A+C, 59 mẫu độc khớp OOF): ngưỡng vẫn ~0,25 (phát hiện 57,6% ở báo động giả 4,9%); không đổi.
+- Rollback: `git revert 76a5e58` rồi push thường (không force).

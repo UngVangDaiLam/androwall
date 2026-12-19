@@ -179,3 +179,6 @@ quan trên trình duyệt do công cụ đọc Chrome lỗi. Xem
 Có checkpoint dữ liệu thật và danh sách việc thiếu với bằng chứng; chức năng
 hiện có được mô tả đúng; công việc tuần 7 có đầu vào cụ thể. Hiện tuần 6 vẫn
 **đang mở**, không đánh dấu hoàn tất vì đã viết trang này.
+
+## Cập nhật 19–20/12/2026
+Tải 1712 APK Play; trích 254 app; train lại Tầng 1 (`play_20261220b`) và triển khai lên `main` `76a5e58` (người dùng cho phép). Báo nhầm họ A trên app Play giữ riêng 30,5% → 7,9% (yếu), 6,8% → 1,6% (mạnh). Đo đầu-cuối Tầng 5 trên 70 app Play: danger 4,3%, unknown 21%. Họ B không phân biệt độc/sạch (giữ `b_support_only`). Chi tiết `CURRENT_STATE.md`; việc mở `OPEN_TASKS.md`.

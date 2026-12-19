@@ -1,25 +1,22 @@
-# Việc còn mở (18/12/2026)
+# Việc còn mở (20/12/2026)
 
-Phân việc chi tiết cho Lâm, người dùng và Claude: `docs/KE_HOACH_HOAN_THIEN_20261218.md`.
+Phân việc cũ: `docs/KE_HOACH_HOAN_THIEN_20261218.md`. Tiến độ chi tiết: `CURRENT_STATE.md` (mục cuối).
 
-## Chờ người dùng quyết định
-1. Commit và push nhánh `capnhat-20261217`. Lưu ý: web VM 100 tự kéo code sau khi push `androwall/main`, nên push là triển khai.
+## Cần xác minh / chờ người
+1. Xác minh VM 100 sau khi tự cập nhật `76a5e58` (log, quét thử `com.facebook.lite` SHA `ba68aa25f2b36c6e…`, VT 0/67, Lâm báo trước đó A cho Spyware 75,56%). Báo Lâm `main` đã đổi.
+2. L4: 0/220 nhãn Tầng 3 người xác nhận; L5: kiểm chéo Tầng 2 (30) và Tầng 3 (30) cần người độc lập, chưa có Kappa thật. Sau L4 mới đánh giá Tầng 3 trên 220 mẫu.
+3. Điều kiện của Lâm: VM 101 giữ ≥ 6144 MB RAM (hiện chỉ đặt lúc chạy).
 
-## Hoàn thiện (trước khi nâng cấp)
-2. [19/12: đã train thử với 49 app, A yếu giữ riêng 33%→25%, B vẫn 38% — xem CURRENT_STATE] Giảm báo nhầm trên app thương mại lớn (đã đo 18/12 trên 97 app Play mới: A yếu 25%, B yếu 85%, cùng yếu 21%): thêm app sạch Google Play vào train Tầng 1 và tập hiệu chỉnh A/B; train vào `models_candidate/`, so với bản đang chạy rồi mới báo người dùng.
-3. ~~Đo lại Tầng 2 2.5.0 trên 380 APK~~ xong 18/12 (Lâm, `reports/layer2_real_20261210/r250/`). Còn: hiệu chỉnh lại ngưỡng B với luật 2.5.0 (cần điểm B của mẫu độc chạy lại bằng 2.5.0 — nhờ Lâm hoặc tải mẫu).
-   Lâm còn nợ: L3 họ C ≥20 app sạch có A+C (17/20), L4 nhãn Tầng 3 (chờ công cụ C3), L5 kiểm chéo, L6 kiểm model mới.
-4. App lớn quá hạn (app Play >20 MB hay quá 180 s). Đã xử lý 'cận dưới' do cắt 100 phát hiện (score_complete + giữ mỗi tổ hợp 1 phát hiện); F-Droid 220 app: 'chưa đủ bằng chứng' 92 -> 0.
-5. `name_obfuscation`: tính theo từng package thay vì theo nhóm nguồn (cần mẫu độc để đo).
-6. Tầng 3: công cụ nhãn độc lập `scripts/label_layer3_real.py` đã viết (18/12, 9 test; trên 133 app Play: 8 dương, 2 app Tầng 3 hoàn tất khớp số phát hiện, 6 app lệch đều do Tầng 3 quá hạn 180 s). Còn: Lâm chạy trên `F:\AndroWall` (`--output reports/layer3_real/labels.json`), chạy Tầng 3, hai người kiểm chéo ~30 mẫu.
-6b. Tầng 5 `b_support_only` đã bật trên nhánh (19/12); Lâm quyết định khi gộp `main`.
-7. Tầng 4: nguyên nhân `hooks_failed`; app split APK (apkeep chỉ tải base); thêm mẫu sạch cho ngưỡng C.
+## Kỹ thuật còn lại
+4. Báo nhầm họ A còn 7,9% (yếu) / 1,6% (mạnh) trên 190 app Play; mục tiêu 5%/1%. Đường học đã phẳng (+89 app chỉ giảm 8,4→7,9%); thêm app sạch ít hiệu quả. Hướng: Tầng 5 xác nhận chéo B/C, hoặc đặc trưng mới.
+5. Tầng 5: 15/70 app Play `unknown` do Tầng 2 `partial` (app lớn); xem cách xử lý/ tăng thời gian. Chưa đo có Tầng 4 (họ C).
+6. Họ B không phân biệt được độc/sạch (5% báo động giả chỉ bắt ~10%); giữ `b_support_only`; ghi vào báo cáo như kết quả âm.
+7. `name_obfuscation` (F1 0,70): tính theo package. Tầng 4: `hooks_failed`, app split APK, mẫu độc lệch về mẫu dễ. Nối ngữ cảnh "cài qua ADB" vào Tầng 5.
+8. Kiểm VT thêm cho app Play train (mới chỉ kiểm 202 app giữ riêng); 11 app không có trên VT.
+9. Dọn `*.bak*`, `_to_delete/`, `_gop_an/`, `requiement v3.txt` (hỏi trước khi xóa).
 
 ## Sau đó
-8. Nối ngữ cảnh "nguồn cài qua ADB" vào Tầng 5.
-9. Dọn `*.bak*`, `_to_delete/`, `_gop_an/`, `requiement v3.txt` (hỏi trước khi xóa); APK nằm ở gốc repo GitHub.
-10. Bổ sung báo cáo, hồ sơ (người dùng hoãn, làm sau).
+10. Báo cáo, hồ sơ, slide (người dùng hoãn).
 
 ## Giới hạn ghi vào báo cáo
-Riskware 71 / Ransomware 38 mẫu; nhãn VirusTotal là đồng thuận engine; Tầng 4 không chạy app chỉ có mã ARM;
-`perm__READ_CALENDAR` có thể là dấu vết của vài họ Spyware.
+Riskware 71 / Ransomware 38 mẫu; nhãn VirusTotal là đồng thuận engine; Tầng 4 không chạy app chỉ có mã ARM; 380 APK Tầng 2 là tập phát triển nên F1 lạc quan; tập giữ riêng Play chỉ 202 app (±5 điểm), toàn app phổ biến; `perm__READ_CALENDAR` có thể là dấu vết của vài họ Spyware.
