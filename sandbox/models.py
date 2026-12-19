@@ -38,7 +38,7 @@ def openai_compatible(base_url, model, api_key_env=None, timeout=120, opener=url
 
     def call(messages):
         body = json.dumps({"model": model, "messages": messages, "temperature": 0.2,
-                           "max_tokens": 200}).encode("utf-8")
+                           "response_format": {"type": "json_object"}, "max_tokens": 200}).encode("utf-8")
         req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=body, method="POST",
                                      headers={"Content-Type": "application/json",
                                               **({"Authorization": "Bearer " + key} if key else {})})

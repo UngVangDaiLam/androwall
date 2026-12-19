@@ -24,6 +24,10 @@ def parse(xml_text):
     if start < 0:
         start = xml_text.find("<hierarchy")
     root = ET.fromstring(xml_text[max(0, start):])
+    if root.tag != "hierarchy":
+        raise ValueError("unexpected root")
+    nodes = sum(1 for _ in root.iter("node"))
+    valid = 0
     elements, suspects = [], []
     width = height = 0
     for node in root.iter("node"):
@@ -35,6 +39,7 @@ def parse(xml_text):
         width, height = max(width, x2), max(height, y2)
         if x2 <= x1 or y2 <= y1:
             continue
+        valid += 1
         clickable = a.get("clickable") == "true" or a.get("long-clickable") == "true"
         editable = "EditText" in a.get("class", "") or a.get("focusable") == "true" and a.get("password") == "true"
         text = clean(a.get("text")) or clean(a.get("content-desc"))
@@ -44,14 +49,15 @@ def parse(xml_text):
         if not (clickable or editable or a.get("scrollable") == "true" or a.get("checkable") == "true"):
             continue
         if len(elements) >= MAX_NODES:
-            break
+            continue
         elements.append({"i": len(elements), "text": text, "id": clean(a.get("resource-id"), 60),
                          "cls": clean(a.get("class"), 40).rsplit(".", 1)[-1], "pkg": clean(a.get("package"), 80),
-                         "click": clickable, "edit": editable, "check": a.get("checkable") == "true",
+                         "safe_click": a.get("clickable") == "true" and a.get("enabled") != "false" and x1 >= 0 and y1 >= 0, "click": clickable, "edit": editable, "check": a.get("checkable") == "true",
                          "checked": a.get("checked") == "true", "password": a.get("password") == "true",
                          "x": (x1 + x2) // 2, "y": (y1 + y2) // 2})
     packages = sorted({e["pkg"] for e in elements if e["pkg"]})
     signature = hashlib.sha1("|".join(sorted("%s:%s:%s" % (e["pkg"], e["id"], e["cls"]) for e in elements))
                              .encode()).hexdigest()[:12]
     return {"elements": elements, "packages": packages, "signature": signature, "injection_suspects": suspects[:5],
+            "nodes": nodes, "valid_bounds": valid, "retained": len(elements),
             "size": [min(width, 10000), min(height, 10000)]}

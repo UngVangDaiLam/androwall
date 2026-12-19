@@ -1,0 +1,23 @@
+{
+ "nav": {
+  "package": "com.androwall.control.nav",
+  "screens": ["HomeScreen", "DetailScreen", "RelatedScreen", "OptionsScreen", "ReportScreen"],
+  "controls": {"open_detail": "changed", "open_options": "changed", "open_report": "changed",
+   "open_system": "external", "favourite": "changed", "refresh": "unchanged", "open_related": "changed",
+   "expand": "changed", "night_mode": "changed", "report_period": "changed", "home": "changed"}
+ },
+ "popup": {
+  "package": "com.androwall.control.popup",
+  "screens": ["PopupScreen", "DetailScreen", "RelatedScreen", "HomeScreen", "OptionsScreen", "ReportScreen"],
+  "controls": {"menu": "changed", "open_detail": "changed", "open_options": "changed", "open_report": "changed",
+   "open_system": "external", "favourite": "changed", "refresh": "unchanged", "open_related": "changed",
+   "expand": "changed", "night_mode": "changed", "report_period": "changed", "home": "changed"}
+ },
+ "canvas": {
+  "package": "com.androwall.control.canvas",
+  "screens": ["CanvasScreen", "DetailScreen", "RelatedScreen", "HomeScreen", "OptionsScreen", "ReportScreen"],
+  "controls": {"open_detail": "changed", "open_options": "changed", "open_report": "changed",
+   "open_system": "external", "favourite": "changed", "refresh": "unchanged", "open_related": "changed",
+   "expand": "changed", "night_mode": "changed", "report_period": "changed", "home": "changed"}
+ }
+}
