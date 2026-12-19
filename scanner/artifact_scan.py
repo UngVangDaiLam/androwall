@@ -3,6 +3,7 @@
 import hashlib
 import io
 import math
+import re
 import time
 import zipfile
 from collections import Counter
@@ -17,6 +18,19 @@ MAX_TOTAL_BYTES = 256 * 1024 * 1024
 MAX_ENTRIES = 10000
 MAX_ARTIFACTS = 200
 MAX_YARA_FINDINGS = 100
+
+
+_ROOT_DEX = re.compile(r"classes\d*\.dex")
+_MAGIC_PREFIXES = (b"dex\n", b"PK\x03\x04", b"\x7fELF")
+_MIN_PROBE_BYTES = 64
+
+
+def _is_structural_member(name):
+    """Tep cau truc APK khong the la payload nhung: khong can doc dau tep."""
+    low = name.lower()
+    return (low in ("androidmanifest.xml", "resources.arsc") or
+            low.startswith("meta-inf/") and low.endswith((".sf", ".rsa", ".dsa", ".ec", ".mf", ".version")) or
+            low.startswith("res/") and low.endswith(".xml"))
 
 
 def entropy(data):
@@ -49,7 +63,7 @@ def scan_artifacts(apk_path, timeout=30):
         yara_status = "unavailable"
         issues.append({"component": "yara", "reason": f"{type(exc).__name__}: {exc}"})
     archive_readable = False
-    seen_content = set()
+    seen_content = {}  # (digest, goc/lib) -> payload da ghi nhan hoac None
     try:
         with zipfile.ZipFile(apk_path) as archive:
             archive_readable = True
@@ -68,9 +82,22 @@ def scan_artifacts(apk_path, timeout=30):
                 if member.is_dir():
                     continue
                 # Look inside resources even if the extension disguises the payload.
-                if not (name.endswith(".dex") or name.endswith(".so") or
-                        name.startswith(("assets/", "res/raw/"))):
-                    continue
+                full_scan = (name.endswith(".dex") or name.endswith(".so") or
+                             name.startswith(("assets/", "res/raw/")))
+                if not full_scan:
+                    # Cho khac (res/drawable/*.png, tep goc, ten muc ZIP la): chi doc vai byte dau; chi quet tiep
+                    # khi dau tep la DEX/ELF/ZIP. Bo qua cac tep cau truc APK de khong ton thoi gian.
+                    if _is_structural_member(name) or member.file_size < _MIN_PROBE_BYTES:
+                        continue
+                    if time.monotonic() - started >= timeout:
+                        issues.append({"component": "archive", "reason": "Hết thời gian quét tài nguyên"})
+                        break
+                    try:
+                        with archive.open(member) as probe:
+                            if not probe.read(4).startswith(_MAGIC_PREFIXES):
+                                continue
+                    except Exception:
+                        continue
                 if time.monotonic() - started >= timeout:
                     issues.append({"component": "archive", "reason": "Hết thời gian quét tài nguyên"})
                     break
@@ -82,27 +109,36 @@ def scan_artifacts(apk_path, timeout=30):
                         data = stream.read(MAX_MEMBER_BYTES + 1)
                     if len(data) > MAX_MEMBER_BYTES or bytes_scanned + len(data) > MAX_TOTAL_BYTES:
                         raise ValueError("Vượt giới hạn byte giải nén")
-                    digest = hashlib.sha256(data).digest()
+                    digest = (hashlib.sha256(data).digest(), bool(_ROOT_DEX.fullmatch(name)) or name.startswith("lib/"))
                     if digest in seen_content:
                         # Noi dung trung (vd hang tram DEX moi rong) chi quet 1 lan, khong tinh vao ngan sach byte.
                         counts["duplicate_members"] += 1
+                        first = seen_content[digest]
+                        if first:  # cung noi dung o duong dan khac: khong quet lai nhung van liet ke
+                            counts["embedded_payloads"] += 1
+                            if len(payloads) < MAX_ARTIFACTS:
+                                payloads.append({**first, "file_path": name})
                         continue
-                    seen_content.add(digest)
+                    seen_content[digest] = None
                     bytes_scanned += len(data)
                     counts["members_scanned"] += 1
-                    embedded = name.startswith(("assets/", "res/raw/"))
+                    embedded = not (_ROOT_DEX.fullmatch(name) or name.startswith("lib/"))
                     kind = "dex" if data.startswith(b"dex\n") else "zip" if data.startswith(b"PK\x03\x04") else "elf" if data.startswith(b"\x7fELF") else None
                     if embedded and kind == "zip":
                         try:
                             with zipfile.ZipFile(io.BytesIO(data)) as nested:
                                 names = nested.namelist()[:MAX_ENTRIES]
-                            kind = "apk" if "AndroidManifest.xml" in names else "jar" if any(n.endswith(".class") for n in names) else "dex_archive" if any(n.endswith(".dex") for n in names) else "archive"
+                            # JAR chi chua .class khong nap truc tiep duoc tren Android (can classes.dex): khong phai payload.
+                            kind = ("apk" if "AndroidManifest.xml" in names else
+                                    "dex_archive" if any(n.endswith(".dex") for n in names) else
+                                    "class_jar" if any(n.endswith(".class") for n in names) else "archive")
                         except zipfile.BadZipFile:
                             kind = "unverified_zip"
-                        if kind in ("archive", "unverified_zip"):
+                        if kind in ("archive", "unverified_zip", "class_jar"):
                             counts["other_archives"] += 1
-                    if embedded and kind in ("dex", "apk", "jar", "dex_archive", "elf"):
+                    if embedded and kind in ("dex", "apk", "dex_archive", "elf"):
                         counts["embedded_payloads"] += 1
+                        seen_content[digest] = {"kind": kind, "sha256": digest[0].hex(), "size": len(data)}
                         if len(payloads) < MAX_ARTIFACTS:
                             payloads.append({"file_path": name, "kind": kind,
                                              "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)})

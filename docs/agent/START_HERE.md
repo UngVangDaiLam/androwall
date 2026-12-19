@@ -1,6 +1,6 @@
 # Đọc trước khi làm việc
 
-**Cập nhật 11/12/2026.** Điểm bắt đầu chính cho agent là `AGENTS.md` ở gốc repo
+**Cập nhật 17/12/2026.** Điểm bắt đầu chính cho agent là `AGENTS.md` ở gốc repo
 (không đưa lên git). Thư mục này giữ tài liệu kỹ thuật dài hơn.
 
 ## Các dữ kiện cần giữ
@@ -11,11 +11,11 @@
 - Python: luôn `.\venv\Scripts\python.exe`; scikit-learn giữ 1.9.0.
 - Mẫu độc nằm ở `F:\AndroWall\malicious` (liên kết vào `dataset\raw_apk\malicious`);
   đọc qua liên kết có thể treo, script nên trỏ thẳng ổ F:.
-- Tầng 1: XGBoost 9 lớp (Benign + 8 nhóm), 71 đặc trưng, 4511 mẫu; trạng thái
-  "Mã độc – chưa xác định loại" khi xác suất nhóm < 0,86.
-- Tầng 2/3: luật tĩnh 2.4.0 (họ B, tính là MỘT họ).
+- Tầng 1: XGBoost 9 lớp (Benign + 8 nhóm), 71 đặc trưng, 4554 mẫu; trạng thái
+  "Mã độc – chưa xác định loại" khi xác suất nhóm < 0,93.
+- Tầng 2/3: luật tĩnh 2.5.0 (họ B, tính là MỘT họ).
 - Tầng 4: chạy qua web connector trên VM 100 → VM 113 (BlissOS cách ly, khôi phục
-  snapshot `clean`). Đã chạy 26 app sạch; **chưa chạy mẫu độc**.
+  snapshot `clean`). Đã chạy cả app sạch và mẫu độc (`docs/TANG_5.md` 4d, 4f, 4g).
 - Tầng 5: trọng tài họ A/B/C, ngưỡng trong `models/arbiter_thresholds.json`.
 
 ## Đọc theo nhiệm vụ

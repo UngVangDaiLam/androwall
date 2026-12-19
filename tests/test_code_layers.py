@@ -1,3 +1,4 @@
+import base64
 import unittest
 from types import SimpleNamespace
 
@@ -190,13 +191,16 @@ class CodeLayerTests(unittest.TestCase):
         self.assertEqual(origin_for("Lorg/exampleevil/Main;", "org.example"), "unknown")
 
     def test_encoded_string_has_location(self):
-        value = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" * 2
+        # Chuoi chi "co dang" Base64 nhung giai ra nhi phan vo nghia khong con la ung vien (v2.5.0);
+        # dung chuoi giai ra duoc DEX de test vi tri.
+        value = base64.b64encode(b"dex\n035\x00" + bytes(range(256))).decode()
         method = Method("Lorg/example/Main;", "decode")
         string = SimpleNamespace(get_value=lambda: value,
                                  get_xref_from=lambda with_offset: [(None, method, 24)])
         report = analyze([method], [string])
         self.assertEqual(report["layer2"]["findings"][0]["strings"][0]["offset"], 24)
         self.assertFalse(encoded_candidate("a" * 100))
+        self.assertFalse(encoded_candidate("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" * 2))
         self.assertFalse(encoded_candidate("https://example.com/" * 10))
 
     def test_evidence_limit_preserves_total_counts(self):

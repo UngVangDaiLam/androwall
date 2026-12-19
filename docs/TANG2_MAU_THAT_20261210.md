@@ -96,3 +96,36 @@ Mẫu dương theo lớp độc (để biết kỹ thuật nào còn ít mẫu):
 .\venv\Scripts\python.exe -X utf8 -B -m scripts.run_benchmark reports\layer2_real_NEW\labels_v2.json --output-dir reports\layer2_real_NEW\run3 --workers 3
 .\venv\Scripts\python.exe -X utf8 -B scripts\summarize_layer2_real.py reports\layer2_real_NEW --labels labels_v2.json --runs run3
 ```
+
+## Cập nhật 11/12/2026 — luật 2.5.0 (siết `encoded_strings`, mở rộng quét payload)
+
+Hai sửa đổi nhắm đúng hai điểm yếu của bảng kết quả ở trên. **Chưa chạy lại trên 380 APK thật** (APK độc nằm ở
+`F:\AndroWall` bên máy Lâm, không có trên máy này), nên chưa có số Precision/Recall mới; số liệu cũ ở trên là của luật 2.4.0.
+
+| Thay đổi | Mục tiêu | Tệp |
+|---|---|---|
+| `encoded_candidate` chỉ nhận chuỗi Base64 **giải ra DEX/ZIP/ELF hoặc văn bản ASCII đọc được**; hạ độ dài tối thiểu 80 → 28; loại chuỗi toàn hex/chữ số | 69 FP (khóa, chứng chỉ, mã băm) và 16 FN chuỗi ngắn | `scanner/code_layers.py` |
+| `scan_artifacts` đọc 4 byte đầu của mọi tệp ngoài `assets/`, `res/raw/`, `lib/`, `classesN.dex`; nếu là DEX/ELF/ZIP thì quét như payload nhúng. Bắt `res/drawable/*.png`, tệp gốc `assets.dex`, tên mục ZIP lạ (`//classes.dex`, `META-INF/classes.dex`) | 7 + 8 FN của `embedded_payload` | `scanner/artifact_scan.py` |
+| JAR chỉ chứa `.class` không còn là payload (cần `classes.dex` mới nạp được trên Android) | 1 FP `google-play-services.jar` | `scanner/artifact_scan.py` |
+
+Đo trên **229 APK sạch có trong máy** (Google Play + F-Droid), chỉ phía báo nhầm, đọc chuỗi trong `classesN.dex`:
+
+| Luật | App có ≥ 1 chuỗi gần-mã-hóa | Tổng chuỗi |
+|---|---:|---:|
+| 2.4.0 (≥ 80 ký tự, hình dạng Base64) | 24/229 (10,5%) | 473 |
+| 2.5.0 (giải ra có nghĩa, ≥ 28 ký tự) | 5/229 (2,2%) | 10 |
+
+10 chuỗi còn lại đều là Base64 hợp lệ trong app sạch (JSON cấu hình, khóa API lưu dạng Base64, thông điệp thư viện), nên vẫn chỉ là chỉ báo.
+
+Đánh đổi: chuỗi mã hóa thật bằng AES/XOR giải ra nhị phân ngẫu nhiên, không phân biệt được với khóa/mã băm, nên **không còn bị bắt**
+(nhãn `encoded_strings` của Lâm cũng không bắt loại này). Hạ ngưỡng xuống 28 ký tự có thể tăng FP chuỗi văn bản ngắn
+— cần đo lại trên tập có APK độc. Nhãn v2 là tập development; sửa luật dựa trên lỗi của nó thì kết quả sau sửa cũng là development.
+
+Chạy lại (máy có dữ liệu):
+
+```powershell
+.\venv\Scripts\python.exe -X utf8 -B -m scripts.run_benchmark reports\layer2_real_20261210\labels_v2.json --output-dir reports\layer2_real_20261211\run4 --workers 3
+.\venv\Scripts\python.exe -X utf8 -B scripts\summarize_layer2_real.py reports\layer2_real_20261211 --labels labels_v2.json --runs run4
+```
+
+Test: `tests/test_artifact_scan_scope.py` (12 test), cập nhật `tests/test_code_layers.py`; toàn bộ 591 test đạt.

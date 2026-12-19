@@ -70,6 +70,24 @@ class TestHoB(unittest.TestCase):
         r = fs.score_family_b(layer(2, status="partial", truncated=True), None)
         self.assertEqual(len(r["notes"]), 2)
 
+    def test_cat_bot_nhung_du_nang_luc_van_co_diem_day_du(self):
+        full = layer(2, f("dynamic_dex", "medium"), f("reflection", "low"))
+        cut = dict(full, truncated=True, score_complete=True, status="completed")
+        r = fs.score_family_b(cut, None)
+        self.assertEqual(r["status"], "completed")
+        self.assertEqual(r["score"], fs.score_family_b(full, None)["score"])
+
+    def test_cat_bot_va_mat_to_hop_van_la_can_duoi(self):
+        cut = layer(2, f("reflection", "low"), truncated=True, score_complete=False, status="completed")
+        r = fs.score_family_b(cut, None)
+        self.assertEqual(r["status"], "partial")
+        self.assertIsNone(r["score"])
+        self.assertIsNotNone(r["observed_score"])
+
+    def test_cat_bot_khong_co_co_score_complete_van_la_can_duoi(self):
+        r = fs.score_family_b(layer(2, f("reflection", "low"), truncated=True), None)
+        self.assertEqual(r["status"], "partial")
+
     def test_bang_chung_sap_xep_theo_trong_so_giam_dan(self):
         l2 = layer(2, f("crypto", "info"), f("dynamic_dex", "medium"), f("reflection", "low"))
         ev = fs.score_family_b(l2, None)["evidence"]

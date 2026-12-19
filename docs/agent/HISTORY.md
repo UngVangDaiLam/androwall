@@ -38,3 +38,11 @@ ngày tháng cho những trao đổi chưa có nhật ký xác nhận.
 
 Nhật ký này không chứng minh GitHub chưa đổi sau lần fetch cuối. Nếu người dùng
 yêu cầu cập nhật code, fetch rồi kiểm refs thay vì đọc lại toàn bộ mã.
+
+## 12–18/12/2026
+- 12/12–17/12 (Lâm, GitHub `androwall`): đo báo nhầm 99 app Google Play, Tầng 4 trên 40 mẫu độc mới, agent Ollama so với
+  Monkey, DEX mồi (`dex_loader.py`), huấn luyện lại Tầng 1 (4554 mẫu, ngưỡng 0,93), sửa `crashed_early` Tầng 4. Tới `182ae3a`.
+- 17–18/12 (máy người dùng, nhánh `capnhat-20261217` từ `182ae3a`): ghép luật Tầng 2 2.5.0 với bản của Lâm, sửa lỗi bỏ trùng
+  nội dung làm mất payload giấu, thêm `score_complete` và giữ mỗi tổ hợp một phát hiện khi cắt 100 (F-Droid 220 app: "chưa đủ
+  bằng chứng" 92 → 0 ở các app đã chạy lại), đo 220 app F-Droid sạch, nhận dữ liệu nhóm 1 của Lâm
+  (`APK/nhom1_20261218.zip`, 13 file khớp SHA256), viết `docs/KE_HOACH_HOAN_THIEN_20261218.md`.
