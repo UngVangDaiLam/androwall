@@ -50,6 +50,12 @@ VERDICT_TEXT = {
     "safe": "AN TOÀN — không họ bằng chứng nào vượt ngưỡng",
     "unknown": "CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm",
 }
+# 'safe' ma ho C vang mat/mot phan: khong bao an toan khi chua xac nhan thuc thi day du.
+SAFE_WITHOUT_RUN = ("CHƯA PHÁT HIỆN DẤU HIỆU ĐỘC HẠI qua phân tích tĩnh — chưa có đủ dữ liệu chạy thử, "
+                    "chưa thể xác nhận an toàn")
+SAFE_PARTIAL_RUN = ("CHƯA PHÁT HIỆN DẤU HIỆU ĐỘC HẠI — phân tích động chỉ một phần, "
+                    "chưa thể xác nhận an toàn")
+SAFE_UNCONFIRMED_ACTION = "Chưa cần gỡ ứng dụng; chỉ cài từ nguồn tin cậy và xem lại quyền trước khi dùng."
 ACTION_TEXT = {
     "danger": "Đề nghị gỡ ứng dụng hoặc thu hồi quyền nhạy cảm (cần người dùng xác nhận).",
     "warning": "Đưa sang Tầng 4 (sandbox); hạn chế cấp quyền cho tới khi có kết quả.",
@@ -247,7 +253,8 @@ def family_c_from_layer4(layer4, th=None):
     None / available=False / score=None -> vang mat."""
     th = th or DEFAULT_THRESHOLDS
     if not layer4 or layer4.get("available") is False or layer4.get("score") is None:
-        return _absent("C", "Tầng 4 (phân tích động) chưa chạy", th)
+        notes = (layer4 or {}).get("notes") or ["Tầng 4 (phân tích động) chưa chạy"]
+        return _absent("C", str(notes[0]), th)
     return _family("C", layer4["score"], th, layer4.get("partial"), layer4.get("evidence"),
                    layer4.get("notes"))
 
@@ -303,6 +310,11 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
     core_complete = all(by_key[k]["available"] and not by_key[k]["partial"] for k in ("A", "B"))
     level = decide_level([f["strength"] for f in over], core_complete, tampered)
 
+    verdict, action = VERDICT_TEXT[level], ACTION_TEXT[level]
+    if level == "safe" and (not by_key["C"]["available"] or by_key["C"]["partial"]):
+        verdict = SAFE_PARTIAL_RUN if by_key["C"]["available"] else SAFE_WITHOUT_RUN
+        action = SAFE_UNCONFIRMED_ACTION
+
     reasons = []
     if len(over) >= 2:
         reasons.append("Các họ %s cùng vượt ngưỡng (xác nhận chéo)" % ", ".join(f["key"] for f in over))
@@ -330,8 +342,8 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
     return {
         "method": "family_cross_confirmation",
         "level": level,
-        "verdict": VERDICT_TEXT[level],
-        "action": ACTION_TEXT[level],
+        "verdict": verdict,
+        "action": action,
         "families": fams,
         "families_over": [f["key"] for f in over],
         "families_absent": absent,
@@ -374,5 +386,5 @@ def add_family_c(arbiter, layer4, analysis_incomplete=None):
     if analysis_incomplete and out["level"] == "safe":
         out.update(level="unknown", verdict="CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm")
     out["analysis_incomplete"] = analysis_incomplete
-    out["layer4_included"] = True
+    out["layer4_included"] = fam_c["available"]
     return out

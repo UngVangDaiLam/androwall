@@ -134,13 +134,13 @@ class JobsOnCompleteTests(unittest.TestCase):
         self.assertEqual(st["status"], "completed")
         self.assertIn("ZeroDivisionError", st["rearbitrate_error"])
 
-    def test_not_called_on_failed_run(self):
+    def test_called_on_failed_run_without_family_c(self):
         called = []
-        st = self.drive(lambda state: called.append(1), report_status="device_unavailable")
+        st = self.drive(lambda state: called.append(state), report_status="device_unavailable")
         self.assertEqual(st["status"], "error")
-        st = self.drive(lambda state: called.append(1), report_status="not_launched")
+        st = self.drive(lambda state: called.append(state), report_status="not_launched")
         self.assertEqual(st["status"], "no_data")
-        self.assertEqual(called, [])
+        self.assertEqual([("family_c" in s) for s in called], [False, False])
 
 
 class AppRearbitrateTests(unittest.TestCase):
@@ -160,7 +160,10 @@ class AppRearbitrateTests(unittest.TestCase):
         self.assertIn("0.00, 3 su kien", out["tang5"]["evidence_by_layer"]["L4"][0])
         self.assertEqual(out["tang5"]["label"], "Benign")
         self.assertEqual(tang5["layers_present"], ["L1", "L2", "L3"])
-        self.assertEqual(cb({}), {})
+        with mock.patch("scanner.family_arbiter.load_thresholds", lambda path=None: (TH, False, {})):
+            out = cb({})                                  # thieu du lieu dong: ho C vang mat, khong thanh 0
+        self.assertEqual(out["arbiter"]["families_absent"], ["C"])
+        self.assertEqual(out["tang5"]["layers_present"], ["L1", "L2", "L3"])
 
 
 if __name__ == "__main__":

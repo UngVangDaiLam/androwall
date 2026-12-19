@@ -56,6 +56,11 @@ def report(status="completed", frida="on", alive=1.0, endpoints=(), dropped=(), 
 
 
 class CompareTests(unittest.TestCase):
+    def test_unconfirmed_execution_proves_nothing(self):
+        out = compare_runs(report("execution_unconfirmed", alive=0.1), report(frida="off", alive=1.0))
+        self.assertEqual(out["verdict"], "inconclusive")
+        self.assertIn("chưa xác nhận", out["reasons"][0])
+
     def test_not_launched_with_frida_but_runs_without(self):
         crashed = compare_runs(report("crashed_early", alive=0.0), report(frida="off", alive=0.9))
         self.assertIn("có Frida app không chạy được, không Frida thì chạy", crashed["reasons"])
@@ -75,6 +80,20 @@ class CompareTests(unittest.TestCase):
                          "evasion_observed")
         self.assertEqual(compare_runs(report(alive=0.8), report(frida="off", alive=0.95))["verdict"],
                          "no_difference")
+
+    def test_broken_frida_is_not_evasion(self):
+        first = dict(report("hooks_failed", alive=1.0), frida={"state": "SCRIPT_ERROR"})
+        c = compare_runs(first, report(frida="off", endpoints=[("9.9.9.9", 443)]))
+        self.assertEqual(c["verdict"], "inconclusive")
+        self.assertIn("SCRIPT_ERROR", c["reasons"][0])
+        first["no_frida_run"] = report(frida="off", endpoints=[("9.9.9.9", 443)])
+        out = score_family_c(first)
+        self.assertTrue(out["available"])
+        self.assertIsNone(out["evasion"])
+        self.assertNotIn("anti_analysis_evasion", [e["capability"] for e in out["evidence"]])
+        # log cua app nhac toi Frida la bang chung rieng, van so sanh nhu cu
+        first["anti_analysis"] = {"suspected": True, "signals": ["frida_words_in_logcat"]}
+        self.assertEqual(compare_runs(first, first["no_frida_run"])["verdict"], "evasion_observed")
 
     def test_inconclusive(self):
         self.assertEqual(compare_runs(report(), None)["verdict"], "inconclusive")
@@ -189,9 +208,13 @@ class ConnectorFallbackTests(unittest.TestCase):
         env = {"LAYER4_AUTO_RESET": "1"}
         self.assertGreater(conn.budget_s(dict(env, LAYER4_FRIDA_FALLBACK="1")), conn.budget_s(env))
 
+    def test_broken_frida_states_match_the_comparison(self):
+        from scanner.layer4_compare import FRIDA_BROKEN
+        self.assertEqual(conn.FRIDA_BROKEN, FRIDA_BROKEN)
+
     def test_frida_off_requests_nofrida(self):
         _, rep, log = self.call([report(frida="off")], {"LAYER4_FRIDA": "off"})
-        self.assertEqual(log, ["~/lab/layer4_gate run 60 monkey nofrida"])
+        self.assertEqual(log, ["~/lab/layer4_gate run 60 hybrid nofrida"])
 
     def test_suspected_run_is_reset_then_rerun_without_frida(self):
         first = report("not_launched", suspected=True, signals=["not_launched"],
@@ -199,8 +222,8 @@ class ConnectorFallbackTests(unittest.TestCase):
         second = report(frida="off", reset={"status": "awaiting_external"})
         code, rep, log = self.call([first, second], {"LAYER4_AUTO_RESET": "1", "LAYER4_FRIDA_FALLBACK": "1"})
         self.assertEqual(code, 0)
-        self.assertEqual(log, ["~/lab/layer4_gate run 60 monkey", "RESET",
-                               "~/lab/layer4_gate run 60 monkey nofrida", "RESET"])
+        self.assertEqual(log, ["~/lab/layer4_gate run 60 hybrid", "RESET",
+                               "~/lab/layer4_gate run 60 hybrid nofrida", "RESET"])
         self.assertEqual(rep["no_frida_run"]["frida_mode"], "off")
         self.assertEqual(rep["first_run_reset"]["status"], "auto_verified")
         self.assertEqual(rep["reset"]["status"], "auto_verified")
@@ -208,18 +231,59 @@ class ConnectorFallbackTests(unittest.TestCase):
     def test_no_rerun_when_not_suspected_or_disabled(self):
         _, rep, log = self.call([report(reset={"status": "awaiting_external"})],
                                 {"LAYER4_AUTO_RESET": "1", "LAYER4_FRIDA_FALLBACK": "1"})
-        self.assertEqual(log, ["~/lab/layer4_gate run 60 monkey", "RESET"])
+        self.assertEqual(log, ["~/lab/layer4_gate run 60 hybrid", "RESET"])
         self.assertNotIn("no_frida_run", rep)
         _, rep, log = self.call([report(suspected=True, signals=["x"], reset={"status": "awaiting_external"})],
                                 {"LAYER4_AUTO_RESET": "1"})
         self.assertNotIn("nofrida", " ".join(log))
+
+    FALLBACK = {"LAYER4_AUTO_RESET": "1", "LAYER4_FRIDA_FALLBACK": "1"}
+
+    def first(self, launch="STARTED", frida="SCRIPT_ERROR", status="hooks_failed", crash=None, **kw):
+        return dict(report(status, **kw), run_id="r1", launch={"state": launch, "crash": crash},
+                    frida={"state": frida}, reset={"status": "awaiting_external"})
+
+    def test_broken_frida_without_data_gets_exactly_one_control_run(self):
+        # luot doi chung cung khong co du lieu: van khong chay them luot thu ba
+        second = report("not_launched", frida="off", run_id="r2", reset={"status": "awaiting_external"})
+        code, rep, log = self.call([self.first(), second], self.FALLBACK)
+        self.assertEqual(code, 0)
+        self.assertEqual(log, ["~/lab/layer4_gate run 60 hybrid", "RESET",
+                               "~/lab/layer4_gate run 60 hybrid nofrida", "RESET"])
+        self.assertEqual((rep["run_id"], rep["no_frida_run"]["run_id"]), ("r1", "r2"))
+        self.assertEqual((rep["status"], rep["no_frida_run"]["status"]), ("hooks_failed", "not_launched"))
+        self.assertEqual(rep["sha256"], rep["no_frida_run"]["sha256"])
+
+    def test_no_control_run_when_it_cannot_help(self):
+        cases = {
+            "da co su kien": self.first(events=[{"capability": "sms_send"}]),
+            "da co ket noi": self.first(endpoints=[("1.2.3.4", 443)]),
+            "da co tep tha ra": self.first(dropped=[{"path": "/data/x.dex"}]),
+            "thieu split": self.first("MISSING_SPLIT", "NOT_ATTEMPTED", "install_failed"),
+            "khong cai duoc": self.first("INSTALL_FAILED", "NOT_ATTEMPTED", "install_failed"),
+            "khong launcher": self.first("NO_LAUNCHER", "NOT_ATTEMPTED", "not_launched", suspected=True),
+            "loi dong goi": self.first("CRASHED_JAVA", "JAVA_NOT_READY", "crashed_early", suspected=True,
+                                       crash="java.lang.ClassNotFoundException: Didn't find class \"a.B\""),
+            "Frida tot": self.first(frida="READY", status="completed"),
+            "sandbox tu choi": report("isolation_failed"),
+        }
+        for name, rep in cases.items():
+            with self.subTest(name):
+                _, out, log = self.call([rep], self.FALLBACK)
+                self.assertNotIn("nofrida", " ".join(log))
+                self.assertNotIn("no_frida_run", out)
+
+    def test_suspected_run_without_data_still_gets_a_control_run(self):
+        _, rep, log = self.call([self.first(frida="READY", status="crashed_early", launch="PROCESS_EXITED",
+                                            suspected=True), report(frida="off")], self.FALLBACK)
+        self.assertIn("nofrida", " ".join(log))
 
     def test_failed_reset_skips_rerun(self):
         first = report("not_launched", suspected=True, signals=["not_launched"],
                        reset={"status": "awaiting_external"})
         _, rep, log = self.call([first], {"LAYER4_AUTO_RESET": "1", "LAYER4_FRIDA_FALLBACK": "1"},
                                 resets=("rollback_failed",))
-        self.assertEqual(log, ["~/lab/layer4_gate run 60 monkey", "RESET"])
+        self.assertEqual(log, ["~/lab/layer4_gate run 60 hybrid", "RESET"])
         self.assertEqual(rep["no_frida_run"]["status"], "skipped")
         self.assertEqual(rep["reset"]["status"], "auto_failed")
 

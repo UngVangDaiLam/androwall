@@ -604,7 +604,7 @@ def combine_verdict(ml_class, ml_confidence, rule_score, ml_reliable=True):
     elif final >= 25:
         verdict, level = "CẦN LƯU Ý — có một số hành vi rủi ro", "caution"
     else:
-        verdict, level = "AN TOÀN — chưa thấy dấu hiệu bất thường", "safe"
+        verdict, level = "CHƯA THẤY DẤU HIỆU BẤT THƯỜNG — chỉ qua phân tích tĩnh", "safe"
 
     agreement = None
     if ml_reliable:
