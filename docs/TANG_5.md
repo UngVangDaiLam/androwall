@@ -214,7 +214,7 @@ có trong OOF 9 lớp, Monkey 60 s, Frida bật, chạy qua đúng đường c�
 - Lượt chính: 18/20 lượt dùng được. Shazam (Google Play) `install_failed` (gói chỉ có mã ARM, BlissOS x86);
   flashdim `not_launched` (app không có màn hình chính). Hai mẫu này coi là vắng họ C, không coi là sạch.
 - Khôi phục VM 113 sau **mỗi** lượt: 20/20 đạt cả ba điều kiện (tệp mốc mất, 0 gói sót, mạng ra bị chặn 7/7 đích:
-  3 địa chỉ Internet, router 192.168.2.1, Proxmox, NAS, VM 100). Rollback 51–76 s, cả vòng 97–122 s.
+  3 địa chỉ Internet, router <IP_ROUTER_LAN>, Proxmox, NAS, VM 100). Rollback 51–76 s, cả vòng 97–122 s.
 - 5/18 app sạch có hành vi (capability trọng số > 0,05), điểm C tối đa 0,25 (`shell_exec` ở app đo pin / quản lý
   tiến trình, `sensitive_data_access`). Không lượt nào nghi né Frida.
 - Chưa có mẫu độc nào chạy trên Tầng 4, nên **chưa có số phát hiện của họ C**.

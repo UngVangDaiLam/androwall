@@ -53,7 +53,7 @@ cd "D:\DoAn\DACS+DACN\Malware\android-malware-detection\android-malware-detectio
 ```
 
 ```powershell
-& "E:\Dowload\Git\usr\bin\scp.exe" sandbox/vm101/run_sample.py sandbox/vm101/hooks.js sandbox/vm101/layer4_gate cherry@100.108.205.41:lab/
+& "E:\Dowload\Git\usr\bin\scp.exe" sandbox/vm101/run_sample.py sandbox/vm101/hooks.js sandbox/vm101/layer4_gate <user>@<IP_TAILSCALE_VM101>:lab/
 ```
 
 Trên VM 101:
@@ -125,7 +125,7 @@ cd "D:\DoAn\DACS+DACN\Malware\android-malware-detection\android-malware-detectio
 ```
 
 ```powershell
-& "E:\Dowload\Git\usr\bin\scp.exe" com.martinmimigames.littlemusicplayer_15.apk io.github.ebraminio.bouncy_1.apk com.zinaro.cachecleanerwidget_1.apk gplay_org.thoughtcrime.securesms.apk cherry@100.108.205.41:/tmp/
+& "E:\Dowload\Git\usr\bin\scp.exe" com.martinmimigames.littlemusicplayer_15.apk io.github.ebraminio.bouncy_1.apk com.zinaro.cachecleanerwidget_1.apk gplay_org.thoughtcrime.securesms.apk <user>@<IP_TAILSCALE_VM101>:/tmp/
 ```
 
 Lệnh tóm tắt báo cáo, dán một lần vào phiên SSH:

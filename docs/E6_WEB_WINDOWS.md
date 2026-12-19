@@ -34,7 +34,7 @@ Chỉ ghi tên biến. Giá trị thật do người dùng điền và không đ
 ```
 ANDROWALL_LAYER4_ENABLED=1
 ANDROWALL_LAYER4_COMMAND=["D:\\...\\venv\\Scripts\\python.exe","D:\\...\\web\\layer4_connector.py"]
-LAYER4_SSH_TARGET=cherry@<IP Tailscale cua VM 101>
+LAYER4_SSH_TARGET=<user>@<IP Tailscale cua VM 101>
 LAYER4_SSH_KEY=<duong dan khoa rieng tren Windows>
 LAYER4_SSH_KNOWN_HOSTS=<duong dan known_hosts tren Windows>
 LAYER4_DRIVER=hybrid

@@ -40,7 +40,7 @@ cộng vào các bằng chứng khác, không tự kết luận mẫu độc. Kh
 Trên Windows (PowerShell, thư mục dự án):
 
 ```powershell
-scp sandbox\vm101\run_sample.py sandbox\vm101\layer4_gate cherry@100.108.205.41:lab/
+scp sandbox\vm101\run_sample.py sandbox\vm101\layer4_gate <user>@<IP_TAILSCALE_VM101>:lab/
 ```
 
 Trên VM 101:

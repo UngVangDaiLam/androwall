@@ -1,5 +1,7 @@
 # Tầng 4 — đưa bản v0.3 lên VM 101 (Lâm tự làm)
 
+> Địa chỉ và tên người dùng thật được thay bằng chỗ trống `<IP_TAILSCALE_VM101>`, `<IP_PROXMOX>`, `<IP_NAS>`, `<IP_DAU_DO>`, `<IP_LAN_VM101>`, `<IP_ROUTER_LAN>`, `<user>` vì repo công khai. Giá trị thật ghi ở bản cục bộ `reports/local/E7_20261219/GIA_TRI_THAT_PLACEHOLDER.md` (không đưa lên Git).
+
 > **Cập nhật 17/12 — v0.6 (theo dõi vòng đời, mốc Frida, trạng thái từng nguồn).** Cần chép lại ba tệp
 > `run_sample.py`, `hooks.js` và `layer4_gate` vào `~/lab/`; nhớ sao lưu bản đang chạy trước khi chép.
 > Biến mới, không bắt buộc, trong `~/lab/layer4.env`: `L4_LAUNCH_WAIT_S` là số giây chờ ứng dụng khởi chạy
@@ -54,7 +56,7 @@ Thứ tự đã chốt (23/11): Monkey + YARA chạy ổn với app sạch → k
 ## 1. Trên VM 101: sao lưu bản đang chạy
 
 ```bash
-ssh cherry@100.108.205.41
+ssh <user>@<IP_TAILSCALE_VM101>
 mkdir -p ~/lab/bak_20261123 ~/lab/sandbox ~/lab/rules
 cp -p ~/lab/run_sample.py ~/lab/hooks.js ~/lab/layer4_gate ~/lab/bak_20261123/
 sha256sum ~/lab/bak_20261123/*
@@ -71,9 +73,9 @@ b28f47f09ca66b3e4a7f2bc0914812b5b94f16bfba8c859f03ad03e8bfaf8875  run_sample.py 
 ## 2. Trên Windows (PowerShell, trong thư mục dự án): chép lên
 
 ```powershell
-scp sandbox\vm101\run_sample.py sandbox\vm101\hooks.js sandbox\vm101\layer4_gate sandbox\vm101\agent_script.json cherry@100.108.205.41:lab/
-scp sandbox\__init__.py sandbox\adb.py sandbox\agent.py sandbox\dropped_files.py sandbox\models.py sandbox\ui_tree.py sandbox\run_agent.py sandbox\monkey.py cherry@100.108.205.41:lab/sandbox/
-scp scanner\rules\layer2.yar cherry@100.108.205.41:lab/rules/
+scp sandbox\vm101\run_sample.py sandbox\vm101\hooks.js sandbox\vm101\layer4_gate sandbox\vm101\agent_script.json <user>@<IP_TAILSCALE_VM101>:lab/
+scp sandbox\__init__.py sandbox\adb.py sandbox\agent.py sandbox\dropped_files.py sandbox\models.py sandbox\ui_tree.py sandbox\run_agent.py sandbox\monkey.py <user>@<IP_TAILSCALE_VM101>:lab/sandbox/
+scp scanner\rules\layer2.yar <user>@<IP_TAILSCALE_VM101>:lab/rules/
 ```
 
 Các tệp này luôn là LF (`.gitattributes`: `sandbox/** text eol=lf`), nên SHA256 dưới đây đúng với
@@ -148,7 +150,7 @@ Tệp `~/lab/layer4.env` (quyền `600`):
 
 ```bash
 cat > ~/lab/layer4.env <<'EOF'
-L4_RESET_COMMAND=["/home/cherry/lab/revert_android.sh"]
+L4_RESET_COMMAND=["/home/<user>/lab/revert_android.sh"]
 # Đầu dò: Internet + các máy trong LAN mà Android không được chạm tới (thêm IP Windows/router của bạn)
 L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443
 EOF
@@ -247,11 +249,11 @@ Cấu hình `~/lab/revert_android.json` phải `chmod 600`; secret không bao gi
    được, tắt Privilege Separation (token mang đúng quyền của user: chỉ VM 101 và 113). Secret chỉ hiện một lần.
 2. **ufw trên VM 101** — hiện chặn cả `100.64.0.0/10`; mở đúng một đích:
    ```bash
-   sudo ufw insert 1 allow out on tailscale0 to 100.107.28.55 port 8006 proto tcp comment 'Proxmox API: rollback VM 113'
+   sudo ufw insert 1 allow out on tailscale0 to <IP_PROXMOX> port 8006 proto tcp comment 'Proxmox API: rollback VM 113'
    ```
 3. **Vân tay chứng chỉ** (trên VM 101), đối chiếu với trình duyệt (biểu tượng ổ khoá/“Không bảo mật” → chứng chỉ → SHA-256):
    ```bash
-   openssl s_client -connect 100.107.28.55:8006 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+   openssl s_client -connect <IP_PROXMOX>:8006 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
    ```
 4. **Ghim IP Android** (bản sao lưu để NGOÀI `/etc/dnsmasq.d/` vì dnsmasq đọc mọi tệp trong đó):
    ```bash
@@ -261,14 +263,14 @@ Cấu hình `~/lab/revert_android.json` phải `chmod 600`; secret không bao gi
    ```
 5. **Cấu hình** `~/lab/revert_android.json` (chmod 600) và `~/lab/layer4.env` (chmod 600):
    ```
-   {"host": "100.107.28.55", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
+   {"host": "<IP_PROXMOX>", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
     "token_id": "DaiLam@pve!l4revert", "token_secret": "<secret>", "cert_sha256": "<vân tay bước 3>"}
    ```
    ```
-   L4_RESET_COMMAND=["/home/cherry/lab-venv/bin/python","/home/cherry/lab/revert_android.py"]
-   L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,192.168.2.1:53,100.107.28.55:8006,100.124.52.26:445
+   L4_RESET_COMMAND=["/home/<user>/lab-venv/bin/python","/home/<user>/lab/revert_android.py"]
+   L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,<IP_ROUTER_LAN>:53,<IP_PROXMOX>:8006,<IP_NAS>:445
    ```
-   Không đưa **địa chỉ nào của chính VM 101** vào đầu dò (`10.10.10.1`, `192.168.2.194`, `100.108.205.41`):
+   Không đưa **địa chỉ nào của chính VM 101** vào đầu dò (`10.10.10.1`, `<IP_LAN_VM101>`, `<IP_TAILSCALE_VM101>`):
    gói tới đó là chiều vào VM 101, ufw cho phép ping nên đầu dò báo `open` dù Android không ra được ngoài;
    cổng dịch vụ của VM 101 đã bị `ufw` chặn chiều vào từ `10.10.10.0/24` (chỉ mở 67/udp).
 6. **Kiểm**: `revert_android.py --check` → `"status": "ok", "snapshot_has_ram": true`; rồi chạy thật một lần
@@ -320,7 +322,7 @@ Quên Rollback mà chạy `verify-reset` → `failed` (tệp mốc còn) → san
 # layer4.env KHÔNG có L4_RESET_COMMAND = chế độ khôi phục bên ngoài.
 # Đầu dò: không dùng địa chỉ của chính VM 101 (xem 10.1 bước 5).
 cat > ~/lab/layer4.env <<'EOF'
-L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,192.168.2.1:53,100.107.28.55:8006,100.124.52.26:445
+L4_EGRESS_PROBES=1.1.1.1:443,8.8.8.8:53,9.9.9.9:443,<IP_ROUTER_LAN>:53,<IP_PROXMOX>:8006,<IP_NAS>:445
 EOF
 chmod 600 ~/lab/layer4.env
 ~/lab/layer4_gate verify-reset                       # chưa có mẫu nào chờ: chỉ kiểm root + mạng, ghi mốc
@@ -349,7 +351,7 @@ Bản v0.4 đã chép lên VM 101, SHA256 khớp (`run_sample.py` `7c99e38b…`,
 
 | Bước | Kết quả |
 |---|---|
-| `verify-reset` lần đầu (chưa có mẫu chờ) | `verified`, 6/6 đầu dò `blocked` (cả `192.168.2.1:53`, `100.107.28.55:8006`, `100.124.52.26:445`) |
+| `verify-reset` lần đầu (chưa có mẫu chờ) | `verified`, 6/6 đầu dò `blocked` (cả `<IP_ROUTER_LAN>:53`, `<IP_PROXMOX>:8006`, `<IP_NAS>:445`) |
 | `--self-test` | `version 0.4`, `reset_mode external`, `ready_for_unknown_samples: true` |
 | Lượt 1 qua gate, không `--benign` (`com.aka.alarm`) | `completed`, `reset: awaiting_external`, `canary_set: true`, có `.needs_reset` |
 | Lượt 2 ngay sau (`com.gluege.nightlight`) | `awaiting_reset`, không chạm thiết bị |
@@ -403,7 +405,7 @@ openssl x509 -in /etc/pve/local/pveproxy-ssl.pem -noout -fingerprint -sha256 2>/
 ### 12.2 Cấu hình `proxmox.json`
 
 ```json
-{"host": "100.107.28.55", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
+{"host": "<IP_PROXMOX>", "port": 8006, "node": "arya", "vmid": 113, "snapshot": "clean",
  "token_id": "l4revert@pve!web", "token_secret": "<value ở 12.1>", "cert_sha256": "<AB:CD:… ở 12.1>"}
 ```
 
