@@ -5,7 +5,7 @@ web/layer4_jobs.py goi file nay qua ANDROWALL_LAYER4_COMMAND:
     ANDROWALL_LAYER4_COMMAND='["python","/app/web/layer4_connector.py"]'
     LAYER4_SSH_TARGET=cherry@<IP Tailscale cua VM 101>
     LAYER4_DURATION=60          (tuy chon, 10..600 giay, giong cong)
-    LAYER4_DRIVER=monkey        (tuy chon: monkey | agent | scripted)
+    LAYER4_DRIVER=hybrid        (tuy chon: hybrid | monkey | agent | scripted; hybrid = Agent dieu khien, Monkey chi bo sung khi Agent be tac)
 
 va tu them 2 doi so cuoi: <duong dan APK> <SHA256>. APK di qua stdin cua mot phien
 SSH duy nhat; cong tra mot dong JSON; file nay in ra stdout dung report.json cua
@@ -31,13 +31,12 @@ Nhat ky cua tien trinh con: RESET_LOG.
 
 Mau phat hien Frida (cong v0.5):
     LAYER4_FRIDA=off            chay KHONG Frida ngay tu dau (`layer4_gate run <s> <driver> nofrida`)
-    LAYER4_FRIDA_FALLBACK=1     (can LAYER4_AUTO_RESET=1) neu luot co Frida bao anti_analysis.suspected
-                                -> khoi phuc sach (dong bo) -> chay lai cung mau KHONG Frida;
+    LAYER4_FRIDA_FALLBACK=1     (can LAYER4_AUTO_RESET=1) neu luot co Frida nghi bi phat hien hoac Frida
+                                loi ma chua co du lieu (needs_control_run) -> khoi phuc sach (dong bo) -> chay lai cung mau KHONG Frida;
                                 bao cao luot 2 nam trong report["no_frida_run"], viec khoi phuc con lai
                                 la cua luot 2 (report["reset"]); reset cua luot 1 o "first_run_reset".
 Moi luot van qua kiem cach ly + khoi phuc cua bo chay; khong luot nao chay tren may chua sach.
 """
-import fcntl
 import json
 import os
 import re
@@ -46,19 +45,27 @@ import sys
 import time
 
 try:
+    import fcntl
+except ImportError:                    # Windows: khong co fcntl/fork, chi khoi phuc ngam can den
+    fcntl = None
+
+try:
     from web import layer4_autoreset as autoreset
 except ImportError:                     # chay nhu script: /app/web nam tren sys.path
     import layer4_autoreset as autoreset
+
+# Giong scanner/layer4_compare.FRIDA_BROKEN (file nay chay nhu script, khong import scanner; test kiem).
+FRIDA_BROKEN = ('ATTACH_FAILED', 'SCRIPT_ERROR', 'TOOL_ERROR', 'JAVA_ERROR', 'JAVA_NOT_READY', 'UNKNOWN')
 
 KEY = os.environ.get('LAYER4_SSH_KEY', '/run/layer4_ssh/id_ed25519')
 KNOWN_HOSTS = os.environ.get('LAYER4_SSH_KNOWN_HOSTS', '/run/layer4_ssh/known_hosts')
 GATE = '~/lab/layer4_gate'
 MAX_REPLY_BYTES = 25 * 1024 * 1024
-DRIVERS = ('monkey', 'agent', 'scripted')
+DRIVERS = ('hybrid', 'monkey', 'agent', 'scripted')
 MIN_DURATION, MAX_DURATION = 10, 600
 # Phai >= RUNNER_EXTRA_S cua sandbox/vm101/layer4_gate (test kiem); + TRANSFER_S cho
 # SSH, chep APK va hang doi cua cong.
-GATE_EXTRA_S = {'monkey': 600 + 520, 'agent': 900 + 520, 'scripted': 900 + 520}
+GATE_EXTRA_S = {'monkey': 600 + 520, 'agent': 900 + 520, 'scripted': 900 + 520, 'hybrid': 900 + 520}
 TRANSFER_S = 240
 MAX_VERIFY_REPLY_BYTES = 256 * 1024
 RESET_LOCK = os.environ.get('LAYER4_RESET_LOCK', '/tmp/androwall_layer4_reset.lock')
@@ -109,7 +116,7 @@ def settings(environ=None):
     duration = str(environ.get('LAYER4_DURATION', '60')).strip()
     if not re.fullmatch(r'[0-9]{1,4}', duration) or not MIN_DURATION <= int(duration) <= MAX_DURATION:
         raise ValueError('LAYER4_DURATION phai la so giay %d..%d' % (MIN_DURATION, MAX_DURATION))
-    driver = str(environ.get('LAYER4_DRIVER', 'monkey')).strip() or 'monkey'
+    driver = str(environ.get('LAYER4_DRIVER', 'hybrid')).strip() or 'hybrid'
     if driver not in DRIVERS:
         raise ValueError('LAYER4_DRIVER phai la mot trong %s' % '|'.join(DRIVERS))
     return int(duration), driver
@@ -168,6 +175,8 @@ def main(argv):
         if not os.path.isfile(path):
             fail(2, 'khong thay file: %s' % path)
 
+    if background_reset() and fcntl is None:
+        fail(2, 'LAYER4_RESET_IN_BACKGROUND=1 can fcntl/fork (Linux); tat bien nay khi chay tren Windows')
     auto_cfg = None
     if autoreset.enabled():
         try:
@@ -212,11 +221,30 @@ def main(argv):
     sys.stdout.flush()
 
 
+def needs_control_run(report):
+    """Co dang chay mot luot doi chung khong Frida khong. Bao cao cu (khong co launch) giu quy tac cu."""
+    def part(key):
+        return report.get(key) if isinstance(report.get(key), dict) else {}
+
+    if report.get('frida_mode', 'on') != 'on':
+        return False
+    suspected = bool(part('anti_analysis').get('suspected'))
+    launch = part('launch')
+    if not launch:
+        return suspected
+    if launch.get('state') in ('MISSING_SPLIT', 'INSTALL_FAILED', 'NO_LAUNCHER'):
+        return False
+    if re.search(r'ClassNotFoundException|NoClassDefFoundError', str(launch.get('crash') or '')):
+        return False                        # loi dong goi: chay lai cung crash nhu the
+    if report.get('events') or part('observed').get('net_endpoints') or report.get('dropped_files'):
+        return False                        # da co du lieu: giu ket qua mot phan
+    return suspected or part('frida').get('state') in FRIDA_BROKEN
+
+
 def frida_fallback(base, apk, sha256, duration, driver, report, auto_cfg):
-    """Luot co Frida nghi bi phat hien -> khoi phuc sach roi chay lai KHONG Frida.
+    """Du dieu kien (needs_control_run) -> khoi phuc sach roi chay DUNG MOT luot KHONG Frida.
     Loi o luot 2 khong lam mat bao cao luot 1 (ghi vao no_frida_run.status)."""
-    aa = report.get('anti_analysis') if isinstance(report.get('anti_analysis'), dict) else {}
-    if not aa.get('suspected') or report.get('frida_mode', 'on') != 'on':
+    if not needs_control_run(report):
         return report
     reset = report.get('reset') if isinstance(report.get('reset'), dict) else None
     if reset is not None and reset.get('status') == 'awaiting_external':

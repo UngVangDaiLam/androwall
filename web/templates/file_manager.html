@@ -208,7 +208,7 @@ function formatResult(data, type) {
                 <div><strong>Mục tiêu:</strong> ${data.filename || 'N/A'}</div>
                 <div><strong>Mẫu phân tích:</strong> ${data.total_samples || 1}</div>
             </div>
-            <div class="verdict verdict--${tone} mb-3" style="grid-template-columns: 1fr;">
+            <div class="verdict verdict--${tone} mb-3">
                 <div class="verdict-main text-center">
                     <div class="verdict-icon">${first.icon || '📊'}</div>
                     <div class="verdict-name">${first.name || 'Kết quả'}</div>

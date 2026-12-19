@@ -12,7 +12,7 @@
 
 <div class="row g-4">
     <!-- Cột nạp mẫu -->
-    <div class="col-xl-4 col-lg-5">
+    <div class="col-xl-4">
         <section class="panel panel-pad">
             <div class="seg mb-3" role="tablist" aria-label="Loại mẫu">
                 <button type="button" role="tab" id="tabApk" aria-selected="true" aria-controls="apkForm">APK</button>
@@ -50,7 +50,7 @@
     </div>
 
     <!-- Cột kết quả -->
-    <div class="col-xl-8 col-lg-7">
+    <div class="col-xl-8">
         <section class="panel h-100" style="min-height: 520px;">
             <div class="p-4 d-flex flex-column h-100" id="resultContainer">
                 <div class="text-center m-auto" style="max-width: 36ch;">
@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded', function() {
     async function scanFile(file, endpoint, type) {
         if (window._scanInFlight) return;
         window._scanInFlight = true;
+        forgetScan();
         document.getElementById('apkScanBtn').disabled = true;
         document.getElementById('csvScanBtn').disabled = true;
         window._evidenceNetwork?.destroy();
@@ -315,7 +316,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <div><strong>Tổng số mẫu phân tích:</strong> ${data.total_samples}</div>
         </div>
 
-        <section class="verdict verdict--${tone} mb-4" style="grid-template-columns: 1fr;">
+        <section class="verdict verdict--${tone} mb-4">
             <div class="verdict-main">
                 <div class="verdict-icon">${first.icon}</div>
                 <div class="verdict-name">${first.name}</div>
@@ -333,7 +334,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <tbody>${statsHtml}</tbody>
             </table>
         </div>
-        <div class="callout mt-3"><strong><i class="fas fa-lightbulb me-1"></i> Khuyến nghị:</strong> ${getRecommendation(first.class)}</div>
+        <div class="callout mt-3"><strong><i class="fas fa-lightbulb me-1"></i> Khuyến nghị:</strong> ${getRecommendation(first.class, first)}</div>
         `;
         resultDiv.innerHTML = html;
     }
@@ -353,11 +354,24 @@ document.addEventListener('DOMContentLoaded', function() {
     function displayApkResult(data) {
         const layer4TaskId = data.layer4_task_id;
         const layer4Info = data.layer4 || null;
+        const envelope = data;
         if (data.ai_result) { data = data.ai_result; }
+        if (!data.verdict_stage) {   // lần hiện đầu; tải lại trang thì giữ bản đã lưu
+            Object.assign(data, { revision: 1 }, layer4TaskId
+                ? { job_id: layer4TaskId, verdict_stage: 'preliminary',
+                    dynamic: { status: 'pending', execution: 'pending', coverage: 'none', reason: null,
+                        warning: 'Kết luận sơ bộ từ Tầng 1–3. Đang chờ phân tích hành vi.' } }
+                : { verdict_stage: 'final',
+                    dynamic: { ...DYNAMIC_NONE,
+                        reason: layer4Info && layer4Info.state ? 'LAYER4_' + String(layer4Info.state).toUpperCase() : DYNAMIC_NONE.reason,
+                        warning: (layer4Info && layer4Info.message) || DYNAMIC_NONE.warning } });
+        }
         const timeline = Array.isArray(data.timeline) ? data.timeline : [];
         // Làm tròn confidence về 2 chữ số thập phân
         if (data.confidence != null) data.confidence = Math.round(parseFloat(data.confidence) * 100) / 100;
         window._lastScanData = data; // Lưu để exportToPDF dùng
+        window._lastScanEnvelope = envelope;
+        rememberScan();
         const isDanger = data.risk_level === 'Rất cao' || data.risk_level === 'Cao';
         const incomplete = !!data.analysis_incomplete;
         const hasProbs = !!data.all_probabilities && Object.keys(data.all_probabilities).length > 0;
@@ -420,7 +434,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <section class="verdict verdict--${tone} mb-4">
                 <div class="verdict-main">
                     <div class="verdict-icon">${data.icon || '🤖'}</div>
-                    <div class="verdict-name">${data.name || data.display_name || 'Kết quả'}</div>
+                    <div class="verdict-name" id="verdict-name">${escapeHtml(resultName(data))}</div>
                     <dl class="verdict-meter mb-0">
                         <div><dt>Độ tin cậy</dt><dd>${confText}</dd></div>
                         <div><dt>Mức rủi ro</dt><dd class="risk">${data.risk_level || 'N/A'}</dd></div>
@@ -440,10 +454,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 </dl>
             </section>
 
+            <div class="mb-3" id="dynamic-notice-area" role="status">${renderDynamicNotice(data)}</div>
+
             <div class="d-flex flex-column gap-3">
                 ${notesHtml}
                 ${dangerousHtml}
-                <div class="callout"><strong><i class="fas fa-lightbulb me-1"></i> Khuyến nghị:</strong> ${getRecommendation(data.class_name || data.class)}</div>
+                <div class="callout"><strong><i class="fas fa-lightbulb me-1"></i> Khuyến nghị:</strong> <span id="recommendation-text">${escapeHtml(getRecommendation(data.class_name || data.class, data))}</span></div>
                 ${data.mobsf_link ? `<a href="${escapeHtml(data.mobsf_link)}" target="_blank" rel="noopener" class="btn btn-outline-info w-100 py-2"><i class="fas fa-arrow-up-right-from-square me-2"></i>Mở báo cáo chuyên sâu trên MobSF</a>` : ''}
             </div>
         `;
@@ -661,10 +677,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div data-layer4-evidence></div>
                 </div>
             </div>`}
-            <!-- TẦNG 5: KẾT LUẬN TỔNG HỢP (meta_arbiter) — chờ Tầng 4 xong mới kết luận (thứ tự 1→2→3→4→5) -->
-            <div class="col-12 mt-4" id="tang5-area">${layer4TaskId ? renderTang5Waiting() : renderTang5(data)}</div>
+            <!-- TẦNG 5: KẾT LUẬN TỔNG HỢP (meta_arbiter) — sơ bộ từ Tầng 1–3, cập nhật khi Tầng 4 kết thúc -->
+            <div class="col-12 mt-4" id="tang5-area">${renderTang5(data)}</div>
             <!-- TẦNG 5: xác nhận chéo theo họ bằng chứng (family_arbiter) — thêm cạnh, không thay khối trên -->
-            <div class="col-12 mt-3" id="family-arbiter-area">${layer4TaskId ? '' : renderArbiterSummary(data)}</div>
+            <div class="col-12 mt-3" id="family-arbiter-area">${renderArbiterSummary(data)}</div>
             <!-- Điểm tham khảo (cũ, combine_verdict) — ngay dưới Tầng 5, đã làm mờ -->
             <div class="col-12 mt-3" id="deep-report-area">${renderDeepSummary(data)}</div>
 
@@ -694,14 +710,11 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('resultContainer').innerHTML = html;
         mountEvidenceViews(data);
         const resultFlowEl = document.getElementById('resultFlow');
-        // Tầng 4 còn chạy: giữ lại mốc Tầng 5 + Báo cáo, hiện sau khi Tầng 4 xong (thứ tự 1→2→3→4→5).
-        const holdKeys = layer4TaskId ? ['layer5', 'report'] : [];
-        window._heldFlowEvents = timeline.filter(e => e && holdKeys.includes(e.node));
         window._resultFlow = resultFlowEl
-            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4', ...holdKeys] : [],
+            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4'] : [],
                 notes: layer4Info && layer4Info.state !== 'queued' ? { layer4: layer4Info.message } : {} })
             : null;
-        if (window._resultFlow) window._resultFlow.update(timeline.filter(e => !(e && holdKeys.includes(e.node))), true);
+        if (window._resultFlow) window._resultFlow.update(timeline, true);
 
         if (!hasProbs) {
             if (window.malwareChart) { window.malwareChart.destroy(); window.malwareChart = null; }
@@ -713,7 +726,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const ctx = document.getElementById('probabilityChart').getContext('2d');
             if (window.malwareChart) { window.malwareChart.destroy(); }
             // Tap lop lay tu model (5 lop cu hoac 9 lop moi), theo thu tu co dinh cua classOrder.
-            const probLabels = { Benign: 'An toàn', Adware: 'Quảng cáo', Banking: 'Ngân hàng', SMS: 'Tin nhắn', Riskware: 'Rủi ro',
+            const probLabels = { Benign: 'Lành tính', Adware: 'Quảng cáo', Banking: 'Ngân hàng', SMS: 'Tin nhắn', Riskware: 'Rủi ro',
                                  Spyware: 'Gián điệp', RAT: 'Điều khiển từ xa', Dropper: 'Tải mã độc', Ransomware: 'Tống tiền' };
             const order = chartTheme().classOrder;
             const probKeys = Object.keys(data.all_probabilities)
@@ -733,7 +746,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
 
-        if (layer4TaskId) startLayer4Polling(layer4TaskId);
+        if (layer4TaskId) startLayer4Polling(layer4TaskId, data.layer4_state);
 
         // Bắt đầu polling MobSF nếu có task_id
         if (window._currentTaskId) {
@@ -783,11 +796,12 @@ document.addEventListener('DOMContentLoaded', function() {
         window._logPollInterval = setInterval(fetchLog, 1000);
     }
 
-    function startLayer4Polling(taskId) {
+    // saved = trạng thái cuối đã lưu (tải lại trang): vẽ lại, không hỏi máy chủ nữa.
+    function startLayer4Polling(taskId, saved) {
         const card = document.getElementById('layer4-area');
         const status = card.querySelector('[role="status"]');
         const evidence = card.querySelector('[data-layer4-evidence]');
-        let lastLayer4 = null;
+        let lastLayer4 = null, failures = 0;
 
         function showLayer4Events({ event_count: count, events }) {
             if (!events.length) return;
@@ -803,26 +817,67 @@ document.addEventListener('DOMContentLoaded', function() {
             </details>`;
         }
 
+        // Từng nguồn quan sát: 0 là "có theo dõi, không thấy gì", null là "không có dữ liệu".
+        function showLayer4Sources(report) {
+            const names = { process: 'Tiến trình', network: 'Mạng', log: 'Nhật ký', files: 'Tệp', api: 'API (Frida)' };
+            const line = sources => Object.keys(names).filter(k => sources[k]).map(k => {
+                const s = sources[k];
+                const text = s.events == null ? 'không có dữ liệu'
+                    : `${s.status === 'partial' ? 'một phần' : 'đủ'}, ${s.events} sự kiện`;
+                return `${names[k]}: ${escapeHtml(text)}${s.error ? ` (${escapeHtml(s.error)})` : ''}`;
+            }).join(' · ');
+            const proofs = { activity_callback: 'vòng đời Activity', window_displayed: 'cửa sổ đã hiển thị',
+                app_code_in_crash: 'mã ứng dụng trong lỗi crash', api_event: 'sự kiện API', network: 'kết nối mạng', dropped_file: 'tệp thả ra' };
+            const proof = launch => !launch || !launch.execution ? '' : '<div>Bằng chứng mã ứng dụng đã chạy: '
+                + ((launch.evidence || []).map(e => escapeHtml(proofs[e] || e)).join(', ') || 'chưa có') + '</div>';
+            evidence.insertAdjacentHTML('beforeend',
+                [['Lượt chính', report], ['Lượt đối chứng không Frida', report.no_frida_run]]
+                    .filter(([, run]) => run && run.sources)
+                    .map(([name, run]) => `<div class="small mt-2" style="overflow-wrap:anywhere;"><strong>${name}${
+                        run.run_id ? ` (${escapeHtml(run.run_id)})` : ''}:</strong> ${line(run.sources)}${proof(run.launch)}</div>`).join(''));
+        }
+
         async function poll() {
             if (!card.isConnected) return;
+            let state;
             try {
                 const response = await fetch('/api/status/' + encodeURIComponent(taskId), { cache: 'no-store' });
-                if (!response.ok) throw new Error('status');
-                const state = await response.json();
+                if (response.status === 404) {
+                    const message = 'Máy chủ không còn giữ trạng thái Tầng 4 (có thể đã khởi động lại). Hãy quét lại để có dữ liệu động.';
+                    state = { job_id: taskId, revision: 2, verdict_stage: 'final', status: 'error', message,
+                        dynamic: { status: 'error', execution: 'unknown', coverage: 'none', reason: 'STATE_LOST', warning: message } };
+                } else if (!response.ok) throw new Error('status');
+                else state = await response.json();
+                failures = 0;
+            } catch {
                 if (!card.isConnected) return;
+                // Lỗi mạng tạm thời không phải kết cục của Tầng 4: giữ bản sơ bộ, thử lại có giới hạn.
+                if (++failures < 20) {
+                    status.textContent = `Mất kết nối máy chủ, đang thử lại (${failures}/20)…`;
+                    setTimeout(poll, 3000);
+                } else {
+                    status.textContent = 'Không đọc được trạng thái Tầng 4. Kết luận đang hiện là sơ bộ; tải lại trang để đọc bản mới nhất.';
+                }
+                return;
+            }
+            if (card.isConnected) showState(state);
+        }
+
+        function showState(state) {
                 status.textContent = state.message;
+                const finished = ['completed', 'no_data', 'error'].includes(state.status);
+                if (finished) showTang5Final(state);
                 if (window._resultFlow && state.status !== lastLayer4) {
                     lastLayer4 = state.status;
                     const map = { queued: 'started', running: 'started', completed: 'completed', no_data: 'skipped', error: 'failed' };
                     const extra = state.report ? { events: state.report.event_count } : {};
-                    const finished = ['completed', 'no_data', 'error'].includes(state.status);
                     window._resultFlow.append([{ stage: 'layer4_' + state.status, message: state.message || '',
                         t: null, node: 'layer4', state: map[state.status] || 'info', data: extra },
-                        ...(finished ? (window._heldFlowEvents || []) : [])], true);
-                    if (finished) { window._heldFlowEvents = []; window._resultFlow.setBackground([]); }
+                        ...(finished ? [{ stage: 'layer5_updated', t: null, node: 'layer5', state: 'completed', data: {},
+                            message: 'Tầng 5 đã cập nhật kết luận cuối từ bằng chứng hiện có.' }] : [])], true);
+                    if (finished) window._resultFlow.setBackground([]);
                 }
                 if (state.status === 'completed') {
-                    refreshTang5AfterLayer4(state);
                     const count = state.report.event_count;
                     status.textContent += ` ${count} sự kiện quan sát được.`;
                     const ag = state.report.agent;
@@ -852,47 +907,44 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                     if (state.report.frida_mode === 'off') status.textContent += ' Lượt này chạy không Frida (không hook API).';
                     showLayer4Events(state.report);
+                    showLayer4Sources(state.report);
                 } else if (state.status === 'queued' || state.status === 'running') {
                     setTimeout(poll, 1500);
-                } else {
-                    if (state.report) showLayer4Events(state.report);   // app crash sớm: một phần sự kiện
-                    showTang5Final(null);   // Tầng 4 lỗi hoặc không có dữ liệu: Tầng 5 chỉ dùng bằng chứng tĩnh
+                } else if (state.report) {
+                    showLayer4Events(state.report);   // app crash sớm: một phần sự kiện
+                    showLayer4Sources(state.report);
                 }
-            } catch {
-                if (card.isConnected) status.textContent = 'Không đọc được trạng thái Tầng 4.';
-                showTang5Final(null);
-            }
         }
-        poll();
+        if (saved) showState(saved); else poll();
     }
 
-    // Tang 4 xong sau Tang 5 (bat dong bo): may chu tinh lai Tang 5 voi diem ho C va tra
-    // 'arbiter' / 'tang5' moi trong trang thai Tang 4. Cap nhat 2 khung Tang 5 + du lieu cho PDF.
-    function refreshTang5AfterLayer4(state) {
-        showTang5Final(state);
-    }
-
-    // Khung chờ Tầng 5 trong lúc Tầng 4 chạy.
-    function renderTang5Waiting() {
-        return `<div class="card p-3" data-tang5-waiting>
-            <h5 class="mb-1"><i class="fas fa-scale-balanced me-2"></i>Tầng 5 — Kết luận tổng hợp</h5>
-            <div class="small text-light" style="opacity:0.8;"><i class="fas fa-hourglass-half me-1"></i>
-                Đang chờ Tầng 4 (hành vi động) chạy xong để kết luận với đủ bằng chứng A/B/C.</div>
-        </div>`;
-    }
-
-    // Hiện Tầng 5 khi Tầng 4 kết thúc. state = trạng thái Tầng 4 (có 'arbiter'/'tang5' tính lại),
-    // null = Tầng 4 lỗi -> dùng kết luận chỉ từ bằng chứng tĩnh.
+    // Tang 4 xong sau Tang 5 (bat dong bo): may chu tra 'arbiter' / 'tang5' ban cuoi trong trang thai
+    // Tang 4, voi moi ket cuc. Bo qua ban cua job khac va ban cu/trung (revision khong lon hon).
     function showTang5Final(state) {
         const data = window._lastScanData;
-        if (!data) return;
-        if (state && state.arbiter) data.arbiter = state.arbiter;
-        if (state && state.tang5) data.tang5 = state.tang5;
-        const t5 = document.getElementById('tang5-area');
-        if (t5) t5.innerHTML = renderTang5(data) + (state ? '' :
-            '<div class="small text-warning mt-2"><i class="fas fa-triangle-exclamation me-1"></i>Tầng 4 không có kết quả; Tầng 5 chỉ dựa trên bằng chứng tĩnh (họ A/B).</div>');
-        const fa = document.getElementById('family-arbiter-area');
-        if (fa) fa.innerHTML = renderArbiterSummary(data);
+        if (!data || !state) return false;
+        if (state.job_id && data.job_id && state.job_id !== data.job_id) return false;
+        const revision = state.revision || 2;
+        if (revision <= (data.revision || 0)) return false;
+        Object.assign(data, { revision, verdict_stage: state.verdict_stage || 'final', layer4_state: state });
+        for (const key of ['dynamic', 'arbiter', 'tang5']) if (state[key]) data[key] = state[key];
+        const paint = (id, prop, value) => { const el = document.getElementById(id); if (el) el[prop] = value; };
+        paint('tang5-area', 'innerHTML', renderTang5(data));
+        paint('family-arbiter-area', 'innerHTML', renderArbiterSummary(data));
+        paint('dynamic-notice-area', 'innerHTML', renderDynamicNotice(data));
+        paint('verdict-name', 'textContent', resultName(data));
+        paint('recommendation-text', 'textContent', getRecommendation(data.class_name || data.class, data));
+        rememberScan();
+        return true;
+    }
+
+    // Giữ lượt quét APK gần nhất trong tab để tải lại trang vẫn đọc được bản mới nhất.
+    function rememberScan() {
+        try { sessionStorage.setItem('androwall-last-apk', JSON.stringify(window._lastScanEnvelope)); }
+        catch (e) { forgetScan(); }   // quá hạn mức: thà không có còn hơn giữ bản cũ
+    }
+    function forgetScan() {
+        try { sessionStorage.removeItem('androwall-last-apk'); } catch (e) { /* trình duyệt chặn lưu trữ */ }
     }
 
     // ===== POLLING MOBSF STATUS =====
@@ -969,6 +1021,62 @@ document.addEventListener('DOMContentLoaded', function() {
         low: ['#38bdf8', 'THẤP'], info: ['#94a3b8', 'THÔNG TIN']
     };
     const LEVEL_COLOR = { danger: '#f43f5e', warning: '#fb923c', caution: '#facc15', safe: '#4ade80' };
+
+    // ---- Độ phủ bằng chứng động (tách khỏi mức nguy cơ), dùng chung cho web và PDF ----
+    const DYNAMIC_NONE = { status: 'skipped', execution: 'not_attempted', coverage: 'none', reason: 'NOT_RUN',
+        warning: 'Lượt quét này không chạy Tầng 4.' };
+    const isBenign = d => String(d.class) === '1' || d.class_name === 'Benign';
+
+    // Chỉ nói "an toàn" khi app đã chạy thật, thu đủ nguồn và không họ bằng chứng nào vượt ngưỡng.
+    function safeConfirmed(d) {
+        const dyn = d.dynamic || DYNAMIC_NONE;
+        return dyn.execution === 'confirmed' && dyn.coverage === 'full' && (!d.arbiter || d.arbiter.level === 'safe');
+    }
+
+    function resultName(d) {
+        return isBenign(d) && !safeConfirmed(d) ? 'Benign (chưa phát hiện dấu hiệu độc hại)'
+            : d.name || d.display_name || 'Kết quả';
+    }
+
+    function dynamicNotice(d) {
+        const dyn = d.dynamic || DYNAMIC_NONE;
+        if (dyn.status === 'pending') return { pending: true, title: 'Kết luận sơ bộ', lines: [dyn.warning] };
+        if (dyn.coverage === 'full') return null;
+        const lines = [dyn.warning || 'Tầng 4 không có đủ dữ liệu động.'];
+        if (isBenign(d) && (!d.arbiter || d.arbiter.level === 'safe')) {
+            lines.push({
+                confirmed: 'Chưa phát hiện dấu hiệu độc hại. Dữ liệu chạy thử chưa đầy đủ, chưa thể xác nhận an toàn.',
+                not_attempted: 'Chưa phát hiện dấu hiệu độc hại qua phân tích tĩnh. Ứng dụng chưa được chạy thử, chưa thể xác nhận an toàn.'
+            }[dyn.execution] || 'Chưa phát hiện dấu hiệu độc hại qua phân tích tĩnh. Chưa xác nhận được ứng dụng đã chạy, chưa thể xác nhận an toàn.');
+        }
+        return { code: dyn.reason, lines,
+            title: dyn.coverage === 'partial' ? 'Cảnh báo: bằng chứng động chỉ một phần' : 'Cảnh báo: thiếu bằng chứng động' };
+    }
+
+    function renderDynamicNotice(d) {
+        const n = dynamicNotice(d);
+        if (!n) return '';
+        return `<div class="callout${n.pending ? '' : ' callout--caution'}">
+            <strong><i class="fas ${n.pending ? 'fa-hourglass-half' : 'fa-triangle-exclamation'} me-1"></i> ${n.title}</strong>
+            ${n.lines.map(l => `<div class="mt-1">${escapeHtml(l)}</div>`).join('')}
+            ${n.code ? `<div class="small mt-1">Mã lý do: <code>${escapeHtml(n.code)}</code></div>` : ''}
+        </div>`;
+    }
+
+    function pdfVerdictSection(d, secStyle, titleStyle) {
+        const n = dynamicNotice(d), arb = d.arbiter || {}, t5 = d.tang5 || {};
+        const stage = d.verdict_stage === 'preliminary'
+            ? 'Kết luận sơ bộ (Tầng 4 chưa kết thúc khi xuất báo cáo)' : 'Kết luận cuối';
+        const row = (label, value) => value
+            ? `<div style="font-size:12px;margin-bottom:4px;"><strong>${label}:</strong> ${escapeHtml(value)}</div>` : '';
+        return `<div style="${secStyle}page-break-inside:avoid;">
+          <div style="${titleStyle}">⚖️ Tầng 4 và Tầng 5 — ${stage}</div>
+          ${row('Xác nhận chéo', arb.verdict)}${row('Bỏ phiếu theo tầng', t5.label)}
+          ${n ? `<div style="background:#fff7ed;border-left:4px solid #ea580c;padding:8px 12px;border-radius:4px;margin-top:8px;font-size:11px;color:#7c2d12;">
+            <strong>${n.title}</strong>${n.lines.map(l => `<br>${escapeHtml(l)}`).join('')}${n.code ? `<br>Mã lý do: ${escapeHtml(n.code)}` : ''}</div>`
+              : '<div style="font-size:11px;">Ứng dụng đã chạy thử trong sandbox, đủ các nguồn quan sát.</div>'}
+        </div>`;
+    }
 
     function sevBadge(sev) {
         const [c, label] = SEV[sev] || SEV.info;
@@ -1070,7 +1178,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!arb) return '';
         if (arb.error || !arb.families) return `<div class="alert alert-warning"><i class="fas fa-triangle-exclamation me-1"></i>${escapeHtml(arb.error || 'Không có kết quả trọng tài theo họ.')}</div>`;
         const color = LEVEL_COLOR[arb.level] || '#94a3b8';
-        const LEVEL_NAME = { danger: 'NGUY HIỂM', warning: 'ĐÁNG NGỜ', caution: 'CẦN LƯU Ý', safe: 'AN TOÀN', unknown: 'CHƯA ĐỦ BẰNG CHỨNG' };
+        const ranFully = arb.families.some(f => f.key === 'C' && f.available && !f.partial);
+        const LEVEL_NAME = { danger: 'NGUY HIỂM', warning: 'ĐÁNG NGỜ', caution: 'CẦN LƯU Ý', safe: ranFully ? 'AN TOÀN' : 'CHƯA PHÁT HIỆN', unknown: 'CHƯA ĐỦ BẰNG CHỨNG' };
         const famHtml = arb.families.map(f => {
             if (!f.available) return `
                 <div class="mb-3"><div class="d-flex justify-content-between small text-light"><span>${escapeHtml(f.label)}</span><span class="badge bg-secondary">Vắng mặt</span></div>
@@ -1233,7 +1342,7 @@ window.exportToPDF = function() {
     const isDanger   = d.risk_level === 'Rất cao' || d.risk_level === 'Cao';
     const riskColor  = isDanger ? '#dc2626' : '#16a34a';
     const recs = {
-        '1':'Ứng dụng an toàn. Có thể tiếp tục sử dụng.',
+        '1':getRecommendation('1', d),
         '2':'Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.',
         '3':'NGUY HIỂM! Gỡ cài đặt NGAY. Vui lòng đổi mật khẩu ngân hàng!',
         '4':'NGUY HIỂM! Gỡ cài đặt NGAY. Kiểm tra sao kê cước phí điện thoại!',
@@ -1245,9 +1354,14 @@ window.exportToPDF = function() {
     };
 
     // ── Chụp biểu đồ trước khi build DOM ────────────────────────────────────
-    let chartImg = '';
+    // Ghi kích thước cụ thể: html2pdf đo chỗ ngắt trang trước khi ảnh tải xong, thiếu thì mất phần cuối báo cáo.
+    let chartImg = '', chartSize = '';
     const cv = document.getElementById('probabilityChart');
-    if (cv) { try { chartImg = cv.toDataURL('image/png'); } catch(e) {} }
+    if (cv && cv.width && cv.height) {
+        const k = Math.min(140 / cv.height, 300 / cv.width);
+        chartSize = `width:${cv.width * k}px;height:${cv.height * k}px;`;
+        try { chartImg = cv.toDataURL('image/png'); } catch(e) {}
+    }
 
     // ── Build từng section ───────────────────────────────────────────────────
     const esc = s => !s ? '' : String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -1278,7 +1392,7 @@ window.exportToPDF = function() {
       <div style="display:flex;align-items:center;gap:12px;">
         <div style="text-align:center;min-width:80px;">
           <div style="font-size:40px;line-height:1;">${esc(d.icon||'🤖')}</div>
-          <div style="font-size:13px;font-weight:bold;margin-top:4px;">${esc(d.name||'N/A')}</div>
+          <div style="font-size:13px;font-weight:bold;margin-top:4px;">${esc(resultName(d))}</div>
         </div>
         <div style="flex:1;text-align:center;border-left:1px solid #e2e8f0;padding-left:12px;">
           <div style="color:#64748b;font-size:10px;text-transform:uppercase;">Độ tin cậy AI</div>
@@ -1312,7 +1426,7 @@ window.exportToPDF = function() {
       <div style="flex:1;${secStyle}margin-bottom:0;">
         <div style="${titleStyle}">📊 Phân phối Xác suất</div>
         ${chartImg
-            ? `<img src="${chartImg}" style="max-width:100%;max-height:140px;display:block;margin:0 auto;" />`
+            ? `<img src="${chartImg}" style="${chartSize}display:block;margin:0 auto;" />`
             : '<div style="color:#94a3b8;text-align:center;padding:20px 0;font-size:12px;">Không có dữ liệu biểu đồ</div>'}
       </div>
       <div style="flex:1;${secStyle}margin-bottom:0;">
@@ -1367,7 +1481,7 @@ window.exportToPDF = function() {
           <strong style="color:#0284c7;">Android Malware Detection System</strong>
         </div>
       </div>
-      ${sectionApp}${sectionAI}${sectionCols}${sectionRisk}${sectionLayers}${footer}`;
+      ${sectionApp}${sectionAI}${pdfVerdictSection(d, secStyle, titleStyle)}${sectionCols}${sectionRisk}${sectionLayers}${footer}`;
 
     // KHONG gan wrapper vao body va KHONG dat o -9999px: html2pdf tu sao chep wrapper vao lop phu an
     // (.html2pdf__container) roi chup; ban sao giu 'left:-9999px' lam container cao 0 -> trang trang.
@@ -1390,6 +1504,7 @@ window.exportToPDF = function() {
                 }
             }
         },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },   // không cắt đôi dòng chữ, hộp cảnh báo ở ranh giới trang
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
@@ -1403,7 +1518,12 @@ window.exportToPDF = function() {
         });
 };
 
-    function getRecommendation(classId) {
+    function getRecommendation(classId, d = {}) {
+        if ((classId === 'Benign' || String(classId) === '1') && !safeConfirmed(d)) {
+            return d.arbiter && d.arbiter.level !== 'safe'
+                ? 'Tầng 1 chưa phát hiện dấu hiệu độc hại nhưng các bằng chứng khác chưa cho phép coi là sạch. Xem kết luận Tầng 5 trước khi dùng.'
+                : 'Chưa phát hiện dấu hiệu độc hại, nhưng chưa thể xác nhận an toàn vì thiếu dữ liệu chạy thử. Chỉ cài từ nguồn tin cậy.';
+        }
         const recs = { '1': '✅ Ứng dụng an toàn. Có thể tiếp tục sử dụng.', '2': '⚠️ Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.', '3': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Vui lòng đổi mật khẩu ngân hàng của bạn!', '4': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kiểm tra sao kê cước phí điện thoại!', '5': '⚠️ Phát hiện rủi ro tiềm ẩn. Thận trọng khi cấp quyền cho ứng dụng.', '6': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể đang theo dõi vị trí, tin nhắn, danh bạ của bạn.', '7': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kẻ tấn công có thể điều khiển máy từ xa.', '8': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể tải thêm mã độc khác.', '9': '🔴 NGUY HIỂM! Không trả tiền chuộc. Vào chế độ an toàn để gỡ ứng dụng.' };
         return recs[classId] || 'Yêu cầu phân tích chuyên sâu.';
     }
@@ -1419,6 +1539,14 @@ window.exportToPDF = function() {
     });
 
     function escapeHtml(str) { return str == null ? '' : String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+    // Tải lại trang: hiện lại lượt quét APK gần nhất của tab; chưa có bản cuối thì hỏi tiếp máy chủ.
+    if (new URLSearchParams(window.location.search).get('from_manager') !== '1') {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem('androwall-last-apk') || 'null');
+            if (saved) displayApkResult(saved);
+        } catch (e) { forgetScan(); }
+    }
 
     // ── AUTO-LOAD TỪ FILE MANAGER ──────────────────────────────────────────
     // Nằm trong DOMContentLoaded để truy cập displayApkResult/displayCsvResult

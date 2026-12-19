@@ -43,14 +43,20 @@ from scanner.progress import Timeline
 from web.scan_cache import ScanCache
 from web.layer4_jobs import Layer4Jobs, LAYER4_STATES, layer4_setting, rearbitrate_callback
 
+# Thư mục lưu file quét: cấu hình qua SCAN_FOLDER trong .env (mặc định C:\scans trên Windows, ./scans nơi khác)
+_default_scan = r'C:\scans' if os.name == 'nt' else os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scans')
+SCAN_FOLDER = os.environ.get('SCAN_FOLDER', _default_scan)
+LAYER4_STORE = os.path.join(SCAN_FOLDER, 'layer4_jobs')   # trạng thái job Tầng 4, còn nguyên khi khởi động lại
+
 # Tầng 4 mặc định TẮT (chưa đưa vào sử dụng cho tới khi xong Monkey + YARA + agent).
 # Chỉ bật khi .env có ANDROWALL_LAYER4_ENABLED=1 VÀ ANDROWALL_LAYER4_COMMAND hợp lệ.
 _layer4_command, LAYER4_STATE = layer4_setting(os.environ)
 try:
-    layer4_jobs = Layer4Jobs(_layer4_command, analysis_results)
+    layer4_jobs = Layer4Jobs(_layer4_command, analysis_results, store_dir=LAYER4_STORE)
 except ValueError:
     print("Tầng 4: cấu hình ANDROWALL_LAYER4_COMMAND không hợp lệ.")
-    layer4_jobs = Layer4Jobs(None, analysis_results)
+    layer4_jobs = Layer4Jobs(None, analysis_results, store_dir=LAYER4_STORE)
     LAYER4_STATE = "invalid"
 print(f"Tầng 4: {LAYER4_STATES[LAYER4_STATE]}")
 
@@ -180,9 +186,7 @@ def jsonify(*args, **kwargs):
     elif kwargs:
         kwargs = numpy_safe(kwargs)
     return _orig_jsonify(*args, **kwargs)
-# Thư mục lưu file quét: cấu hình qua SCAN_FOLDER trong .env (mặc định C:\scans trên Windows, ./scans nơi khác)
-_default_scan = r'C:\scans' if os.name == 'nt' else os.path.join(os.path.dirname(_APP_DIR), 'scans')
-app.config['SCAN_FOLDER'] = os.environ.get('SCAN_FOLDER', _default_scan)
+app.config['SCAN_FOLDER'] = SCAN_FOLDER
 app.config['UPLOAD_FOLDER'] = os.path.join(app.config['SCAN_FOLDER'], 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 app.config['APK_ANALYSIS_TIMEOUT'] = float(os.environ.get('APK_ANALYSIS_TIMEOUT', '180'))
@@ -482,7 +486,8 @@ def scan_apk():
 
         # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
         # Khi công tắc tắt (mặc định), layer4_jobs không có lệnh nên submit trả None: không gửi gì đi.
-        layer4_task_id = layer4_jobs.submit(filepath, upload_sha, on_complete=rearbitrate_callback(result))
+        layer4_task_id = layer4_jobs.submit(filepath, upload_sha, on_complete=rearbitrate_callback(result),
+                                            preliminary=result)
         layer4_state = 'queued' if layer4_task_id else LAYER4_STATE
         if layer4_state == 'enabled':   # bật nhưng submit không nhận (không xảy ra với cấu hình hợp lệ)
             layer4_state = 'not_configured'
