@@ -670,3 +670,9 @@ không phải luồng thực thi; final mới có nhóm bằng chứng; log serv
 Nếu cần stream từng bằng chứng hoặc nhiều người quét đồng thời, cần nâng hợp
 đồng sự kiện riêng theo scan; chưa triển khai. Không push nếu chưa được yêu cầu.
 Đọc đúng module JS + `scan.html` để tiếp tục, không quét lại toàn repo.
+
+## Cap nhat 19-20/12/2026 (tai du lieu app Play + goi Lam bo sung)
+- Tai 1712 APK Play vao `D:\apk_benign` (apkeep; SHA khop, 0 trung; CHUA kiem VirusTotal). Trich dac trung 254 app (<=150 MB, Pool(2, maxtasksperchild=1); Pool khong gioi han bi MemoryError sau app lon): `dataset/processed/static_features_play1700.csv`; script `reports/local/retrain_20261218/extract_big.py` (resume).
+- Gop: `static_features_v4_play.csv` (4762 mau, Benign 1780) + `static_features_play_hold2.csv` (142 app Play giu rieng). Mo hinh ung vien `models_candidate/play_20261220` (chua trien khai; train bang `python -I -X utf8`). Ho A tren 142 app giu rieng: cu yeu 50 (35%)/manh 13; moi (nguong OOF 0,3016/0,8419) yeu 15 (10,6%)/manh 2 (1,4%). Muc tieu 5%/1% chua dat.
+- Goi Lam `APK/AndroWall_du_lieu_bo_sung_20261218` (SHA256SUMS khop): E7 da gop `main` 989c4a2 va trien khai VM 100 (Tang 4 hybrid); `capnhat-20261217` hop nhat sach voi main moi (merge-tree, 0 xung dot) nhung Lam khong gop (doi thuat toan b_support_only). Ho C: 41 app sach co A+C, 59 mau doc khop OOF: nguong C van ~0,25 (phat hien 57,6% o 4,9% bao dong gia), khong doi.
+- Con lai: quyet dinh thay model/nguong A (can Lam), ho B chua hieu chinh lai (thieu diem B mau doc luat 2.5.0), L4/L5 cho nguoi kiem, kiem VT cho app Play moi.
