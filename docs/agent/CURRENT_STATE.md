@@ -32,6 +32,7 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 ## Train lại Tầng 1 với app Play (19/12, ứng viên chưa triển khai)
 - Thêm 49/97 app Play mới vào train (4603 mẫu, Benign 1621); 48 app giữ riêng (45 có điểm B). Model: `models_candidate/play_20261219/`; OOF: `reports/local/retrain_20261218/oof_play_20261219.csv`; ngưỡng A mới (OOF): yếu 0,3235, mạnh 0,9301 (cũ 0,3707/0,9044).
 - Trên 48 app giữ riêng: model cũ A yếu 16/48 (33%), mạnh 5/48; model mới 12/48 (25%) và 2/48 ở ngưỡng cũ; ngưỡng mới yếu 12/48, mạnh 2/48. Giảm nhưng chưa đạt 5%.
+- Lần 2 (19/12): thêm 22 app Play tải mới (tổng 71 app Play trong train; 4625 mẫu): `models_candidate/play_20261219b/`, OOF `oof_play_20261219b.csv`, ngưỡng A OOF yếu 0,3332 / mạnh 0,9257. Trên 48 app giữ riêng: A yếu 8/48 (17%), mạnh 3/48 (ngưỡng cũ); ngưỡng mới cho kết quả tương tự. Xu hướng giảm đều khi thêm app Play (33% → 25% → 17%) nhưng chưa đạt 5%. Chưa triển khai.
 - Họ B: app Play có B trung vị 0,34, F-Droid 0,18. Ngưỡng B 5% tính từ F-Droid 220 + Play 47 là 0,3636 nhưng vẫn vượt 17/45 app Play giữ riêng (38%); mức 1% là 0,4614 vượt 2/45. B tĩnh gần như không phân biệt được app thương mại lớn; chưa đổi ngưỡng.
 - Hướng tiếp: thêm nhiều app sạch Play (cần mạng + VT key), hoặc coi B chỉ là bằng chứng phụ khi A không báo.
 

@@ -1,6 +1,7 @@
 # Checkpoint hiện tại — 11/12/2026
 
 ## 19/12/2026 — train lại Tầng 1 với app Play
+- Lần 2: +22 app Play (tải thêm bằng `download_benign_gplay.py --list benign_packages_ext2.txt --max-mb 400`), model `models_candidate/play_20261219b`, A yếu giữ riêng 17%. Tiếp: thêm nhiều app Play hơn (cần danh sách package mới), đo lại, quyết định triển khai cùng Lâm.
 - Xong: trích 97 app, train `models_candidate/play_20261219`, OOF, ngưỡng A mới, so 48 app giữ riêng (xem CURRENT_STATE). Chưa triển khai, chưa đổi `models/`. Máy từng crash `VIDEO_TDR_FAILURE` (driver NVIDIA); script trích đặc trưng chạy tiếp được (`reports/local/retrain_20261218/extract97.py`).
 - Chờ người dùng quyết định: thêm nhiều app Play sạch (cần mạng + VT key) hay coi B chỉ là bằng chứng phụ.
 
