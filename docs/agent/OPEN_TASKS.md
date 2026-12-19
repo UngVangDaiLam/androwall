@@ -9,7 +9,7 @@ Phân việc cũ: `docs/KE_HOACH_HOAN_THIEN_20261218.md`. Tiến độ chi tiế
 
 ## Kỹ thuật còn lại
 4. Báo nhầm họ A còn 7,9% (yếu) / 1,6% (mạnh) trên 190 app Play; mục tiêu 5%/1%. Đường học đã phẳng (+89 app chỉ giảm 8,4→7,9%); thêm app sạch ít hiệu quả. Hướng: Tầng 5 xác nhận chéo B/C, hoặc đặc trưng mới.
-5. Tầng 5: 15/70 app Play `unknown` do Tầng 2 `partial` (app lớn); xem cách xử lý/ tăng thời gian. Chưa đo có Tầng 4 (họ C).
+5. Tầng 5: danger 9,6% trên 114 app Play (≈ A vượt ngưỡng vì B vượt ở 82% app Play); 13% `unknown` (Tầng 2 `partial`, app lớn; thử 900 s làm RAM tụt <1,2 GB nên dừng). Cần đo họ C trên app Play và chọn lại điểm làm việc A–B/A–C.
 6. Họ B không phân biệt được độc/sạch (5% báo động giả chỉ bắt ~10%); giữ `b_support_only`; ghi vào báo cáo như kết quả âm.
 7. `name_obfuscation` (F1 0,70): tính theo package. Tầng 4: `hooks_failed`, app split APK, mẫu độc lệch về mẫu dễ. Nối ngữ cảnh "cài qua ADB" vào Tầng 5.
 8. Kiểm VT thêm cho app Play train (mới chỉ kiểm 202 app giữ riêng); 11 app không có trên VT.

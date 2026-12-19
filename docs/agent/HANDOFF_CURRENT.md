@@ -682,3 +682,5 @@ Nếu cần stream từng bằng chứng hoặc nhiều người quét đồng t
 - Da tao `D:\ĐACN\DACN_C02\Hồ sơ\AndroWall_BaoCao_CuoiKy_20261220.docx` (17 trang, 10 chuong + 2 phu luc) va `AndroWall_Slide_CuoiKy_20261220.pptx` (14 slide). Sinh bang `reports/local/baocao_20261220/tao_bao_cao.py` + `tao_slide.py` (+ `ve_hinh.py`); doc so lieu tu `reports/local/retrain_20261218/*.csv` nen chay lai se cap nhat. Tên giảng viên còn để trống `[điền tên giảng viên]`.
 - Dang chay nen (resume duoc): `chay_e2e_hold2.py` (84 app Play giu rieng con lai, timeout 300 s) -> `ket_qua_e2e_hold2.csv`; `vt_hash.py` -> `vt_train_play.csv` (231 app Play train). `giam_sat_ram.py` dung job khi RAM trong < 1,2 GB. Thu chay lai 15 app unknown voi timeout 900 s bi dung do RAM tut < 1,2 GB (app lon can > 7 GB): khong tiep tuc.
 - Khong lam duoc (can nguoi/VM): xac minh server sau khi thay mo hinh, L4/L5, do Tang 4 tren app Play.
+
+- (20/12 sau do) e2e mo rong 114 app: danger 9,6% (khong phai 4,3%). Bao cao/slide da cap nhat theo so nay. Bao cao: `Hồ sơ/AndroWall_BaoCao_CuoiKy_20261220.docx`; slide cung thu muc. `giam_sat_ram.py` (nguong 1,8 GB, 3 s) da dung vao cuoi phien.
