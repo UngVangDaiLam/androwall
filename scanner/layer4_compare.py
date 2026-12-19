@@ -16,6 +16,8 @@ Day la bang chung ve CACH HANH XU, khong tu no chung minh mau doc (SDK chong gia
 sach cung phat hien Frida).
 """
 
+# Frida hong o buoc gan/nap (run_sample.py v0.6): khac biet giua hai luot la do cong cu.
+FRIDA_BROKEN = ("ATTACH_FAILED", "SCRIPT_ERROR", "TOOL_ERROR", "JAVA_ERROR", "JAVA_NOT_READY", "UNKNOWN")
 ALIVE_GAP = 0.3          # chenh lech ty le thoi gian song toi thieu de tinh la khac
 
 
@@ -51,6 +53,15 @@ def compare_runs(frida_report, nofrida_report):
         return out
     if b["status"] != "completed":
         out["reasons"].append("lượt không Frida không hoàn tất (%s)" % (b["status"] or "?"))
+        return out
+    frida = frida_report.get("frida") if isinstance(frida_report.get("frida"), dict) else {}
+    aa = frida_report.get("anti_analysis") if isinstance(frida_report.get("anti_analysis"), dict) else {}
+    if frida.get("state") in FRIDA_BROKEN and not (
+            {"frida_words_in_logcat", "frida_session_ended"} & set(map(str, aa.get("signals") or []))):
+        out["reasons"].append("Frida lỗi ở lượt đầu (%s), khác biệt không chứng minh né phân tích" % frida["state"])
+        return out
+    if a["status"] == "execution_unconfirmed":
+        out["reasons"].append("lượt đầu chưa xác nhận được mã ứng dụng đã chạy, không đủ cơ sở so sánh")
         return out
     reasons = []
     if not a["launched"] and b["launched"]:

@@ -186,6 +186,24 @@ class WebProgressTests(unittest.TestCase):
         self.client = self.webapp.app.test_client()
         self.webapp.live_scans.clear()
 
+    def test_file_manager_cannot_reach_layer4_jobs(self):
+        store = os.path.join(self.temp.name, 'layer4_jobs')
+        for d in ('layer4_jobs', 'apk', 'csv', 'other'):
+            os.makedirs(os.path.join(self.temp.name, d), exist_ok=True)
+        job = os.path.join(store, 'job123.json')
+        with open(job, 'w') as f:
+            f.write('{}')
+        self.assertNotIn('job123', self.client.get('/file-manager').get_data(as_text=True))
+        for path in ('layer4_jobs/job123.json', 'apk/../layer4_jobs/job123.json',
+                     'apk/..%2Flayer4_jobs%2Fjob123.json', 'apk/..%5Clayer4_jobs%5Cjob123.json',
+                     'apk/' + job.replace(os.sep, '/')):
+            # Linux: duong dan tuyet doi tao '//' -> Werkzeug tra 308; di theo redirect van phai bi chan.
+            self.assertIn(self.client.delete('/file-manager/delete/' + path, follow_redirects=True).status_code,
+                          (400, 404), path)
+            self.assertIn(self.client.get('/file-manager/scan/' + path, follow_redirects=True).status_code,
+                          (400, 404), path)
+        self.assertTrue(os.path.isfile(job))
+
     def fake_ok(self, path, filename, timeout, progress, timeline):
         timeline.mark('layer1_completed', 'xong', 'layer1', None, 'completed', label='Benign')
         layer = {'status': 'completed', 'finding_count': 0, 'findings': []}

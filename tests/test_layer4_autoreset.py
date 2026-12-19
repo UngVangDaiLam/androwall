@@ -221,7 +221,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
         code, rep, log, apis, _ = self.call(
             [self.report(reset={"status": "awaiting_external", "canary_set": True})], [gate("verified")])
         self.assertEqual(code, 0)
-        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey", "~/lab/layer4_gate verify-reset"])
+        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 hybrid", "~/lab/layer4_gate verify-reset"])
         self.assertIs(log[1][1]["stdin"], subprocess.DEVNULL)
         self.assertEqual(len(apis), 1)
         self.assertEqual(rep["reset"]["status"], "auto_verified")
@@ -256,7 +256,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
             [gate("device_unavailable"), gate("verified"), gate("verified")])
         self.assertEqual(code, 0)
         self.assertEqual([c.split()[-1] for c, _ in log],
-                         ["monkey", "verify-reset", "verify-reset", "monkey", "verify-reset"])
+                         ["hybrid", "verify-reset", "verify-reset", "hybrid", "verify-reset"])
         self.assertEqual(len(apis), 2)
         self.assertEqual(rep["status"], "completed")
         self.assertEqual(rep["auto_pre_reset"]["status"], "verified")
@@ -300,7 +300,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
             patches=[mock.patch.object(conn, "detach", lambda: True)])
         self.assertEqual(code, 0)
         self.assertEqual(rep["reset"]["status"], "auto_background")
-        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey"])
+        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 hybrid"])
         self.assertEqual(apis, [])          # rollback khong chay o tien trinh cha
 
     @POSIX_ONLY
@@ -315,7 +315,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
             patches=[mock.patch.object(conn, "detach", lambda: False),
                      mock.patch.object(conn.os, "_exit", fake_exit)])
         self.assertEqual(exits, [0])
-        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 monkey",
+        self.assertEqual([c for c, _ in log], ["~/lab/layer4_gate run 60 hybrid",
                                                "~/lab/layer4_gate verify-reset"])
         self.assertEqual(len(apis), 1)
         self.assertIn('"status": "verified"', self.stdout_text)
@@ -394,6 +394,24 @@ class JobsMessageTests(unittest.TestCase):
                             reset={"status": "auto_failed", "auto": {"status": "rollback_failed"}})
         self.assertIn("rollback_failed", msg)
         self.assertTrue(msg.endswith("(awaiting_reset)"))
+
+    def test_device_not_reset_refusal_has_vietnamese_warning(self):
+        # E1: run_sample tu choi truoc khi cai vi dau Frida con (VM chua rollback)
+        msg = self.run_with(status="awaiting_reset",
+                            frida={"state": "DEVICE_NOT_RESET", "error": "Frida already used"})
+        self.assertIn("chưa được khôi phục snapshot", msg)
+        self.assertIn("APK không được cài", msg)
+        self.assertTrue(msg.endswith("(awaiting_reset)"))
+
+    def test_old_report_frida_skipped_on_used_device_keeps_label(self):
+        # bao cao cu (buoc D, G2): chay tiep khong Frida -> van ghi ro nguyen nhan
+        from web.layer4_jobs import dynamic_summary
+        rep = {"status": "completed", "frida_mode": "off", "coverage": "partial",
+               "frida": {"state": "DEVICE_NOT_RESET"}, "launch": {"state": "STARTED"},
+               "sources": {"process": {"status": "ok"}, "api": {"status": "not_run"}}}
+        out = dynamic_summary(rep)
+        self.assertEqual(out["reason"], "DEVICE_NOT_RESET")
+        self.assertIn("chưa được khôi phục snapshot", out["warning"])
 
 
 if __name__ == "__main__":

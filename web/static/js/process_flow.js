@@ -79,7 +79,7 @@
 
     const VALUE_TEXT = { completed: 'hoàn tất', partial: 'một phần', unavailable: 'không khả dụng',
         skipped: 'bỏ qua', failed: 'lỗi', timeout: 'quá thời gian', rejected: 'bị từ chối',
-        safe: 'an toàn', caution: 'cần lưu ý', warning: 'đáng ngờ', danger: 'nguy hiểm', unknown: 'chưa đủ bằng chứng' };
+        safe: 'chưa vượt ngưỡng', caution: 'cần lưu ý', warning: 'đáng ngờ', danger: 'nguy hiểm', unknown: 'chưa đủ bằng chứng' };
 
     function fmtValue(v) {
         if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(VALUE_TEXT, v)) return VALUE_TEXT[v];

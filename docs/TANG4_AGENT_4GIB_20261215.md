@@ -30,7 +30,7 @@ Không mở thêm luật nào khác; Ollama vẫn chỉ nghe `127.0.0.1:11434`.
 | `qwen2.5:7b` | Không chạy được: máy chủ `arya` hết RAM (46 GiB vật lý, khoảng 64 GiB đã cấp cho các VM, swap đầy), OOM killer giết tiến trình kvm của VM 101 lúc 21:33:21 ngày 14/12 |
 
 Lượt 3b: khôi phục tự động báo `auto_failed` do `TimeoutError` tạm thời khi gọi API Proxmox (timeout 15 s).
-Cách tránh: gọi `curl -sk -o /dev/null -w 'pve: %{http_code}\n' https://100.107.28.55:8006/` ngay trước mỗi lô để
+Cách tránh: gọi `curl -sk -o /dev/null -w 'pve: %{http_code}\n' https://<IP_PROXMOX>:8006/` ngay trước mỗi lô để
 "làm nóng" kết nối. Chọn `qwen2.5:3b` (`L4_LLM_MODEL` trong `~/lab/layer4.env` trên VM 101) cho mọi lượt sau.
 
 **Khôi phục sau lượt bị ngắt (OOM 7b).** Quy trình đã dùng:

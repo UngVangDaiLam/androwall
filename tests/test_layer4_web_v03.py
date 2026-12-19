@@ -44,12 +44,58 @@ GATE = load_gate()
 
 class ConnectorSettingsTests(unittest.TestCase):
     def test_defaults(self):
-        self.assertEqual(conn.settings({}), (60, "monkey"))
-        self.assertEqual(conn.settings({"LAYER4_DRIVER": "  "}), (60, "monkey"))
+        # Agent la driver mac dinh, Monkey chi bo sung khi Agent be tac (hybrid)
+        self.assertEqual(conn.settings({}), (60, "hybrid"))
+        self.assertEqual(conn.settings({"LAYER4_DRIVER": "  "}), (60, "hybrid"))
 
     def test_valid_values(self):
         self.assertEqual(conn.settings({"LAYER4_DURATION": "10", "LAYER4_DRIVER": "agent"}), (10, "agent"))
         self.assertEqual(conn.settings({"LAYER4_DURATION": "600", "LAYER4_DRIVER": "scripted"}), (600, "scripted"))
+        self.assertEqual(conn.settings({"LAYER4_DURATION": "90", "LAYER4_DRIVER": "monkey"}), (90, "monkey"))
+
+    def test_vm100_current_and_target_config(self):
+        # VM 100 (18/12): LAYER4_DRIVER=agent, LAYER4_DURATION=90, LAYER4_FRIDA* chua dat
+        now = {"LAYER4_DRIVER": "agent", "LAYER4_DURATION": "90"}
+        self.assertEqual(conn.settings(now), (90, "agent"))
+        self.assertEqual(conn.frida_settings(now), (True, False))
+        self.assertEqual(GATE.runner_timeout(90, "agent") + 0, conn.run_budget_s(now) - conn.TRANSFER_S)
+        # Cau hinh dich khi trien khai web chinh thuc
+        target = {"LAYER4_DRIVER": "hybrid", "LAYER4_DURATION": "90", "LAYER4_FRIDA": "on",
+                  "LAYER4_FRIDA_FALLBACK": "0"}
+        self.assertEqual(conn.settings(target), (90, "hybrid"))
+        self.assertEqual(conn.frida_settings(target), (True, False))
+        for auto in ("", "1"):           # FALLBACK=0 tat ca khi bat tu khoi phuc
+            self.assertEqual(conn.frida_settings(dict(target, LAYER4_AUTO_RESET=auto))[1], False)
+        self.assertGreater(conn.run_budget_s(target), GATE.runner_timeout(90, "hybrid"))
+
+    def test_gate_hybrid_runs_agent_with_monkey_fallback(self):
+        seen = {}
+        old = GATE.run_cmd
+        GATE.run_cmd = lambda cmd, timeout: seen.update(cmd=cmd, timeout=timeout) or (0, "", False)
+        try:
+            GATE.run_runner("/x.apk", 90, "hybrid", True)
+            hybrid = seen["cmd"]
+            GATE.run_runner("/x.apk", 90, "agent", False)
+            agent = seen["cmd"]
+        finally:
+            GATE.run_cmd = old
+        self.assertEqual(hybrid[hybrid.index("--driver") + 1:], ["agent", "--monkey-fallback"])
+        self.assertEqual(seen["timeout"], GATE.runner_timeout(90, "agent"))
+        self.assertEqual(GATE.runner_timeout(90, "hybrid"), GATE.runner_timeout(90, "agent"))
+        self.assertNotIn("--monkey-fallback", agent)          # agent thuan: khong Monkey
+        self.assertIn("--no-frida", agent)                    # Frida tach rieng khoi Monkey
+
+    def test_gate_default_driver_is_hybrid(self):
+        old = os.environ.pop("SSH_ORIGINAL_COMMAND", None)
+        os.environ["SSH_ORIGINAL_COMMAND"] = "layer4_gate run 90"
+        try:
+            self.assertEqual(GATE.parse_request(), ("run", 90, "hybrid", True))
+            os.environ["SSH_ORIGINAL_COMMAND"] = "layer4_gate run 90 hybrid nofrida"
+            self.assertEqual(GATE.parse_request(), ("run", 90, "hybrid", False))
+        finally:
+            os.environ.pop("SSH_ORIGINAL_COMMAND", None)
+            if old is not None:
+                os.environ["SSH_ORIGINAL_COMMAND"] = old
 
     def test_invalid_values(self):
         for env in ({"LAYER4_DURATION": "9"}, {"LAYER4_DURATION": "601"}, {"LAYER4_DURATION": "abc"},
@@ -327,3 +373,21 @@ def test_agent_summary_is_trimmed_for_the_card():
     assert out == {"step_count": 26, "distinct_screens": 8, "rejected": 11,
                    "model": "qwen2.5:3b", "stop_reason": "done",
                    "checklist": {"min_steps": 15, "min_steps_met": True}}
+
+
+def test_agent_summary_keeps_monkey_fallback_and_budget():
+    # Monkey bo sung va thoi gian vuot ngan sach phai den duoc the Tang 4, tach rieng khoi Frida
+    from web.layer4_jobs import _agent_summary
+    out = _agent_summary({"step_count": 9, "monkey_enabled": True, "monkey_rounds": 2,
+                          "monkey_events_requested": 50, "monkey_events_injected": 47,
+                          "monkey_trigger_reason": "no_targets", "monkey_not_triggered_reason": None,
+                          "agent_time": 41.2, "monkey_time": 24.9, "total_elapsed_time": 92.5,
+                          "over_budget_s": 2.5, "screens_discovered_by_monkey": 1,
+                          "monkey_trigger_reason_x": "<script>"})
+    assert out["monkey_enabled"] is True and out["monkey_rounds"] == 2
+    assert (out["monkey_events_requested"], out["monkey_events_injected"]) == (50, 47)
+    assert out["monkey_trigger_reason"] == "no_targets"
+    assert (out["agent_time"], out["monkey_time"], out["total_elapsed_time"], out["over_budget_s"]) == (
+        41.2, 24.9, 92.5, 2.5)
+    assert out["screens_discovered_by_monkey"] == 1
+    assert "monkey_trigger_reason_x" not in out and "monkey_not_triggered_reason" not in out

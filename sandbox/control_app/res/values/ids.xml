@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Real apps have resource ids; the agent builds its screen signature from them. -->
+<resources>
+    <item type="id" name="open_detail" /><item type="id" name="open_options" />
+    <item type="id" name="open_report" /><item type="id" name="open_system" />
+    <item type="id" name="favourite" /><item type="id" name="refresh" />
+    <item type="id" name="open_related" /><item type="id" name="expand" />
+    <item type="id" name="night_mode" /><item type="id" name="report_period" />
+    <item type="id" name="menu" /><item type="id" name="home" />
+</resources>

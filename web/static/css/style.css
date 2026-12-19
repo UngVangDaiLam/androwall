@@ -417,12 +417,13 @@ th.text-uppercase { text-transform: none !important; letter-spacing: 0; }
    -------------------------------------------------------------------------- */
 .verdict {
     --v: var(--safe); --v-soft: var(--safe-soft);
-    display: grid; grid-template-columns: minmax(230px, 320px) minmax(0, 1fr);
+    /* Xếp dọc theo bề rộng khung chứa, không theo màn hình (trang quét có thanh bên và chia 2 cột) */
+    display: flex; flex-wrap: wrap;
     border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface);
 }
 .verdict--danger  { --v: var(--danger);  --v-soft: var(--danger-soft); }
 .verdict--caution { --v: var(--caution); --v-soft: var(--caution-soft); }
-.verdict-main { padding: 22px 24px; background: var(--v-soft); border-left: 4px solid var(--v); }
+.verdict-main { flex: 1 1 320px; min-width: 0; padding: 22px 24px; background: var(--v-soft); border-left: 4px solid var(--v); }
 .verdict-icon { font-size: 2.4rem; line-height: 1; }
 .verdict-name { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; margin: 10px 0 14px; }
 .verdict-meter { display: flex; gap: 28px; }
@@ -430,14 +431,10 @@ th.text-uppercase { text-transform: none !important; letter-spacing: 0; }
 .verdict-meter dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .verdict-meter dd.risk { color: var(--v); }
 
-.facts { margin: 0; padding: 18px 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; align-content: start; }
+.facts { flex: 999 1 360px; min-width: 0; margin: 0; padding: 18px 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 150px), 50% - 12px), 1fr)); gap: 12px 24px; align-content: start; }
 .facts dt { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts .wide { grid-column: 1 / -1; }
-@media (max-width: 767.98px) {
-    .verdict { grid-template-columns: 1fr; }
-    .facts { grid-template-columns: 1fr; }
-}
 
 .callout {
     --c: var(--accent); --c-soft: var(--accent-soft);

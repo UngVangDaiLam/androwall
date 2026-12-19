@@ -14,8 +14,16 @@
 // v0.4: WebView: loadUrl / postUrl of remote http(s) pages -> webview_remote (detail = URL),
 //       addJavascriptInterface -> js_bridge (detail = JS name). Phishing/banking droppers
 //       often show their screens as a remote WebView, which java.net.URL hooks never see.
-var HOOKS_VERSION = '0.4';
+// v0.5: milestones MARK <NAME> run=<id> t=<ms> so the runner can tell where a session stopped.
+//       The runner puts L4_RUN_ID in front of this file; without it run= stays empty.
+var HOOKS_VERSION = '0.5';
+var HOOKS_EXPECTED = 30;   // hookAll() calls below; checked by tests/test_hooks_js.cjs
+var RUN_ID = typeof L4_RUN_ID === 'string' ? L4_RUN_ID : '';
 var INSTALLED_DEX_RE = /^\/(system|system_ext|apex|vendor|product|data\/app)\//;
+
+function mark(name, extra) {
+  console.log('MARK ' + name + ' run=' + RUN_ID + ' t=' + Date.now() + (extra || ''));
+}
 
 function emit(capability, api, detail) {
   var evt = { t: Date.now(), capability: capability, api: api, detail: detail || '' };
@@ -100,7 +108,10 @@ function isLauncherActivity(pm, comp) {
   return false;
 }
 
-Java.perform(function () {
+mark('SCRIPT_LOADED');
+
+function installHooks() {
+  mark('JAVA_READY', ' expected=' + HOOKS_EXPECTED);
   var first = function (a) { return brief(a[0]); };
   var none = function () { return ''; };
 
@@ -190,6 +201,14 @@ Java.perform(function () {
   hookAll('android.media.MediaRecorder', 'start', 'audio_record', none);
   hookAll('android.media.AudioRecord', 'startRecording', 'audio_record', none);
 
+  mark('HOOKS_DONE');
   console.log('VERSION ' + HOOKS_VERSION);
   console.log('READY');
-});
+}
+
+try {
+  Java.perform(installHooks);
+} catch (e) {
+  mark('JAVA_ERROR');
+  console.log('Error: ' + brief(e));
+}
