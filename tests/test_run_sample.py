@@ -9,10 +9,12 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -41,6 +43,8 @@ SCREEN = ("<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation=\"0\">"
           "<node text=\"Mo\" resource-id=\"id/a\" class=\"android.widget.Button\" package=\"%s\" "
           "content-desc=\"\" clickable=\"true\" bounds=\"[0,0][100,100]\"/></hierarchy>" % PKG)
 
+LIFE = "12-16 20:39:17.100  4242  4242 I am_on_resume_called: [0,%s.Main,RESUME_ACTIVITY]\n" % PKG
+
 
 class World:
     """adb + frida + thiet bi gia dung chung mot nhat ky su kien."""
@@ -61,13 +65,35 @@ class World:
         self.canary_ok = True
         # v0.5: frida-server dang chay?; frida_stuck = khong tat duoc; net/logcat cho bo quan sat
         self.frida_running, self.frida_stuck = True, False
+        self.frida_marked = False                   # buoc D: dau Frida da dung tu lan rollback truoc
+        self.frida_mark_unreadable = False          # E: adb tra loi la khi doc dau Frida
         self.net_lines = ""
         self.logcat_out = "logcat"
+        # v0.6: vong doi theo dong ho gia (giay ke tu yeu cau mo app); None = khong xay ra
+        self.launch_at, self.die_at = 0, None
+        self.adb_lost = self.log_lost = False       # mat nguon quan sat
+        self.launcher_out, self.launch_out = "", (0, "")
+        self.frida_lines = None                     # None = kich ban hook mac dinh
+        self.frida_code = 0
+        self.popen_error = None                     # HDH khong mo duoc frida
+        # nhat ky vong doi Activity; None = im lang, mac dinh: Activity da chay khi tien trinh song
+        self.life_out = LIFE
+        self.main_out = ""                          # dong chi co trong buffer main
+        self.requested = None
+        self.uid_out = "package:com.android.chrome uid:10999\npackage:%s uid:10123\n" % PKG
+
+    def elapsed(self):
+        return -1 if self.requested is None else time.monotonic() - self.requested
+
+    def alive(self):
+        return (self.launched and self.installed and self.elapsed() >= self.launch_at
+                and (self.die_at is None or self.elapsed() < self.die_at))
 
     def rollback(self):
         """Rollback VM Android ve snapshot sach (lam tay tren Proxmox)."""
         self.installed, self.dropper = False, False
         self.canaries.clear()
+        self.frida_marked = False
 
     # --- sh() cua run_sample: lenh adb kieu danh sach ---
     def sh(self, cmd, timeout=60):
@@ -114,8 +140,17 @@ class World:
             return 0, "uid=0(root)" if self.root else "uid=2000(shell)"
         if args == ["shell", "pidof frida-server"]:
             return 0, "77" if self.frida_running else ""
-        if len(args) == 2 and args[0] == "shell" and "pkill -9 -f frida-server" in args[1]:
-            self.log.append(("frida_server_kill",))
+        if len(args) == 2 and args[0] == "shell" and "/data/local/tmp/.l4_frida_used" in args[1]:
+            if args[1].startswith("touch "):
+                self.log.append(("frida_mark_set",))
+                self.frida_marked = True
+                return 0, ""
+            if self.frida_mark_unreadable:
+                return 1, "error: closed\n"
+            return (0, "/data/local/tmp/.l4_frida_used\n") if self.frida_marked else \
+                (1, "ls: /data/local/tmp/.l4_frida_used: No such file or directory\n")
+        if len(args) == 2 and args[0] == "shell" and "kill" in args[1] and "frida-server" in args[1]:
+            self.log.append(("frida_server_kill", args[1]))
             self.frida_running = self.frida_stuck
             return 0, ""
         if len(args) == 2 and args[0] == "shell" and args[1].startswith("/data/local/tmp/frida-server"):
@@ -123,17 +158,30 @@ class World:
             return 0, ""
         if len(args) == 2 and args[0] == "shell" and args[1].startswith("stat -c %u /data/data/"):
             return 0, "10123\n"
+        if self.adb_lost and self.requested is not None and args[0] in ("shell", "logcat"):
+            return 1, "error: device offline"
+        if len(args) == 2 and args[0] == "shell" and "query-activities" in args[1]:
+            return 0, self.launcher_out
+        if args[:2] == ["shell", "monkey"] and "android.intent.category.LAUNCHER" in args:
+            self.requested = time.monotonic()
+            return self.launch_out
+        if len(args) == 2 and args[0] == "shell" and "_called" in args[1]:
+            if not (self.launched and self.installed):
+                return 0, ""
+            return 0, (self.life_out or "") + (self.main_out if "-b main" in args[1] else "")
+        if len(args) == 2 and args[0] == "shell" and "@@END" in args[1]:
+            return 0, ("4242 10123\n" if self.alive() else "") + "@@END\n"
         if len(args) == 2 and args[0] == "shell" and "@@NET" in args[1]:
             self.log.append(("observe",))
-            pid = "4242\n" if (self.launched and self.installed) else "\n"
+            pid = "4242\n" if self.alive() else "\n"
             return 0, pid + "@@NET tcp\n" + self.net_lines
+        if args == ["shell", "pm list packages -U"]:
+            return 0, self.uid_out
         if args[:4] == ["shell", "pm", "list", "packages"]:
             return 0, ("package:com.android.chrome\n" + ("package:%s\n" % PKG if self.installed else "")
                        + ("package:com.evil.dropper\n" if self.dropper else ""))
         if args == ["shell", "date", "+%s"]:
             return 0, "1700000000"
-        if args == ["shell", "pidof", PKG]:
-            return 0, "4242" if self.launched else ""
         if args[:2] == ["shell", "monkey"] and "--throttle" in args:
             self.ran = True
             count = int(args[-1])
@@ -141,7 +189,9 @@ class World:
                 "Events injected: %d\n// Monkey finished\n" % count
             return 0, out
         if args[:2] == ["logcat", "-d"]:
-            return 0, self.logcat_out
+            if self.log_lost:
+                return 1, "logcat: cannot open"
+            return 0, self.logcat_out() if callable(self.logcat_out) else self.logcat_out
         return 0, ""
 
     # --- frida gia ---
@@ -149,13 +199,18 @@ class World:
         world = self
         self.frida_cmd = cmd
         self.log.append(("frida_start",))
+        if self.popen_error:
+            raise self.popen_error
         lines = ["HOOKED dalvik.system.DexClassLoader.$init x1", "VERSION 0.3", "READY"]
         lines += ["EVT " + json.dumps(dict(e, t=i)) for i, e in enumerate(self.hook_events)]
+        if self.frida_lines is not None:
+            run = re.search(r"L4_RUN_ID = '(\w+)'", Path(cmd[cmd.index("-l") + 1]).read_text())
+            lines = [x.replace("<RUN>", run.group(1)) for x in self.frida_lines]
         stdout.write("\n".join(lines) + "\n")
         stdout.flush()
 
         class P:
-            returncode = 0
+            returncode = self.frida_code
 
             def poll(self):
                 return None
@@ -203,6 +258,9 @@ class World:
             def foreground(self):
                 return PKG
 
+            def focus(self):
+                return {"package": PKG, "kind": "app", "raw": "test"}
+
             def tap(self, x, y):
                 world.log.append(("tap", x, y))
 
@@ -246,11 +304,15 @@ class RunSampleTests(unittest.TestCase):
         shutil.rmtree(self.lab / "reports", ignore_errors=True)   # moi lan chay: 1 bao cao
         environ = {k: v for k, v in os.environ.items() if not k.startswith("L4_")}
         environ.update(env or {})
+        real, skipped = time.monotonic, [0.0]      # dong ho gia: sleep chi day kim, khong cho that
         with mock.patch.object(rs, "sh", world.sh), \
                 mock.patch.dict(os.environ, environ, clear=True), \
+                mock.patch.object(rs.time, "monotonic", lambda: real() + skipped[0]), \
+                mock.patch.object(rs, "HOOKS", str(VM / "hooks.js")), \
                 mock.patch.object(rs, "make_driver", world.driver), \
                 mock.patch.object(rs.subprocess, "Popen", world.popen), \
-                mock.patch.object(rs.time, "sleep", lambda s: None), \
+                mock.patch.object(rs.time, "sleep",
+                                  lambda s: skipped.__setitem__(0, skipped[0] + s)), \
                 mock.patch.object(rs, "LAB", str(self.lab)), \
                 mock.patch.object(rs, "RULES", str(RULES)), \
                 mock.patch.object(rs, "DEVICE", DEV):
@@ -296,7 +358,7 @@ class RunSampleTests(unittest.TestCase):
         launch = w.index(lambda e: e[:3] == ("adb", "shell", "monkey") and "LAUNCHER" in " ".join(e))
         self.assertTrue(install < first_snap < w.index(lambda e: e[0] == "frida_start") < launch)
         self.assert_collect_before_uninstall(w)
-        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], "45")   # duration + 15 nhu v0.1
+        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], "65")   # duration + cho khoi chay 20 + 15
         # tep tu hook (2 duong dan noi bang ':') duoc keo ve, quet YARA
         pulled = [e[1] for e in w.log if e[0] == "pull"]
         self.assertIn("/data/data/%s/files/p.dex" % PKG, pulled)
@@ -308,6 +370,26 @@ class RunSampleTests(unittest.TestCase):
         from scanner.dynamic_features import score_family_c
         caps = {e["capability"] for e in score_family_c(rep)["evidence"]}
         self.assertTrue({"dropped_code_payload", "runtime_code_loading", "sms_send"} <= caps)
+
+    def run_hybrid(self, monkey_rounds):
+        # Tom tat Agent gia: chi so dot Monkey thay doi giua hai ca
+        trace = dict(driver="agent", model_calls=3, taps=2, after_tap={"changed": 1}, stop_reason="deadline",
+                     monkey_enabled=True, monkey_rounds=monkey_rounds)
+        with mock.patch.object(rs, "run_agent", lambda *a, **k: dict(trace)):
+            return self.run_main(World(**self.hook_and_drop()), "--driver", "scripted", "--monkey-fallback")[0]
+
+    def test_monkey_limitation_only_when_monkey_ran(self):
+        quiet, ran = self.run_hybrid(0), self.run_hybrid(1)
+        self.assertEqual((quiet["mode"], ran["mode"]), ("agent_plus_monkey",) * 2)   # mode = thiet ke, giu cho grade.py
+        self.assertFalse(any("Monkey touches" in l for l in quiet["limitations"]))
+        self.assertTrue(any("Monkey touches" in l for l in ran["limitations"]))
+
+    def test_agent_limitations_match_decisions_20261218(self):
+        rep = self.run_hybrid(0)
+        text = " ".join(rep["limitations"])
+        self.assertNotIn("fake data", text)                  # Agent khong nhap form
+        self.assertIn("no text is typed", text)
+        self.assertIn("without -g", text)
 
     def test_scripted_agent_no_g_deadline_and_trace(self):
         w = World(**self.hook_and_drop())
@@ -324,7 +406,7 @@ class RunSampleTests(unittest.TestCase):
         self.assertNotIn("steps", t)                         # bao cao chi co ban tom tat
         full = json.loads((out_dir / "agent_trace.json").read_text())
         self.assertEqual(len(full["steps"]), t["step_count"])
-        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], str(30 + rs.AGENT_FRIDA_MARGIN_S))
+        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], str(30 + rs.LAUNCH_WAIT_MAX_S + rs.AGENT_FRIDA_MARGIN_S))
         self.assertIn(("frida_sigint",), w.log)              # dung frida khi agent xong
         self.assert_collect_before_uninstall(w)
         self.assertLess(w.index(lambda e: e[0] == "tap"), w.index(lambda e: e[:2] == ("adb", "uninstall")))
@@ -733,6 +815,16 @@ class ExternalResetTests(unittest.TestCase):
         res, _ = self.verify(w)
         self.assertEqual(res["status"], "sandbox_dirty")
 
+    def test_verify_reports_frida_mark_left_without_rollback(self):
+        # E1: dau Frida con = VM chua rollback; khong duoc bao verified
+        w = World(egress="blocked")
+        w.frida_marked = True
+        res, code = self.verify(w)
+        self.assertEqual((res["status"], code, res["checks"]["frida_mark"]), ("retry", 1, "present"))
+        w.rollback()
+        res, code = self.verify(w)
+        self.assertEqual((res["status"], code, res["checks"]["frida_mark"]), ("verified", 0, "gone"))
+
     def test_verify_leftover_package_or_open_egress_marks_dirty(self):
         cases = [("pkg", lambda w: setattr(w, "dropper", True), "packages not in"),
                  ("egress", lambda w: setattr(w, "egress", "open"), "egress from Android is open")]
@@ -967,7 +1059,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(cm.exception.code, (0, "isolation_failed", "isolation_failed"))
 
     def test_parse_driver_and_duration(self):
-        self.assertEqual(self.parse(["run", "60"]), ("run", 60, "monkey", True))
+        self.assertEqual(self.parse(["run", "60"]), ("run", 60, "hybrid", True))   # Agent mac dinh, Monkey bo sung
         self.assertEqual(self.parse(ssh="~/lab/layer4_gate run 300 agent"), ("run", 300, "agent", True))
         self.assertEqual(self.parse(ssh="run 600 scripted"), ("run", 600, "scripted", True))
         self.assertEqual(self.parse(ssh="run 60 monkey nofrida"), ("run", 60, "monkey", False))
@@ -1038,7 +1130,8 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.gate_verify(lambda: (0, json.dumps({"status": "retry"}), False))[0][:2], (1, "retry"))
 
     def test_drivers_match_runner(self):
-        self.assertEqual(tuple(self.g.DRIVERS), rs.DRIVERS)
+        # hybrid chi la ten cua cong: chay run_sample.py --driver agent --monkey-fallback
+        self.assertEqual(tuple(d for d in self.g.DRIVERS if d != "hybrid"), rs.DRIVERS)
 
 
 TCP_HDR = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
@@ -1073,7 +1166,7 @@ class AntiFridaTests(unittest.TestCase):
         self.assertFalse(rep["hooks_ready"])
         self.assertIsNone(w.frida_cmd, "khong duoc khoi dong frida")
         self.assertIn(("adb", "forward", "--remove", "tcp:27042"), w.log)
-        self.assertLess(w.index(lambda e: e == ("frida_server_kill",)),
+        self.assertLess(w.index(lambda e: e[0] == "frida_server_kill"),
                         w.index(lambda e: e[:2] == ("adb", "install")))
         self.assertTrue(any("WITHOUT Frida" in x for x in rep["limitations"]))
         self.assertFalse(rep["anti_analysis"]["checked"])
@@ -1098,7 +1191,7 @@ class AntiFridaTests(unittest.TestCase):
         rep, _, code = self.go(w)
         self.assertEqual(rep["frida_mode"], "on")
         self.assertIsNotNone(w.frida_cmd)
-        self.assertNotIn(("frida_server_kill",), w.log)
+        self.assertIsNone(w.index(lambda e: e[0] == "frida_server_kill"))
         self.assertIsNotNone(rep["observed"])
         self.assertTrue(rep["anti_analysis"]["checked"])
         self.assertFalse(rep["anti_analysis"]["suspected"])
@@ -1209,7 +1302,7 @@ class ObserverParsingTests(unittest.TestCase):
 class HookVersionTests(unittest.TestCase):
     def test_hooks_js_version_and_new_loaders(self):
         js = (VM / "hooks.js").read_text(encoding="utf-8")
-        self.assertIn("var HOOKS_VERSION = '0.4';", js)
+        self.assertIn("var HOOKS_VERSION = '0.5';", js)
         for needle in ("'dalvik.system.PathClassLoader', '$init'", "'dalvik.system.DexFile', 'loadDex'",
                        "'dalvik.system.DexClassLoader', '$init'", "'dalvik.system.InMemoryDexClassLoader', '$init'"):
             self.assertIn(needle, js)

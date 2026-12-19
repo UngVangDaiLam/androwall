@@ -40,10 +40,11 @@ function makeJava() {
   return { Java, classes, calls };
 }
 
-function load() {
+function load(extra, perform) {
   const out = [];
   const fake = makeJava();
-  const ctx = { Java: fake.Java, console: { log: s => out.push(String(s)) }, JSON, Date, String };
+  if (perform) fake.Java.perform = perform;
+  const ctx = { ...extra, Java: fake.Java, console: { log: s => out.push(String(s)) }, JSON, Date, String };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx, { filename: 'hooks.js' });
   const events = () => out.filter(l => l.startsWith('EVT ')).map(l => JSON.parse(l.slice(4)));
@@ -59,13 +60,30 @@ function load() {
 // 1) phien ban, READY, cac hook nap DEX
 {
   const h = load();
-  assert.ok(h.out.includes('VERSION 0.4'), 'thieu VERSION 0.4');
+  assert.ok(h.out.includes('VERSION 0.5'), 'thieu VERSION 0.5');
   assert.strictEqual(h.out[h.out.length - 1], 'READY');
   for (const n of ['dalvik.system.DexClassLoader.$init', 'dalvik.system.PathClassLoader.$init',
                    'dalvik.system.DexFile.loadDex', 'dalvik.system.InMemoryDexClassLoader.$init']) {
     assert.ok(h.out.includes('HOOKED ' + n + ' x2'), 'chua hook ' + n);
   }
   assert.ok(!h.out.some(l => l.startsWith('SKIP ')), 'co hook bi SKIP: ' + h.out.filter(l => l.startsWith('SKIP ')));
+}
+
+// 1a) v0.5 moc: SCRIPT_LOADED truoc callback Java, so hook du kien dung voi so lenh hook
+{
+  const h = load({ L4_RUN_ID: 'abc123' });
+  assert.match(h.out[0], /^MARK SCRIPT_LOADED run=abc123 t=\d+$/);
+  const m = /^MARK JAVA_READY run=abc123 t=\d+ expected=(\d+)$/.exec(h.out[1]);
+  assert.strictEqual(Number(m[1]), h.out.filter(l => /^(HOOKED|SKIP) /.test(l)).length);
+  assert.match(h.out[h.out.length - 3], /^MARK HOOKS_DONE run=abc123 t=\d+$/);
+  assert.match(load().out[0], /^MARK SCRIPT_LOADED run= t=\d+$/);
+  // Java khong bao gio san sang: chi co moc dau; loi Java: moc loi + nguyen van loi
+  const wait = load({}, () => {});
+  assert.deepStrictEqual(wait.out.map(l => l.split(' ')[1]), ['SCRIPT_LOADED']);
+  const bad = load({}, () => { throw new Error('Java API not available'); });
+  assert.match(bad.out[1], /^MARK JAVA_ERROR /);
+  assert.ok(bad.out[2].includes('Java API not available'));
+  assert.ok(!bad.out.includes('READY'));
 }
 
 // 1b) v0.4 WebView: chi trang tu xa http(s); cau noi JS ghi ten

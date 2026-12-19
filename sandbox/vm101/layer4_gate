@@ -13,8 +13,10 @@ verify-reset (v0.4): no stdin; runs `run_sample.py --verify-reset` under the sam
 replies {"gate_version", "status", "note", "verify"}; exit 0 = verified (the sandbox takes
 the next sample), 1 = not verified (read "status"), 3 = runner error / timeout.
 
-driver (optional, default monkey): monkey | agent | scripted. For agent/scripted the
-duration is the agent's total deadline. Duration is always 10..600 seconds.
+driver (optional, default hybrid): hybrid | monkey | agent | scripted. For agent/scripted the
+duration is the agent's total deadline. hybrid = run_sample.py --driver agent --monkey-fallback:
+the Agent drives, Monkey only fills in when the Agent is stuck, both inside the same duration
+(Frida fallback is a separate path and is not implied). Duration is always 10..600 seconds.
 
 stdin : the APK bytes.
 stdout: exactly ONE line of JSON:
@@ -55,13 +57,13 @@ INCOMING = os.path.join(LAB, 'incoming')
 LOCK = os.path.join(LAB, '.layer4.lock')
 ENV_FILE = os.path.join(LAB, 'layer4.env')
 ENV_KEYS = ('L4_RESET_COMMAND', 'L4_EGRESS_PROBES', 'L4_DEVICE', 'L4_LLM_URL', 'L4_LLM_MODEL',
-            'L4_LLM_KEY_ENV')
+            'L4_LLM_KEY_ENV', 'L4_LAUNCH_WAIT_S')
 MAX_ENV_VALUE = 2000
 MAX_APK_BYTES = 300 * 1024 * 1024
 MAX_REPORT_BYTES = 20 * 1024 * 1024
 MIN_DURATION, MAX_DURATION = 10, 600
 LOCK_WAIT_S = 1800
-DRIVERS = ('monkey', 'agent', 'scripted')
+DRIVERS = ('hybrid', 'monkey', 'agent', 'scripted')
 # Seconds allowed on top of the duration before the runner is killed. Typical overhead is
 # 1-3 minutes: prepare + install (<= 180 s) + frida start/launch (11 s) + logcat (<= 60 s)
 # + BEFORE/AFTER snapshot (4 adb calls each, <= 30 s per call) + collect/YARA (budget 150 s)
@@ -71,7 +73,7 @@ DRIVERS = ('monkey', 'agent', 'scripted')
 # the device to come back as root).
 ISOLATION_RESET_S = 160 + 360
 RUNNER_EXTRA_S = {'monkey': 600 + ISOLATION_RESET_S, 'agent': 900 + ISOLATION_RESET_S,
-                  'scripted': 900 + ISOLATION_RESET_S}
+                  'scripted': 900 + ISOLATION_RESET_S, 'hybrid': 900 + ISOLATION_RESET_S}
 DIRTY_FLAG = os.path.join(LAB, '.sandbox_dirty')
 # verify-reset: prepare (adb root, <= ~10 s + 60 s per adb call) + packages + canary
 # + egress probes (<= 8 x 20 s).
@@ -112,7 +114,7 @@ def parse_request():
     duration = int(tokens[1])
     if not MIN_DURATION <= duration <= MAX_DURATION:
         reply(2, 'bad_request', 'duration must be %d..%d' % (MIN_DURATION, MAX_DURATION))
-    driver = tokens[2] if len(tokens) == 3 else 'monkey'
+    driver = tokens[2] if len(tokens) == 3 else 'hybrid'
     return 'run', duration, driver, frida
 
 
@@ -187,8 +189,9 @@ def load_env_file(path=None):
     return env
 
 
-def run_runner(apk, duration, driver='monkey', frida=True):
-    cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration), '--driver', driver]
+def run_runner(apk, duration, driver='hybrid', frida=True):
+    runner_driver = ['agent', '--monkey-fallback'] if driver == 'hybrid' else [driver]
+    cmd = [PY, RUNNER, apk] + RUNNER_FLAGS + ['--duration', str(duration), '--driver'] + runner_driver
     if not frida:
         cmd.append('--no-frida')
     return run_cmd(cmd, runner_timeout(duration, driver))
