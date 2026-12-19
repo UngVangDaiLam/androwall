@@ -2,3 +2,5 @@
 # cua ban chep len VM khop voi ban trong Git (core.autocrlf=true tren may Windows).
 sandbox/** text eol=lf
 scanner/rules/layer2.yar text eol=lf
+# Fixture E1 la ban sao byte cua bao cao VM 101, test kiem SHA256: khong doi xuong dong.
+tests/fixtures/layer4_e1/** -text
