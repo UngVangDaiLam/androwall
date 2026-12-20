@@ -684,3 +684,5 @@ Nếu cần stream từng bằng chứng hoặc nhiều người quét đồng t
 - Khong lam duoc (can nguoi/VM): xac minh server sau khi thay mo hinh, L4/L5, do Tang 4 tren app Play.
 
 - (20/12 sau do) e2e mo rong 114 app: danger 9,6% (khong phai 4,3%). Bao cao/slide da cap nhat theo so nay. Bao cao: `Hồ sơ/AndroWall_BaoCao_CuoiKy_20261220.docx`; slide cung thu muc. `giam_sat_ram.py` (nguong 1,8 GB, 3 s) da dung vao cuoi phien.
+
+- (20/12 tối) Lâm xác nhận VM 100 chạy `76a5e58` (model OK, hash khớp). `com.facebook.lite` là báo nhầm thật của mô hình (đặc trưng khớp 71/71, OOF p_Benign 0,025), không rollback. Lâm gửi `APK/AndroWall_67_apk.zip` (SHA khớp `66b2ceea…`, mã độc thật, chỉ giải nén trong VM cách ly, mật khẩu theo quy ước; CHƯA giải nén). Danh sách chọn: `reports/local/baocao_20261220/L4_chon_mau_kiem.csv`. L5 không còn mù (người kiểm đã xem bảng AI). Chờ: Lâm gửi danh sách lỗi báo cáo, người kiểm L4.

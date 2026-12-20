@@ -3,7 +3,7 @@
 Phân việc cũ: `docs/KE_HOACH_HOAN_THIEN_20261218.md`. Tiến độ chi tiết: `CURRENT_STATE.md` (mục cuối).
 
 ## Cần xác minh / chờ người
-1. Xác minh VM 100 sau khi tự cập nhật `76a5e58` (log, quét thử `com.facebook.lite` SHA `ba68aa25f2b36c6e…`, VT 0/67, Lâm báo trước đó A cho Spyware 75,56%). Báo Lâm `main` đã đổi.
+1. ĐÃ XONG phần log (20/12, Lâm báo): VM 100 chạy `76a5e58`, nạp model 9 lớp OK, hash `static_model.pkl` khớp main, ngưỡng nhóm 0,95, 20 dòng log không lỗi. CÒN: Lâm chưa điền kết quả `com.facebook.lite` trên web (đo cục bộ: Benign 2,17%, Spyware 55,48%, A≈0,978 > 0,8933 → danger, báo nhầm thật, đã xác nhận đặc trưng khớp 71/71 với CSV, OOF cũng p_Benign 0,025; không phải lỗi triển khai, không rollback).
 2. L4: 0/220 nhãn Tầng 3 người xác nhận; L5: kiểm chéo Tầng 2 (30) và Tầng 3 (30) cần người độc lập, chưa có Kappa thật. Sau L4 mới đánh giá Tầng 3 trên 220 mẫu.
 3. Điều kiện của Lâm: VM 101 giữ ≥ 6144 MB RAM (hiện chỉ đặt lúc chạy).
 
