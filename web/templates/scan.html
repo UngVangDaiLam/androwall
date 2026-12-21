@@ -454,6 +454,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </dl>
             </section>
 
+            <div class="mb-2" id="verdict-stage-badge" role="status" aria-live="polite">${renderStageBadge(data)}</div>
             <div class="mb-3" id="dynamic-notice-area" role="status">${renderDynamicNotice(data)}</div>
 
             <div class="d-flex flex-column gap-3">
@@ -927,11 +928,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const revision = state.revision || 2;
         if (revision <= (data.revision || 0)) return false;
         Object.assign(data, { revision, verdict_stage: state.verdict_stage || 'final', layer4_state: state });
-        for (const key of ['dynamic', 'arbiter', 'tang5']) if (state[key]) data[key] = state[key];
+        for (const key of ['dynamic', 'arbiter', 'tang5', 'rearbitrate_error']) if (state[key]) data[key] = state[key];
         const paint = (id, prop, value) => { const el = document.getElementById(id); if (el) el[prop] = value; };
         paint('tang5-area', 'innerHTML', renderTang5(data));
         paint('family-arbiter-area', 'innerHTML', renderArbiterSummary(data));
         paint('dynamic-notice-area', 'innerHTML', renderDynamicNotice(data));
+        paint('verdict-stage-badge', 'innerHTML', renderStageBadge(data));
         paint('verdict-name', 'textContent', resultName(data));
         paint('recommendation-text', 'textContent', getRecommendation(data.class_name || data.class, data));
         rememberScan();
@@ -1051,6 +1053,27 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         return { code: dyn.reason, lines,
             title: dyn.coverage === 'partial' ? 'Cảnh báo: bằng chứng động chỉ một phần' : 'Cảnh báo: thiếu bằng chứng động' };
+    }
+
+    // Nhãn trạng thái kết luận: người dùng thấy ngay đây là bản sơ bộ hay bản cuối đã tính lại với Tầng 4.
+    function renderStageBadge(d) {
+        const stage = d.verdict_stage;
+        if (!stage) return '';
+        if (stage === 'preliminary') {
+            return `<div class="callout"><strong><i class="fas fa-hourglass-half me-1"></i>Kết luận sơ bộ</strong>
+                <div class="mt-1">Tầng 1–3 đã xong. Đang chờ Tầng 4 (chạy thử trong sandbox); kết luận có thể thay đổi khi Tầng 4 kết thúc.</div></div>`;
+        }
+        if (d.rearbitrate_error) {
+            return `<div class="callout callout--caution"><strong><i class="fas fa-triangle-exclamation me-1"></i>Kết luận cuối (chưa tính lại với Tầng 4)</strong>
+                <div class="mt-1">${escapeHtml(d.rearbitrate_error)} Kết luận đang hiện là bản sơ bộ.</div></div>`;
+        }
+        const fam = ((d.arbiter || {}).families || []).find(f => f.key === 'C');
+        const used = fam && fam.available && fam.score != null;
+        const detail = used
+            ? `Đã tính lại với Tầng 4: họ C (hành vi động) = ${Number(fam.score).toFixed(2)}${fam.partial ? ' (bằng chứng một phần)' : ''}.`
+            : 'Tầng 4 đã kết thúc nhưng không có điểm họ C, nên kết luận giữ theo bằng chứng tĩnh.';
+        return `<div class="callout"><strong><i class="fas fa-circle-check me-1"></i>Kết luận cuối</strong>
+            <div class="mt-1">${escapeHtml(detail)}</div></div>`;
     }
 
     function renderDynamicNotice(d) {
