@@ -125,6 +125,8 @@ ra mạng. Chạy CLI độc lập không cần model tầng 1, MobSF hoặc emu
   thay bằng 0. Không có phát hiện không có nghĩa APK an toàn.
 
 Luồng web chạy kiểm ZIP, nạp model, Tầng 1 và Tầng 2/3 trong cùng worker với timeout tổng 180 giây (APK_ANALYSIS_TIMEOUT). Worker
+
+Đăng nhập tùy chọn: đặt biến môi trường `APP_ACCESS_PASSWORD` thì mọi trang (trừ `/api/health`) yêu cầu mật khẩu qua HTTP Basic (bỏ qua tên đăng nhập). Để trống thì tắt, hành vi như cũ. Nên bật khi web có thể truy cập từ ngoài tailnet.
 không phải sandbox bảo mật thay cho máy ảo. Preflight giới hạn 500 MiB file đầu vào,
 20.000 mục ZIP, 64 MiB/mục và tổng 512 MiB giải nén. Quét tài nguyên/YARA tối đa
 256 MiB, 10.000 mục, 30 giây; vòng luật tối đa 250.000 hàm/90 giây. Chạm giới hạn
