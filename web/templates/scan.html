@@ -314,6 +314,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="callout mb-3">
             <div><strong>Tập dữ liệu:</strong> ${escapeHtml(data.filename)}</div>
             <div><strong>Tổng số mẫu phân tích:</strong> ${data.total_samples}</div>
+            ${data.model_note ? `<div class="mt-1"><i class="fas fa-circle-info me-1"></i>${escapeHtml(data.model_note)}</div>` : ''}
         </div>
 
         <section class="verdict verdict--${tone} mb-4">

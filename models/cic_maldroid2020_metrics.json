@@ -1,0 +1,86 @@
+{
+  "dataset": "feature_vectors_syscallsbinders_frequency_5_Cat.csv",
+  "n_rows": 11598,
+  "dropped_conflicting_rows": 39,
+  "class_counts": {
+    "Adware": 1251,
+    "Banking": 2080,
+    "Benign": 1791,
+    "Riskware": 2534,
+    "SMS": 3903
+  },
+  "test_class_counts": {
+    "Adware": 250,
+    "Banking": 416,
+    "Benign": 358,
+    "Riskware": 507,
+    "SMS": 781
+  },
+  "cv5_dev": {
+    "accuracy": [
+      0.9541,
+      0.9508,
+      0.9562,
+      0.9562,
+      0.9584
+    ],
+    "macro_f1": [
+      0.9453,
+      0.9409,
+      0.9476,
+      0.9475,
+      0.9513
+    ]
+  },
+  "holdout_accuracy": 0.939,
+  "holdout_macro_f1": 0.9275,
+  "holdout_report": {
+    "Adware": {
+      "precision": 0.8481481481481481,
+      "recall": 0.916,
+      "f1-score": 0.8807692307692307,
+      "support": 250.0
+    },
+    "Banking": {
+      "precision": 0.9664948453608248,
+      "recall": 0.9014423076923077,
+      "f1-score": 0.9328358208955224,
+      "support": 416.0
+    },
+    "Benign": {
+      "precision": 0.915068493150685,
+      "recall": 0.9329608938547486,
+      "f1-score": 0.9239280774550485,
+      "support": 358.0
+    },
+    "Riskware": {
+      "precision": 0.9366053169734151,
+      "recall": 0.903353057199211,
+      "f1-score": 0.9196787148594378,
+      "support": 507.0
+    },
+    "SMS": {
+      "precision": 0.96875,
+      "recall": 0.9923175416133163,
+      "f1-score": 0.9803921568627451,
+      "support": 781.0
+    },
+    "accuracy": 0.9390138408304498,
+    "macro avg": {
+      "precision": 0.9270133607266147,
+      "recall": 0.9292147600719168,
+      "f1-score": 0.927520800168397,
+      "support": 2312.0
+    },
+    "weighted avg": {
+      "precision": 0.9399420670244839,
+      "recall": 0.9390138408304498,
+      "f1-score": 0.9390059013223577,
+      "support": 2312.0
+    }
+  },
+  "versions": {
+    "xgboost": "2.0.3",
+    "pandas": "3.0.3"
+  }
+}
