@@ -11,7 +11,8 @@ import queue
 import threading
 from datetime import datetime
 import requests
-from flask import Flask, request, render_template, jsonify
+import hmac
+from flask import Flask, request, render_template, jsonify, Response
 from dotenv import load_dotenv
  
 # ============ NẠP BIẾN MÔI TRƯỜNG TỪ FILE .env ============
@@ -190,6 +191,23 @@ app.config['SCAN_FOLDER'] = SCAN_FOLDER
 app.config['UPLOAD_FOLDER'] = os.path.join(app.config['SCAN_FOLDER'], 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 app.config['APK_ANALYSIS_TIMEOUT'] = float(os.environ.get('APK_ANALYSIS_TIMEOUT', '180'))
+
+
+@app.before_request
+def _require_access_password():
+    """Đăng nhập tùy chọn: chỉ bật khi đặt APP_ACCESS_PASSWORD (HTTP Basic, bỏ qua tên đăng nhập).
+
+    Mặc định tắt nên không đổi hành vi hiện có. /api/health luôn mở để kiểm tra sống.
+    So sánh bằng hmac.compare_digest để không lộ độ dài khớp qua thời gian phản hồi.
+    """
+    password = os.environ.get('APP_ACCESS_PASSWORD', '')
+    if not password or request.path == '/api/health':
+        return None
+    auth = request.authorization
+    if auth and hmac.compare_digest((auth.password or '').encode('utf-8'), password.encode('utf-8')):
+        return None
+    return Response('Cần mật khẩu để truy cập.', 401,
+                    {'WWW-Authenticate': 'Basic realm="AndroWall", charset="UTF-8"'})
  
 # Tạo thư mục
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
