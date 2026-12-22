@@ -5,6 +5,7 @@ Moi ho cho mot diem trong [0, 1]; KHONG cong diem giua cac ho.
 
 Luat:
   * >= 2 ho khac nhau cung vuot nguong           -> Nguy hiem   (danger)
+  * chi B va C vuot, ho A co mat ma duoi nguong -> Dang ngo   (warning), khi bat danger_requires_a
   * dung 1 ho vuot nguong MANH                   -> Dang ngo    (warning) + de nghi Tang 4
   * dung 1 ho vuot nguong (yeu)                  -> Can luu y   (caution)
   * khong ho nao vuot, ho A va B deu day du      -> An toan     (safe)
@@ -50,6 +51,8 @@ VERDICT_TEXT = {
     "safe": "AN TOÀN — không họ bằng chứng nào vượt ngưỡng",
     "unknown": "CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm",
 }
+WITHOUT_A_VERDICT = "ĐÁNG NGỜ — có hành vi đáng chú ý nhưng mô hình Tầng 1 không xác nhận"
+WITHOUT_A_ACTION = "Kiểm tra thủ công trước khi kết luận; hạn chế cấp quyền nhạy cảm."
 # 'safe' ma ho C vang mat/mot phan: khong bao an toan khi chua xac nhan thuc thi day du.
 SAFE_WITHOUT_RUN = ("CHƯA PHÁT HIỆN DẤU HIỆU ĐỘC HẠI qua phân tích tĩnh — chưa có đủ dữ liệu chạy thử, "
                     "chưa thể xác nhận an toàn")
@@ -109,7 +112,8 @@ def load_thresholds(path=None):
     value = (validate_thresholds(th), bool(data.get("calibrated")),
              dict(data.get("meta") or {}, source=os.path.basename(path),
                   calibrated_families=sorted((data.get("thresholds") or {}).keys()),
-                  b_support_only=bool(data.get("b_support_only"))))
+                  b_support_only=bool(data.get("b_support_only")),
+                  danger_requires_a=bool(data.get("danger_requires_a"))))
     _cache.update(path=path, mtime=mtime, value=value)
     return value
 
@@ -208,9 +212,11 @@ def _rescore(f, score):
 
 
 def score_a_from_probs(probs):
-    """1 - P(Benign); chap nhan thang 0-1 hoac %."""
+    """1 - P(Benign); chap nhan thang 0-1 hoac %.
+
+    Nhan thang theo TONG cac lop: chi nhin rieng Benign thi 0,8 (%) bi doc nham thanh 0,8 -> mau doc mat diem A."""
     p_benign = float(probs[BENIGN_LABEL])
-    if p_benign > 1.0:
+    if p_benign > 1.0 or sum(float(v) for v in probs.values()) > 1.5:
         p_benign /= 100.0
     return min(1.0, max(0.0, 1.0 - p_benign))
 
@@ -317,8 +323,16 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
     b_alone = bool((th_meta or {}).get("b_support_only")) and [f["key"] for f in over] == ["B"]
     counted = [] if b_alone else over
     level = decide_level([f["strength"] for f in counted], core_complete, tampered)
+    # danger_requires_a (tuy chon trong file nguong): B va C hay cung vuot o app Google Play sach co nap ma dong.
+    # Ho A vang mat thi khong ha muc: thieu bang chung khong phai la sach.
+    without_a = (bool((th_meta or {}).get("danger_requires_a")) and level == "danger"
+                 and by_key["A"]["available"] and not by_key["A"]["over"])
+    if without_a:
+        level = "warning"
 
     verdict, action = VERDICT_TEXT[level], ACTION_TEXT[level]
+    if without_a:
+        verdict, action = WITHOUT_A_VERDICT, WITHOUT_A_ACTION
     if level == "safe" and (not by_key["C"]["available"] or by_key["C"]["partial"]):
         verdict = SAFE_PARTIAL_RUN if by_key["C"]["available"] else SAFE_WITHOUT_RUN
         action = SAFE_UNCONFIRMED_ACTION
@@ -329,6 +343,8 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
                        "(cấu hình b_support_only)")
     elif len(over) >= 2:
         reasons.append("Các họ %s cùng vượt ngưỡng (xác nhận chéo)" % ", ".join(f["key"] for f in over))
+        if without_a:
+            reasons.append("Họ A dưới ngưỡng nên dừng ở mức Đáng ngờ (cấu hình danger_requires_a)")
     elif len(over) == 1:
         f = over[0]
         strong = f["strength"] == "strong"
