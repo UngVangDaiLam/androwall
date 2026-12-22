@@ -4,46 +4,51 @@
 {% block content %}
 <section class="hero">
     <div>
-        <span class="hero-kicker"><i class="fas fa-shield-halved"></i>Phân tích tĩnh + học máy</span>
+        <span class="hero-kicker"><i class="fas fa-shield-halved"></i>Học máy + phân tích tĩnh và động</span>
         <h1>Biết một file APK có đáng ngờ trước khi cài</h1>
         <p class="lead">
-            DroidGuard đọc manifest và mã DEX của ứng dụng, chấm điểm bằng mô hình học máy và các luật hành vi,
-            rồi trả về một kết luận kèm bằng chứng để bạn tự kiểm tra.
+            DroidGuard đọc manifest và mã DEX của ứng dụng, chạy thử trong sandbox khi được bật, đối chiếu bằng chứng
+            giữa các tầng rồi trả về một kết luận kèm bằng chứng để bạn tự kiểm tra.
         </p>
         <div class="d-flex flex-wrap gap-2">
             <a href="/scan" class="btn btn-cyber btn-cta"><span>Quét file APK</span><span class="btn-cta-icon"><i class="fas fa-arrow-right"></i></span></a>
             <a href="/history" class="btn-arrow ms-2">Xem lịch sử quét <i class="fas fa-arrow-right-long"></i></a>
         </div>
         <ul class="hero-facts" aria-label="Tóm tắt hệ thống">
-            <li><i class="fas fa-list-check" aria-hidden="true"></i><div><strong>4 bước</strong><span>phân tích mỗi mẫu</span></div></li>
+            <li><i class="fas fa-list-check" aria-hidden="true"></i><div><strong>9 bước</strong><span>xử lý mỗi mẫu</span></div></li>
             <li><i class="fas fa-tags" aria-hidden="true"></i><div><strong>9 nhãn</strong><span>an toàn + 8 nhóm độc</span></div></li>
-            <li><i class="fas fa-gauge-high" aria-hidden="true"></i><div><strong>0–100</strong><span>điểm rủi ro</span></div></li>
+            <li><i class="fas fa-scale-balanced" aria-hidden="true"></i><div><strong>3 họ</strong><span>bằng chứng đối chiếu chéo</span></div></li>
         </ul>
     </div>
 
     <div class="panel panel-pad">
-        <h2 class="panel-title">Mỗi lần quét đi qua bốn bước</h2>
+        <h2 class="panel-title">Mỗi lần quét đi qua năm tầng</h2>
         <p class="panel-note">Nhật ký từng bước hiện ngay trên trang quét.</p>
         <ol class="steps">
             <li>
-                <h3>Đọc cấu trúc ứng dụng</h3>
-                <p>Giải nén APK, lấy quyền, thành phần và mã DEX. Nếu manifest bị làm méo, hệ thống chuyển sang trình đọc dự phòng.</p>
-                <span class="detail">AndroidManifest.xml · classes.dex</span>
+                <h3>Tầng 1: phân loại bằng học máy</h3>
+                <p>Trích đặc trưng từ manifest và DEX rồi đưa vào mô hình XGBoost để ước lượng xác suất từng lớp.</p>
+                <span class="detail">71 đặc trưng → 9 lớp · họ A</span>
             </li>
             <li>
-                <h3>Phân loại bằng học máy</h3>
-                <p>Vector đặc trưng được đưa vào mô hình XGBoost để ước lượng xác suất từng nhóm.</p>
-                <span class="detail">predict_proba → 5 nhóm</span>
+                <h3>Tầng 2: làm rối và nạp mã</h3>
+                <p>Duyệt bytecode và quét luật YARA để tìm chuỗi mã hóa, payload nhúng, nạp mã động.</p>
+                <span class="detail">bytecode · YARA · họ B</span>
             </li>
             <li>
-                <h3>Phân tích chuyên sâu cục bộ</h3>
-                <p>Kiểm tra chữ ký số, bytecode, chuỗi và dấu hiệu che giấu mã.</p>
-                <span class="detail">chữ ký · bytecode · chuỗi · che giấu</span>
+                <h3>Tầng 3: luồng dữ liệu nhạy cảm</h3>
+                <p>Tìm chỗ đọc SMS, vị trí, danh bạ đi cùng với gửi dữ liệu ra mạng.</p>
+                <span class="detail">nguồn → đích · họ B</span>
             </li>
             <li>
-                <h3>Kết luận tổng hợp</h3>
-                <p>Gộp điểm học máy và điểm luật thành mức rủi ro /100. Có thể đối chiếu thêm với MobSF nếu đã cấu hình.</p>
-                <span class="detail">điểm rủi ro 0–100</span>
+                <h3>Tầng 4: hành vi khi chạy</h3>
+                <p>Khi được bật, APK chạy trong sandbox Android cô lập mạng và được theo dõi bằng Frida.</p>
+                <span class="detail">sandbox · Frida · họ C</span>
+            </li>
+            <li>
+                <h3>Tầng 5: kết luận tổng hợp</h3>
+                <p>Đối chiếu ba họ bằng chứng A, B, C. Thiếu dữ liệu thì báo chưa đủ bằng chứng, không coi là sạch.</p>
+                <span class="detail">xác nhận chéo theo họ</span>
             </li>
         </ol>
     </div>
@@ -51,7 +56,7 @@
 
 <section class="panel panel-pad">
     <h2 class="panel-title">Tám nhóm mã độc</h2>
-    <p class="panel-note">Mô hình xếp mỗi mẫu vào lớp an toàn hoặc một trong tám nhóm mã độc sau (bốn nhóm cuối chỉ có khi mô hình đã được huấn luyện lại).</p>
+    <p class="panel-note">Mô hình xếp mỗi mẫu vào lớp an toàn hoặc một trong tám nhóm mã độc sau.</p>
     <ul class="legend">
         <li style="--sw: var(--c-benign);"><span class="swatch"></span><strong>Benign</strong><span>Ứng dụng an toàn.</span></li>
         <li style="--sw: var(--c-adware);"><span class="swatch"></span><strong>Adware</strong><span>Hiển thị quảng cáo gây hại hoặc quá mức.</span></li>
@@ -65,5 +70,5 @@
     </ul>
 </section>
 
-<p class="footnote">Dữ liệu huấn luyện: CICMalDroid 2020 · 11,598 mẫu · 470 vector đặc trưng.</p>
+<p class="footnote">Dữ liệu Tầng 1: 4.851 mẫu APK (3.824 huấn luyện, 1.027 kiểm tra) · 71 đặc trưng tĩnh · 9 lớp.</p>
 {% endblock %}

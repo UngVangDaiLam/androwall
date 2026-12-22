@@ -15,19 +15,21 @@
         <section class="panel panel-pad mb-4">
             <h2 class="panel-title">Lõi hệ thống</h2>
             <p class="mb-0 text-light">
-                Hệ thống phát hiện và phân loại mã độc Android bằng học máy (Random Forest và XGBoost),
-                đạt độ chính xác <strong>94.4%</strong>.
+                Hệ thống phân tích mã độc Android qua năm tầng: học máy XGBoost trên đặc trưng tĩnh, phân tích bytecode và YARA,
+                luồng dữ liệu nhạy cảm, chạy thử trong sandbox, và tổng hợp bằng xác nhận chéo giữa ba họ bằng chứng.
+                Mô hình Tầng 1 đạt độ chính xác <strong>88,0%</strong> khi phân loại chín lớp trên 1.027 mẫu kiểm tra giữ riêng.
             </p>
         </section>
 
         <section class="panel panel-pad">
             <h2 class="panel-title">Dữ liệu huấn luyện</h2>
-            <p class="text-light">Khởi tạo từ bộ dữ liệu <strong>CICMalDroid 2020</strong> của Viện An ninh mạng Canada (CIC).</p>
+            <p class="text-light">Mô hình quét APK dùng mẫu sạch từ F-Droid, Google Play và mẫu độc từ các kho công khai như MalwareBazaar, AndroTruth, CICMalDroid 2020.</p>
             <ul class="list-group list-group-flush mb-0">
-                <li class="list-group-item px-0"><i class="fas fa-check text-success me-2"></i>11,598 ứng dụng đã dán nhãn</li>
-                <li class="list-group-item px-0"><i class="fas fa-check text-success me-2"></i>470 vector đặc trưng (API call, Intent, Permission)</li>
-                <li class="list-group-item px-0 border-0"><i class="fas fa-check text-success me-2"></i>Phân loại đa lớp: Benign và 8 nhóm mã độc (Banking, SMS, Spyware, Adware, Riskware, RAT, Dropper, Ransomware)</li>
+                <li class="list-group-item px-0"><i class="fas fa-check text-success me-2"></i>4.851 mẫu APK đã gán nhãn (3.824 huấn luyện, 1.027 kiểm tra)</li>
+                <li class="list-group-item px-0"><i class="fas fa-check text-success me-2"></i>71 đặc trưng tĩnh (quyền, thành phần, opcode, entropy DEX)</li>
+                <li class="list-group-item px-0"><i class="fas fa-check text-success me-2"></i>Phân loại đa lớp: Benign và 8 nhóm mã độc (Banking, SMS, Spyware, Adware, Riskware, RAT, Dropper, Ransomware)</li>
             </ul>
+            <p class="mt-3 mb-0 text-light">Phần quét CSV theo định dạng CICMalDroid 2020 (470 cột) dùng một mô hình phụ riêng.</p>
         </section>
     </div>
 
@@ -35,16 +37,16 @@
         <section class="panel">
             <div class="stats" style="grid-template-columns: 1fr; border: 0; background: transparent;">
                 <div class="stat">
-                    <div class="stat-label">Độ chính xác (accuracy)</div>
-                    <div class="stat-value">94.4%</div>
+                    <div class="stat-label">Độ chính xác chín lớp (tập kiểm tra)</div>
+                    <div class="stat-value">88,0%</div>
                 </div>
                 <div class="stat">
-                    <div class="stat-label">Số nhóm phân loại</div>
-                    <div class="stat-value">5</div>
+                    <div class="stat-label">Số lớp phân loại</div>
+                    <div class="stat-value">9</div>
                 </div>
                 <div class="stat">
                     <div class="stat-label">Mẫu huấn luyện</div>
-                    <div class="stat-value">11.5K</div>
+                    <div class="stat-value">3.824</div>
                 </div>
             </div>
         </section>
