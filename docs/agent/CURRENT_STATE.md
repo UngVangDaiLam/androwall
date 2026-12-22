@@ -18,6 +18,8 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 ## Tầng 4 — động (họ C)
 - 40 mẫu độc mới (12/12): completed 27, hooks_failed 7, not_launched 6. Agent Ollama 3b không hơn Monkey.
 - Họ C có điểm trên 67 mẫu (25 sạch, 42 độc); ngưỡng 0,2501 báo nhầm 1/25 (Audible). 4/6 app Play thiếu split, không cài được.
+- 21/12 (Lâm, VM 101/113, hybrid/90 s/Frida, `lam_20261221/`): 9/40 app Play đo được (31 split chưa cài), hook 30/30; **6/9 C>0** (đính chính của Lâm), 3/9 có hành vi ghi nhận; 3 app Agent thao tác ít (carscanner, memrise, automate). Thêm C **không đổi mức** app nào (4 danger/2 caution/3 safe); luật hiện tại không cho C hạ mức → C không giảm được 9,6%. automate C=0,05 do +0,05 ngữ cảnh (gốc 0,0).
+- 22/12 (Lâm, 19 app split Play, `lam_20261222/`): họ C đo được 26/40 (2 crash sớm: brilliant SIGSEGV, khanacademy AssertionError; 12 chưa có gói). **C > 0,2501 ở 8/26 (30,8%; KTC95 16,5–50,0)** — cao hơn nhiều so với 1/25 lúc hiệu chỉnh. Cảnh báo (≥caution) 10/26 → 14/26; danger 8 → 11. 16 app ngẫu nhiên: 0/16 → 4/16 (25%; bỏ 2 app khác bản còn 3/14). 4 app bị nâng: vnexpress, wastickerapp, iStoria (safe→danger, B+C), bistrobridge (safe→warning, chỉ C; gọi `which su`). Nguyên nhân: B vượt ngưỡng ở hầu hết app Play nên chỉ cần C vượt là đủ 2 họ. => 9,6% là số khi chưa bật Tầng 4; khi Tầng 4 bật báo nhầm sẽ cao hơn. Chưa đổi ngưỡng/luật. 3 app khác bản A (live.translator, rvappstudios, iStoria): Lâm quét lại A; classroom A=0,5386 (Lâm) vs 0,5589 (An) cùng hash — chưa rõ.
 
 ## Tầng 5 — trọng tài
 - Ngưỡng yếu/mạnh: A 0,3707/0,9044; B 0,2329/0,3646 (hiệu chỉnh với luật 2.4.0); C 0,2501/0,2501.

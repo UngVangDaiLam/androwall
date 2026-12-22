@@ -182,3 +182,9 @@ hiện có được mô tả đúng; công việc tuần 7 có đầu vào cụ 
 
 ## Cập nhật 19–20/12/2026
 Tải 1712 APK Play; trích 254 app; train lại Tầng 1 (`play_20261220b`) và triển khai lên `main` `76a5e58` (người dùng cho phép). Báo nhầm họ A trên app Play giữ riêng 30,5% → 7,9% (yếu), 6,8% → 1,6% (mạnh). Đo đầu-cuối Tầng 5 trên 114 app Play: danger 9,6%, unknown 13% (lượt đầu 70 app cho 4,3% là lạc quan). Họ B không phân biệt độc/sạch (giữ `b_support_only`). Chi tiết `CURRENT_STATE.md`; việc mở `OPEN_TASKS.md`.
+
+## Cập nhật 22/12/2026
+Nhận từ Lâm `results_l4_play_hoC_20261221.jsonl` (SHA khớp) + `tong_hop_9app.csv` (A+B+C, 9 app). Họ C không đổi mức app nào; 6/9 C>0. Muốn giảm báo nhầm 9,6% phải đổi luật tổng hợp hoặc giảm báo nhầm họ A, không chờ thêm họ C. Chờ: file split của 31 app, kiểm L4 (67 mẫu), FB Lite web, timeout 300. Chi tiết: `OPEN_TASKS.md`.
+
+## Cập nhật 22/12/2026 (tối)
+Lâm đo họ C trên 19 app split (hybrid/90 s/Frida): 26/40 đo được. Phát hiện: C>0,2501 ở 8/26 app Play (30,8%), thêm C làm danger 8→11/26 và báo nhầm trên 16 app ngẫu nhiên 0→4. Số 9,6% không đại diện khi Tầng 4 bật. Chưa đổi ngưỡng/luật. Dữ liệu `reports/local/baocao_20261220/lam_20261222/`.
