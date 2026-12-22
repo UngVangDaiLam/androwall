@@ -94,6 +94,26 @@ assert.equal(PF.summarize(queued, true).nodes.layer4.state, 'stopped');
 s = PF.summarize([...queued, ev('layer4', 'completed', { t: null, data: { events: 12 } })], true, ['layer4']);
 assert.equal(s.nodes.layer4.state, 'completed');
 
+// 6b. Tang 5 moi la so bo khi Tang 4 con chay: ca hai "Dang chay", thanh tien do chua day
+const fakeEl = () => {
+    const kids = {};
+    const node = () => ({ style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, classList: { toggle() {} }, firstElementChild: { style: {} } });
+    return { id: 'x', kids, addEventListener() {}, querySelector(q) { return kids[q] = kids[q] || node(); } };
+};
+const waiting = [...ok.slice(0, -5), ev('layer5', 'started', { t: 77.4 }), ev('layer4', 'started', { t: 77.4 }), ...ok.slice(-2)];
+const box = fakeEl();
+const flow = PF.mount(box, { background: ['layer4', 'layer5'] });
+const width = () => box.kids['[data-pf-progress]'].firstElementChild.style.width;
+flow.update(waiting, true);
+s = PF.summarize(waiting, true, ['layer4', 'layer5']);
+assert.deepEqual([s.nodes.layer4.state, s.nodes.layer5.state], ['active', 'active']);
+assert.notEqual(width(), '100.0%');
+flow.append([ev('layer4', 'completed', { t: null }), ev('layer5', 'completed', { t: null })], true);
+flow.setBackground([]);
+assert.equal(width(), '100.0%');
+assert.ok(fs.readFileSync(path.join(__dirname, '../web/templates/scan.html'), 'utf8')
+    .includes("background: layer4TaskId ? ['layer4', 'layer5', 'report'] : []"));
+
 // 7. Escape HTML moi chuoi tu may chu (message, data, step la)
 const evil = [ev('layer2', 'completed', { step: '<img src=x>', message: '<script>alert(1)</script>',
     data: { '<b>k</b>': '<i>v</i>', label: '"><svg onload=1>' } })];

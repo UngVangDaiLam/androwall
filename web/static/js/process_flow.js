@@ -268,7 +268,7 @@
                 /* Bước đã kết thúc (xong, lỗi, bỏ qua) tính vào tiến độ; bước đang chạy tính nửa bước */
                 const c = summary.counts;
                 const finished = (c.completed || 0) + (c.failed || 0) + (c.skipped || 0);
-                const pct = (done && !(c.failed || c.stopped)) ? 100 : Math.min(100, ((finished + (summary.active ? 0.5 : 0)) / NODES.length) * 100);
+                const pct = (done && !summary.active && !(c.failed || c.stopped)) ? 100 : Math.min(100, ((finished + (summary.active ? 0.5 : 0)) / NODES.length) * 100);
                 progEl.setAttribute('aria-valuenow', String(finished));
                 progEl.classList.toggle('is-running', !done && !!summary.active);
                 progEl.classList.toggle('is-bad', !!(c.failed || c.stopped));

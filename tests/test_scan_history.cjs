@@ -74,7 +74,7 @@ async function checkScanLifecycle(){
             ProcessFlow:{NODES:['file','receive','preflight','layer1','layer2','layer3','layer4','layer5','report'].map(key=>({key})),
                 renderShell:()=>'',mount:()=>({update(){},append(){},setBackground(){}}),
                 summarize:()=>({nodes:Object.fromEntries(['file','receive','preflight','layer1','layer2','layer3','layer4','layer5','report'].map(k=>[k,{state:'waiting'}]))})},
-            escapeHtml:v=>String(v),forgetScan(){},displayApkResult:()=>{rendered++;},displayCsvResult(){},
+            escapeHtml:v=>String(v),forgetScan(){},showApkWhenDone:async()=>{rendered++;},displayCsvResult(){},
             setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),requestAnimationFrame:()=>1,cancelAnimationFrame(){},
             FormData:class{append(){}},console,
             fetch:async url=>{
