@@ -127,7 +127,7 @@ class World:
             if self.egress == "silent":
                 return 0, ""
             return 0, "E=%d\n" % (0 if path in self.canaries else 1)
-        if args[:1] == ["install"]:
+        if args[:1] in (["install"], ["install-multiple"]):
             if not self.install_ok:
                 return 1, "Failure [INSTALL_FAILED_INVALID_APK]"
             self.installed = True

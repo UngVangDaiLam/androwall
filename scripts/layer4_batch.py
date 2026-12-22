@@ -40,8 +40,10 @@ from scanner.dynamic_features import score_family_c  # noqa: E402
 from scanner.layer4_compare import compare_runs  # noqa: E402
 
 DRIVERS = ("monkey", "scripted", "agent")
+ALLOWED_DRIVERS = DRIVERS + ("hybrid",)   # hybrid: cau hinh chinh thuc cua web, khong vao mac dinh
 FRIDA_MODES = ("on", "off")
 MAX_APKS = 500
+APK_SUFFIXES = (".apk", ".apks", ".xapk")   # .apks/.xapk: goi tach, run_sample.py giai nen va cai ca bo
 MARGIN_S = 60
 LABEL_DIRS = {"benign": "benign", "sach": "benign", "clean": "benign",
               "malicious": "malicious", "malware": "malicious", "doc": "malicious"}
@@ -80,7 +82,7 @@ def load_labels(path):
 def find_apks(apk_dir, apks):
     found = []
     if apk_dir:
-        found += sorted(p for p in Path(apk_dir).rglob("*.apk") if p.is_file())
+        found += sorted(p for p in Path(apk_dir).rglob("*") if p.is_file() and p.suffix.lower() in APK_SUFFIXES)
     found += [Path(p) for p in apks or []]
     seen, out = set(), []
     for p in found:
@@ -480,8 +482,8 @@ def main(argv=None):
 
     drivers = [d.strip() for d in a.drivers.split(",") if d.strip()]
     modes = [m.strip() for m in a.frida.split(",") if m.strip()]
-    if not drivers or any(d not in DRIVERS for d in drivers):
-        ap.error("--drivers chi gom %s" % ",".join(DRIVERS))
+    if not drivers or any(d not in ALLOWED_DRIVERS for d in drivers):
+        ap.error("--drivers chi gom %s" % ",".join(ALLOWED_DRIVERS))
     if not modes or any(m not in FRIDA_MODES for m in modes):
         ap.error("--frida chi gom on,off")
     if not 10 <= a.duration <= 600:
