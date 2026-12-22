@@ -104,6 +104,19 @@ def group_status(label, confidence_pct, threshold):
     return "determined"
 
 
+CIC_MODEL_PATH = os.path.join(_MODEL_DIR, "cic_maldroid2020_model.pkl")
+CIC_MODEL_NOTE = ("CSV theo schema CICMalDroid 2020 (470 đặc trưng động syscall/binder, 5 nhóm). "
+                  "Kết quả từ mô hình phụ riêng cho schema này, không đi qua pipeline 4 tầng.")
+_cic_cache = {}
+
+
+def load_cic_model(path=CIC_MODEL_PATH):
+    """Mô hình phụ cho CSV CICMalDroid 2020 (scripts/train_cic_csv_model.py). Thiếu tệp -> None."""
+    if path not in _cic_cache:
+        _cic_cache[path] = joblib.load(path) if os.path.exists(path) else None
+    return _cic_cache[path]
+
+
 class MalwareDetector:
     def __init__(self,
                  model_path=os.path.join(_MODEL_DIR, "static_model.pkl"),
@@ -348,16 +361,25 @@ class MalwareDetector:
         """
         df = pd.read_csv(filepath, low_memory=False)
         missing = [c for c in self.feature_names if c not in df.columns]
+        cic = None
         if missing:
-            return {"success": False,
-                    "error": f"CSV thiếu {len(missing)}/{len(self.feature_names)} cột của schema "
-                             f"Tầng 1 (vd: {missing[:5]}). Hãy tạo CSV bằng extract_features()."}
-        X = df[self.feature_names].apply(pd.to_numeric, errors="coerce")
+            cic = load_cic_model()
+            if cic is None or any(c not in df.columns for c in cic["features"]):
+                return {"success": False,
+                        "error": f"CSV thiếu {len(missing)}/{len(self.feature_names)} cột của schema "
+                                 f"Tầng 1 (vd: {missing[:5]}) và không khớp schema CICMalDroid 2020 "
+                                 f"(470 cột syscall/binder). Hãy tạo CSV bằng extract_features()."}
+        cols = cic["features"] if cic else self.feature_names
+        X = df[cols].apply(pd.to_numeric, errors="coerce")
         bad_rows = int(X.isna().any(axis=1).sum())
         if bad_rows:
             return {"success": False, "error": f"{bad_rows} dòng có giá trị không phải số trong cột đặc trưng."}
 
-        labels, proba = self._predict(X.astype(float))
+        if cic:
+            proba = cic["model"].predict_proba(X.astype(float))
+            labels = np.array(cic["classes"])[np.argmax(proba, axis=1)]
+        else:
+            labels, proba = self._predict(X.astype(float))
         stats = {}
         uniq, counts = np.unique(labels, return_counts=True)
         for lbl, cnt in zip(uniq, counts):
@@ -371,6 +393,8 @@ class MalwareDetector:
             "type": "csv",
             "filename": filename,
             "total_samples": len(df),
+            "schema": "cic_maldroid2020" if cic else "layer1",
+            "model_note": CIC_MODEL_NOTE if cic else None,
             "statistics": stats,
             "first_sample": {
                 "class": info["class"],

@@ -11,9 +11,10 @@ import time
 from collections import Counter
 from scanner.string_constants import reversed_name_evidence
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 
 MAX_FINDINGS = 100
+MAX_EXTRA_KEYS = 50   # cho phep vuot MAX_FINDINGS de giu moi to hop (luat, nguon, muc do) it nhat 1 phat hien
 MAX_CALLS_PER_FINDING = 20
 ORIGIN_PRIORITY = {"application": 0, "unknown": 1, "third_party": 2}
 LIBRARY_PREFIXES = (
@@ -127,13 +128,54 @@ def origin_for(class_name, package):
     return "unknown"
 
 
+ENCODED_MIN_LEN = 28
+ENCODED_MAX_LEN = 4096
+_B64_SHAPE = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+_HEX_OR_DIGITS = re.compile(r"[0-9A-Fa-f]+")
+
+
+def encoded_decoded_kind(value):
+    """Loai noi dung neu `value` la Base64 GIAI RA DUOC thanh thu co nghia, nguoc lai None.
+
+    Chi tinh khi giai ra la DEX/ZIP/ELF hoac van ban ASCII doc duoc. Chuoi chi "co dang Base64" nhung
+    giai ra nhi phan vo nghia (khoa, chung chi, ma bam, ten dinh danh) khong con bi tinh. Doi lai, chuoi ma
+    hoa that su (AES/XOR) cung khong bat duoc vi khong phan biet duoc voi khoa/ma bam.
+    """
+    if not isinstance(value, str) or not ENCODED_MIN_LEN <= len(value) <= ENCODED_MAX_LEN:
+        return None
+    if not _B64_SHAPE.fullmatch(value) or _HEX_OR_DIGITS.fullmatch(value) or len(set(value)) < 12:
+        return None
+    body = value.rstrip("=")
+    if len(body) % 4 == 1:
+        return None
+    try:
+        decoded = base64.b64decode(body + "=" * (-len(body) % 4), validate=True)
+    except ValueError:
+        return None
+    if decoded.startswith(b"dex\n"):
+        return "dex"
+    if decoded.startswith(b"PK\x03\x04"):
+        return "zip"
+    if decoded.startswith(b"\x7fELF"):
+        return "elf"
+    if len(decoded) < 12:
+        return None
+    printable = sum(1 for b in decoded if 32 <= b < 127 or b in (9, 10, 13))
+    letters = sum(1 for b in decoded if 65 <= b <= 90 or 97 <= b <= 122)
+    if printable / len(decoded) >= 0.95 and letters / len(decoded) >= 0.5:
+        return "ascii"
+    return None
+
+
+def score_key(finding):
+    """Cac truong quyet dinh nang luc va trong so cua mot phat hien (xem capabilities.merge_family_b)."""
+    return (finding.get("rule_id"), finding.get("capability"), tuple(sorted(finding.get("data_types") or [])),
+            finding.get("origin"), finding.get("severity"))
+
+
 def encoded_candidate(value):
-    """Conservative hint only; encoded strings are common in benign apps."""
-    if not 80 <= len(value) <= 4096:
-        return False
-    if len(set(value)) < 16:
-        return False
-    return bool(re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", value))
+    """Goi y than trong; chuoi ma hoa phan lon la vo hai trong app sach nen chi la chi bao."""
+    return encoded_decoded_kind(value) is not None
 
 
 CHAIN_RULE = "sensitive_network_call_chain"
@@ -235,6 +277,8 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
     issues = []
     dedup = {id(layer2): set(), id(layer3): set()}
     rule_counts = {id(layer2): Counter(), id(layer3): Counter()}
+    score_keys = {id(layer2): set(), id(layer3): set()}
+    kept_keys = {id(layer2): Counter(), id(layer3): Counter()}
     score_totals = {id(layer2): {}, id(layer3): {}}
     weights = {"dynamic_dex": 20, "reflection": 4, "crypto": 2, "native_loading": 2,
                "encoded_string": 3, "base64_decode": 1, "loader_with_encoding": 35,
@@ -275,11 +319,7 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
                     if len(bucket) < 3:
                         evidence = {"value": value[:160], "length": len(value),
                                     "offset": int(offset), "preview_truncated": len(value) > 160}
-                        try:
-                            decoded = base64.b64decode(value, validate=True)
-                            evidence["decoded_kind"] = "dex" if decoded.startswith(b"dex\n") else "zip" if decoded.startswith(b"PK\x03\x04") else "other"
-                        except ValueError:
-                            evidence["decoded_kind"] = "unverified"
+                        evidence["decoded_kind"] = encoded_decoded_kind(value) or "unverified"
                         bucket.append(evidence)
             except Exception as exc:
                 issue("strings", exc)
@@ -295,6 +335,7 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
         dedup[id(target)].add(finding["evidence_id"])
         # Đếm theo luật TRƯỚC khi cắt MAX_FINDINGS: báo cáo bị cắt vẫn biết luật nào đã khớp.
         rule_counts[id(target)][finding["rule_id"]] += 1
+        score_keys[id(target)].add(score_key(finding))
         n_types = min(3, len(finding.get("data_types", [])))
         weight = (weights.get(finding["rule_id"], 2) if target is layer2 else
                   10 + 3 * n_types if finding["rule_id"] == CHAIN_RULE else 20 + 5 * n_types)
@@ -306,13 +347,21 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
         if not finding.get("display_only"):  # luat YARA chi hien thi: van liet ke, khong cong diem
             totals[technique] = max(totals.get(technique, 0), weight * factor)
         counts[finding["origin"]] += 1
-        if len(target) < MAX_FINDINGS:
+        kept = kept_keys[id(target)]
+        key = score_key(finding)
+        if len(target) < MAX_FINDINGS or (not kept[key] and len(target) < MAX_FINDINGS + MAX_EXTRA_KEYS):
             target.append(finding)
+            kept[key] += 1
         else:
-            # Keep application evidence visible even when SDKs fill the report.
-            worst = max(range(len(target)), key=lambda i: ORIGIN_PRIORITY[target[i]["origin"]])
-            if ORIGIN_PRIORITY[finding["origin"]] < ORIGIN_PRIORITY[target[worst]["origin"]]:
-                target[worst] = finding
+            # Keep application evidence visible even when SDKs fill the report, but never evict the
+            # only finding of a (rule, origin, severity) combination: it decides the family B score.
+            spare = [i for i in range(len(target)) if kept[score_key(target[i])] > 1]
+            if spare:
+                worst = max(spare, key=lambda i: ORIGIN_PRIORITY[target[i]["origin"]])
+                if not kept[key] or ORIGIN_PRIORITY[finding["origin"]] < ORIGIN_PRIORITY[target[worst]["origin"]]:
+                    kept[score_key(target[worst])] -= 1
+                    target[worst] = finding
+                    kept[key] += 1
 
     try:
         methods = list(analysis.get_methods()) if analysis is not None else []
@@ -355,7 +404,7 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
             strings = encoded.get(tuple(info.values()), [])
             if strings:
                 record(layer2, counts2, {**base, "rule_id": "encoded_string",
-                       "title": "Chuỗi dài có dạng Base64 (chưa xác nhận mã hóa)",
+                       "title": "Chuỗi Base64 giải ra DEX/ZIP/ELF hoặc văn bản đọc được (chỉ báo, chưa xác nhận mã hóa)",
                        "severity": "info", "strings": strings})
             key = tuple(info.values())
             context_strings = list(provider_strings.get(key, {}).values()) + method_strings.get(key, [])
@@ -453,7 +502,9 @@ def analyze_code_layers(apk, analysis, obfuscation, artifact_report=None):
                 "evidence_family": "code_behavior", "methods_scanned": scanned,
                 "analysis_errors": errors, "finding_count": total,
                 "counts_by_origin": dict(counts), "findings": findings,
-                "truncated": total > len(findings), "limitations": limitations, "issues": issues,
+                "truncated": total > len(findings),
+                "score_complete": score_keys[id(findings)] == {score_key(f) for f in findings},
+                "limitations": limitations, "issues": issues,
                 "rule_counts": dict(sorted(rule_counts[id(findings)].items())),
                 "score_kind": "heuristic_indicator_not_probability",
                 "score": None, "requires_dynamic_confirmation": bool(total) or status != "completed",

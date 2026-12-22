@@ -138,3 +138,11 @@ phiên này. Không tự nâng ứng viên APK thành mẫu nhãn kỹ thuật �
 
 Đây là hồ sơ truy cập đã quan sát trong phiên trước, không cam kết website hoặc
 điều kiện cấp quyền vẫn giống ở lần dùng sau. Chỉ kiểm tra lại nguồn đang cần.
+
+## Cập nhật 18/12/2026
+- Bộ Tầng 1 hiện hành: 4554 mẫu, 3699 nhóm chống rò rỉ, OOF 3578 mẫu (`dataset/processed/*dexmoi_20261216*`, nhận từ Lâm 18/12).
+- 28/43 app Google Play tải 11/12 đã nằm trong tập train của Lâm: không dùng làm kiểm tra độc lập; chỉ app Play mới tải 18/12 là độc lập.
+- Đo báo nhầm trên 220 app F-Droid (169 app không trùng tập Lâm): họ A vượt ngưỡng yếu 3,2%, họ B 3,2%, hai họ cùng vượt 1 app.
+  `reports/local/sach_20261218/` (không commit). App Google Play lớn quá hạn 180 giây nên chưa đo được.
+- Ngưỡng B tính từ 220 app sạch với điểm B đầy đủ: yếu 0,2168, mạnh 0,3078 (thấp hơn ngưỡng đang dùng 0,2329/0,3646), chưa đổi.
+- Thiếu: nhóm 2 từ Lâm, đo Tầng 2 luật 2.5.0 trên 380 APK, mẫu dương Tầng 3 thật, thêm mẫu Riskware/Ransomware/Adware.

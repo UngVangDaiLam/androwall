@@ -87,6 +87,16 @@ assert.ok(!page().c.renderArbiterSummary(benign({arbiter: arb(C(true, true))})).
     assert.ok(!c.renderDynamicNotice(bad).includes('<img'));
     assert.ok(!c.pdfVerdictSection(bad, '', '').includes('<img'));
 }
+// PDF: diem ho C + hanh vi Tang 4, toi da 10, da escape; khong co du lieu dong thi khong in
+{
+    const {c} = page();
+    const events = Array.from({length: 12}, (_, i) => ({capability: 'cap' + i, api: 'a.b', detail: '<img src=x>'}));
+    const pdf = c.pdfVerdictSection(benign({arbiter: arb({...C(true), score: 0.62, over: true}, 'danger'),
+        layer4_state: {report: {event_count: 40, events}}}), '', '');
+    assert.ok(pdf.includes('0.62 / ngưỡng 0.50 — vượt ngưỡng') && pdf.includes('(10/40)'));
+    assert.ok(pdf.includes('cap9') && !pdf.includes('cap10') && !pdf.includes('<img'));
+    assert.equal(c.pdfLayer4Evidence(benign()), '');
+}
 // Phien ban: ban cuoi ap mot lan; so bo den muon, ban trung, job khac bi bo qua
 {
     const d = benign({job_id: 'j1', revision: 1, verdict_stage: 'preliminary'});

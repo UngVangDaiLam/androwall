@@ -94,6 +94,32 @@ class FamilyArbiterTests(unittest.TestCase):
             fa.family_b_from_report(fb(51.0))
 
 
+class BSupportOnlyTests(unittest.TestCase):
+    def test_mac_dinh_b_don_le_van_bao_dong(self):
+        self.assertEqual(arbitrate(l1(95), fb(0.64))["level"], "caution")
+
+    def test_b_chi_ho_tro_khong_tu_bao_dong(self):
+        r = arbitrate(l1(95), fb(0.64), b_support_only=True)
+        self.assertEqual(r["level"], "safe")
+        self.assertEqual(r["families_over"], ["B"])   # van ghi nhan B vuot nguong
+        self.assertTrue(r["b_support_only"])
+        self.assertIn("xác nhận chéo", " ".join(r["reasons"]))
+
+    def test_b_van_xac_nhan_cheo_voi_a(self):
+        self.assertEqual(arbitrate(l1(10), fb(0.64), b_support_only=True)["level"], "danger")
+
+    def test_b_ho_tro_khong_che_ho_b_chua_day_du(self):
+        r = arbitrate(l1(95), fb(None, observed=0.6), b_support_only=True)
+        self.assertNotEqual(r["level"], "safe")
+
+    def test_doc_tu_file_nguong(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "th.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"calibrated": True, "thresholds": {}, "b_support_only": True}, f)
+            self.assertTrue(fa.load_thresholds(p)[2]["b_support_only"])
+
+
 class ContextTests(unittest.TestCase):
     DEEP = {"manifest": {"permissions": ["android.permission.INTERNET",
                                          "android.permission.ACCESS_FINE_LOCATION"],

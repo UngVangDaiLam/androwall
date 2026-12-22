@@ -1,38 +1,47 @@
-# Hiện trạng (11/12/2026)
+# Hiện trạng (17/12/2026)
 
-Bản cũ (tới 23/11) lưu ở `CURRENT_STATE.md.bak-20261211`; số liệu trong đó đã lỗi thời.
+Nền: GitHub `androwall` `182ae3a`; nhánh cục bộ `capnhat-20261217` có thêm luật Tầng 2 2.5.0, đã commit `f4d7ed3` và push lên nhánh `capnhat-20261217` của `androwall` (chưa vào `main`; push `main` sẽ làm web VM 100 tự cập nhật).
+Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy lại trên máy này.
 
 ## Tầng 1 — học máy tĩnh (họ A)
-- Model triển khai: XGBoost 2.0.3, 9 lớp, 71 đặc trưng, train trên 4511 mẫu
-  (Benign 1572, Banking 838, SMS 599, Spyware 598, RAT 473, Dropper 230, Adware 92, Riskware 71, Ransomware 38).
-- Tách nhóm chống rò rỉ: test ngoài 980 mẫu, OOF 5 fold theo nhóm trên 3531 mẫu phát triển.
-- Test ngoài: accuracy 0,874 (Benign-only 0,350), macro F1 0,74; nhị phân bỏ sót 16/637 độc, báo nhầm 10/343 sạch.
-- OOF: accuracy 0,788, macro F1 0,62; SMS hay bị nhầm sang Banking (220/437).
-- Ngưỡng "chưa xác định loại" τ = 0,86 chọn trên OOF: giữ 67,2%, độ chính xác nhóm 0,925 (không ngưỡng 0,726).
-- Bản 5 lớp cũ: `models/*.bak-20261211`. Chi tiết: `docs/TANG1_9LOP_20261211.md`.
+- XGBoost 9 lớp, 71 đặc trưng, 4554 mẫu (Dropper 272, thêm mẫu DEX mồi). Ngưỡng nhóm 0,93 (OOF: giữ 61,9%, đúng nhóm 0,914).
+- Test giữ riêng 976 mẫu: accuracy 0,87; độc bị đoán sạch 11/669, sạch bị đoán độc 6/307. OOF 3578 mẫu: accuracy 0,790.
+- 42 mẫu DEX mồi gần giống nhau nằm cả train lẫn test nên 41/42 là lạc quan. Chi tiết `docs/DEX_MOI_20261216.md`.
 
 ## Tầng 2/3 — luật tĩnh (họ B)
-- Luật 2.4.0 (Volley `RequestQueue.add` thêm sau khi xem mẫu Projectspy → mẫu đó là dữ liệu phát triển).
-- Đo trên APK thật: `docs/TANG2_MAU_THAT_20261210.md`.
-- Điểm B trên 302 mẫu 9 nhóm: recall đơn lẻ 0,48, FPR 0,046; yếu với Ransomware.
+- Luật 2.5.0 (cục bộ): `encoded_strings` chỉ tính chuỗi giải ra có nghĩa; quét payload ngoài `assets/`, `res/raw/`.
+- Lâm đã chạy 2.5.0 trên 380 APK (18/12, `status=completed`, commit `0a572b1`): `encoded_strings` F1 0,503→0,938 (FP 69→0, 7 TP thành FN), `embedded_payload` F1 0,750→0,987 (Recall 0,615→1,0), `name_obfuscation` 0,706→0,702, còn lại ~1,0. Kết quả: `reports/layer2_real_20261210/r250/` (`SO_SANH_L2.md`). 380 APK là tập phát triển, số có thể lạc quan.
+- Số trong `docs/TANG2_MAU_THAT_20261210.md` là của 2.4.0, kèm phần cập nhật 2.5.0.
+- Đã sửa lỗi của `ac34524`: payload trùng nội dung với DEX gốc hoặc với nhau bị bỏ khỏi danh sách.
+- Tầng 3: chưa có mẫu dương APK thật đã gán nhãn.
 
 ## Tầng 4 — động (họ C)
-- Web connector → `layer4_gate` → `run_sample.py`, khôi phục VM 113 và verify sau mỗi lượt.
-- 26 app sạch (monkey + Frida): 23 dùng được, khôi phục 26/26, chặn mạng 7/7 đích, điểm C sạch tối đa 0,25.
-- **20 mẫu độc thật (11/12)**: 15 có điểm C, 2 `hooks_failed`, 3 `not_launched`; khôi phục 21/21 `auto_verified`, chặn 7/7.
-  C vượt ngưỡng 7/15 (Banking 3/3; Dropper, RAT, SMS, Spyware 1 mỗi nhóm; Adware, Ransomware, Riskware 0). Xem `docs/TANG_5.md` mục 4d.
+- 40 mẫu độc mới (12/12): completed 27, hooks_failed 7, not_launched 6. Agent Ollama 3b không hơn Monkey.
+- Họ C có điểm trên 67 mẫu (25 sạch, 42 độc); ngưỡng 0,2501 báo nhầm 1/25 (Audible). 4/6 app Play thiếu split, không cài được.
 
 ## Tầng 5 — trọng tài
-- Ngưỡng (yếu/mạnh): A 0,3056/0,8791 (1229 sạch), B 0,2329/0,3646 (100 sạch), C 0,2501/0,2501 (23 sạch).
-- Trên 38 mẫu có điểm C: A và C cùng báo 7/15 độc, 0/23 sạch; C không thêm mẫu nào A bỏ sót.
-- Ngưỡng làm tròn LÊN (`round_up4`) để mẫu sạch cao nhất không bị tính là vượt.
-- Kết hợp A+B trên 302 mẫu (sạch 100, độc 202): A đơn lẻ FPR 0,048 / recall 0,971;
-  xác nhận chéo từ "Đáng ngờ" FPR 0,030 / recall 0,941; Logistic Regression FPR 0,012 / recall 0,942.
+- Ngưỡng yếu/mạnh: A 0,3707/0,9044; B 0,2329/0,3646 (hiệu chỉnh với luật 2.4.0); C 0,2501/0,2501.
+- **Điểm yếu lớn nhất:** 99 app Google Play sạch (đo 12/12, ngưỡng A cũ): A yếu báo nhầm 12,1%, B yếu 50,5%,
+  "A yếu và B yếu" 6,1%, "A mạnh và B mạnh" 0% (`docs/TANG_5.md` 4e). Chưa đo lại với model 16/12 và luật 2.5.0.
 
-## Web
-- Chạy trên VM 100 (Docker, tự kéo code từ GitHub ~2 phút sau push).
-- Trang kết quả có top-3 nhóm, ngưỡng xác định nhóm, nhớ kết quả quét theo SHA256 (`web/scan_cache.py`).
+## Đo báo nhầm app Google Play mới (18/12, model 16/12 + luật 2.5.0, timeout 600 s, 1 luồng)
+- 97 app Play sạch không có trong tập train của Lâm (`reports/local/sach_20261218/ket_qua_play_moi.csv`); 92 có điểm A/B (completed 55, partial 37; timeout 3, rejected 2).
+- A ≥ yếu 23/92 (25%), A ≥ mạnh 6/92 (6,5%); B ≥ yếu 78/92 (85%), B ≥ mạnh 28/92 (30%); A và B cùng yếu 19/92 (21%), cùng mạnh 3/92 (3%). Mức Tầng 5: danger 19, warning 24, caution 39, safe 8 trên 97.
+- Tệ hơn số cũ (12/12: A yếu 12,1%, B yếu 50,5%): app mới lớn hơn và luật 2.5.0 giữ đủ tổ hợp nên điểm B không còn là cận dưới. **Vượt xa 5%: cần thêm app sạch vào train/hiệu chỉnh A và B.**
 
-## Kiểm thử
-- Python: 578 test, OK (skipped=11; 3 test Tầng 4 cần fcntl/fork chỉ chạy trên Linux).
-- JS: 7 tệp `tests/*.cjs` đạt.
+## Train lại Tầng 1 với app Play (19/12, ứng viên chưa triển khai)
+- Thêm 49/97 app Play mới vào train (4603 mẫu, Benign 1621); 48 app giữ riêng (45 có điểm B). Model: `models_candidate/play_20261219/`; OOF: `reports/local/retrain_20261218/oof_play_20261219.csv`; ngưỡng A mới (OOF): yếu 0,3235, mạnh 0,9301 (cũ 0,3707/0,9044).
+- Trên 48 app giữ riêng: model cũ A yếu 16/48 (33%), mạnh 5/48; model mới 12/48 (25%) và 2/48 ở ngưỡng cũ; ngưỡng mới yếu 12/48, mạnh 2/48. Giảm nhưng chưa đạt 5%.
+- Lần 2 (19/12): thêm 22 app Play tải mới (tổng 71 app Play trong train; 4625 mẫu): `models_candidate/play_20261219b/`, OOF `oof_play_20261219b.csv`, ngưỡng A OOF yếu 0,3332 / mạnh 0,9257. Trên 48 app giữ riêng: A yếu 8/48 (17%), mạnh 3/48 (ngưỡng cũ); ngưỡng mới cho kết quả tương tự. Xu hướng giảm đều khi thêm app Play (33% → 25% → 17%) nhưng chưa đạt 5%. Chưa triển khai.
+- Họ B: app Play có B trung vị 0,34, F-Droid 0,18. Ngưỡng B 5% tính từ F-Droid 220 + Play 47 là 0,3636 nhưng vẫn vượt 17/45 app Play giữ riêng (38%); mức 1% là 0,4614 vượt 2/45. B tĩnh gần như không phân biệt được app thương mại lớn; chưa đổi ngưỡng.
+- Hướng tiếp: thêm nhiều app sạch Play (cần mạng + VT key), hoặc coi B chỉ là bằng chứng phụ khi A không báo.
+
+## Tầng 5: họ B chỉ hỗ trợ (19/12, trên nhánh, chưa vào `main`)
+- Cờ `b_support_only` trong `models/arbiter_thresholds.json` (đã bật trên nhánh): B vượt ngưỡng một mình không tự báo động, chỉ xác nhận chéo với A/C. `families_over` vẫn ghi B vượt; kết quả có `b_support_only: true`.
+- Đo: 92 app Play mới: mức Tầng 5 cũ caution 39/warning 24/danger 19/safe 10 → mới safe 69/danger 19/caution 2/warning 2. 160 mẫu độc có nhãn (điểm B luật 2.4.0, A từ OOF): phát hiện không đổi (safe 6/caution 9/warning 75/danger 70 ở cả hai); 89 app sạch: caution 3→1.
+- Còn 19/92 danger do A yếu và B yếu cùng vượt: phải giảm báo nhầm của họ A (thêm app Play sạch). 621 test OK. Push `main` sẽ đổi hành vi web VM 100: báo Lâm.
+
+## Kiểm tra trên máy này (17/12)
+- Python 607 test OK (skipped=5); 8 tệp `tests/*.cjs` đạt.
+- Pipeline tĩnh trên 5 app Google Play: 4 hoàn tất; `squareup.cash` 134 MB quá hạn 240 s; Facebook Lite bị Tầng 5 xếp `danger`
+  (khớp điểm yếu nêu trên).

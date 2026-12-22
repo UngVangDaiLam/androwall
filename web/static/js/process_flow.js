@@ -26,7 +26,7 @@
           about: 'Tìm API đọc dữ liệu nhạy cảm (SMS, vị trí, danh bạ...) nằm cùng hàm với API gửi dữ liệu qua mạng. Thuộc họ bằng chứng B.' },
         { key: 'layer4', icon: 'fa-mobile-screen-button', title: 'Tầng 4', short: 'Hành vi động',
           about: 'Chạy APK trong sandbox Android cô lập, ghi lời gọi API bằng Frida. Thuộc họ bằng chứng C.' },
-        { key: 'layer5', icon: 'fa-scale-balanced', title: 'Tầng 5', short: 'Trọng tài',
+        { key: 'layer5', icon: 'fa-scale-balanced', title: 'Tổng hợp', short: 'Kết quả các tầng',
           about: 'Gom bằng chứng theo họ A/B/C, xác nhận chéo giữa các họ và so với cách bỏ phiếu có trọng số.' },
         { key: 'report', icon: 'fa-file-circle-check', title: 'Báo cáo', short: 'Kết quả',
           about: 'Tổng hợp kết luận, bằng chứng và thời gian từng bước.' },

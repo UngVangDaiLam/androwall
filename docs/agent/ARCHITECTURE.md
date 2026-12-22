@@ -13,8 +13,10 @@ HTTP/lưu upload không thuộc deadline này. Worker tách tiến trình không
 
 | Thành phần | File đầu mối | Vai trò |
 |---|---|---|
-| Tầng 1 | `scanner/static_features.py`, `detect_and_classify.py` | Trích đặc trưng cùng schema với model, phân loại 5 lớp |
-| Tầng 2/3 | `scanner/code_layers.py` | Luật theo hàm, xref, nguồn/đích, bằng chứng |
+| Tầng 1 | `scanner/static_features.py`, `detect_and_classify.py` | Trích đặc trưng cùng schema với model (71 đặc trưng), phân loại 9 lớp (Benign + 8 nhóm) |
+| Nạp DEX | `scanner/dex_loader.py` | Nạp DEX theo thứ tự Android, bỏ DEX mồi (`decoy_dex`); dùng cho Tầng 1–3 |
+| Tầng 2/3 | `scanner/code_layers.py` | Luật theo hàm (2.5.0), xref, nguồn/đích, bằng chứng; `score_complete` cho điểm họ B khi danh sách bị cắt |
+| Họ B | `scanner/family_scores.py`, `scanner/capabilities.py` | Điểm theo năng lực (noisy-OR có trần); cận dưới chỉ khi mất tổ hợp luật/nguồn/mức độ |
 | Tài nguyên/YARA | `scanner/artifact_scan.py`, `scanner/rules/layer2.yar` | Quét theo magic, payload, entropy, bốn luật YARA |
 | Chuỗi hằng | `scanner/string_constants.py` | Theo dõi bảo thủ chuỗi đảo trong basic block; không phải giải mã tổng quát |
 | CLI hai tầng | `scanner/analysis_runner.py` | Chạy tĩnh độc lập không cần model Tầng 1 |

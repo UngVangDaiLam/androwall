@@ -11,7 +11,8 @@ import queue
 import threading
 from datetime import datetime
 import requests
-from flask import Flask, request, render_template, jsonify
+import hmac
+from flask import Flask, request, render_template, jsonify, Response
 from dotenv import load_dotenv
  
 # ============ NẠP BIẾN MÔI TRƯỜNG TỪ FILE .env ============
@@ -190,6 +191,23 @@ app.config['SCAN_FOLDER'] = SCAN_FOLDER
 app.config['UPLOAD_FOLDER'] = os.path.join(app.config['SCAN_FOLDER'], 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 app.config['APK_ANALYSIS_TIMEOUT'] = float(os.environ.get('APK_ANALYSIS_TIMEOUT', '180'))
+
+
+@app.before_request
+def _require_access_password():
+    """Đăng nhập tùy chọn: chỉ bật khi đặt APP_ACCESS_PASSWORD (HTTP Basic, bỏ qua tên đăng nhập).
+
+    Mặc định tắt nên không đổi hành vi hiện có. /api/health luôn mở để kiểm tra sống.
+    So sánh bằng hmac.compare_digest để không lộ độ dài khớp qua thời gian phản hồi.
+    """
+    password = os.environ.get('APP_ACCESS_PASSWORD', '')
+    if not password or request.path == '/api/health':
+        return None
+    auth = request.authorization
+    if auth and hmac.compare_digest((auth.password or '').encode('utf-8'), password.encode('utf-8')):
+        return None
+    return Response('Cần mật khẩu để truy cập.', 401,
+                    {'WWW-Authenticate': 'Basic realm="AndroWall", charset="UTF-8"'})
  
 # Tạo thư mục
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -367,7 +385,7 @@ def attach_tang5(result):
         result['tang5'] = {k: None for k in TANG5_KEYS}
         result['tang5'].update(label=T5_UNKNOWN, risk_level=T5_UNKNOWN, layers_present=[],
                                evidence_by_layer={}, layer_errors=[], era_biased=False,
-                               error=f"Không tính được kết luận Tầng 5 ({type(e).__name__}).")
+                               error=f"Không tổng hợp được kết quả các tầng ({type(e).__name__}).")
     return result['tang5']
  
 # ============ ROUTES ============
@@ -473,11 +491,11 @@ def scan_apk():
 
         # Tầng 5 — bỏ phiếu có trọng số trên kết quả L1/L3 do worker trả về (không chạy lại phân tích)
         t5 = attach_tang5(result)
-        _log(f"TẦNG 5: {t5['label']} — P(độc) {t5['p_malicious']} — tầng có mặt {t5['layers_present']}"
+        _log(f"TỔNG HỢP: {t5['label']} — P(độc) {t5['p_malicious']} — tầng có mặt {t5['layers_present']}"
              + (f" — {t5['reason']}" if t5.get('reason') else ''),
              level='ERROR' if t5.get('error') else 'SUCCESS')
 
-        timeline.mark('tang5_vote', 'Tầng 5: bỏ phiếu có trọng số (đối chứng)', 'layer5', 'vote',
+        timeline.mark('tang5_vote', 'Tổng hợp: bỏ phiếu có trọng số (đối chứng)', 'layer5', 'vote',
                       'failed' if t5.get('error') else 'completed', label=t5.get('label'),
                       p_malicious=t5.get('p_malicious'),
                       layers_present=', '.join(str(x) for x in (t5.get('layers_present') or [])) or 'không có')
@@ -495,11 +513,11 @@ def scan_apk():
                       'started' if layer4_task_id else 'skipped')
         # Tầng 4 còn chạy nền thì kết luận mới là sơ bộ: trang quét đánh dấu xong khi có kết quả Tầng 4.
         if t5.get('error') and (result.get('arbiter') or {}).get('error'):
-            timeline.mark('layer5_completed', 'Tầng 5 đã tổng hợp bằng chứng', 'layer5', None, 'failed')
+            timeline.mark('layer5_completed', 'Đã tổng hợp bằng chứng các tầng', 'layer5', None, 'failed')
         elif layer4_task_id:
             timeline.mark('layer5_preliminary', 'Đã có kết luận sơ bộ; chờ Tầng 4 để cập nhật', 'layer5', None, 'started')
         else:
-            timeline.mark('layer5_completed', 'Tầng 5 đã tổng hợp bằng chứng', 'layer5', None, 'completed')
+            timeline.mark('layer5_completed', 'Đã tổng hợp bằng chứng các tầng', 'layer5', None, 'completed')
         _log(f"TẦNG 4: {layer4_info['message']}", level='INFO')
 
         task_id = None

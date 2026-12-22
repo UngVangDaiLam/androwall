@@ -1,5 +1,42 @@
 # Tuần 6 — Hiện tại: tích hợp, nghiệm thu và dữ liệu thật
 
+**25/11 — đóng gói bộ mẫu kiểm thử theo yêu cầu mới:**
+Đã tạo và lưu `D:\ĐACN\DACN_C02\APK\Kiểm thử\Android_TestSuite_20261125.zip` (26,645,420 byte),
+SHA256 `e24feec5d1948bc6201d62d70b446a5033ebd921660c5823610eb3fb8920368d`; đọc lại hash bản đích khớp.
+ZIP CRC đạt, 849 entries, 848 checksum nội bộ đạt, harness 969 checks đạt.
+Có 85 APK (50 DroidBench/24 synthetic/3 F-Droid dev/2 Banking dev/3 Banking lỗi
+parser lịch sử/1 Adware trùng entry TEST lịch sử/2 OWASP), thêm 5 invalid container
+và13 JSON fixture. Mapping18:11 MATERIAL_READY/6PARTIAL/1MISSING; đây là vật liệu,
+không là18ca pipeline nghiệm thu. Partial A4/B1/B2/B8/C1/C3; C4 chưa log động thật.
+Tải OWASP pinned c80a12abf2ece138fbd906e90c325ccca2754a4f; 3 APK F-Droid tải lại
+HTTPS hash khớp cached dev, kèm source tar; không nâng nhãn nguồn thành gold.
+300 file freeze DroidBench+310 synthetic khớp; fresh SDK79 APK public/synthetic/
+F-Droid (74 disassembly khớp freeze sau chuẩn hóa blank/newline). Hash44 protected
+trước/sau giữ nguyên. Banking/Adware chỉ hash/ZIP/copy, chưa parser lại trong VM.
+Không chạy APK/model/train, không sửa holdout/freeze/dataset/code production/push.
+Harness gọi snapshot family_arbiter/capabilities và ngưỡng đề xuất; không là full
+web/SSH/sandbox test. Code hiện cho safe khi A/B đầy đủ thấp dù C vắng, đã ghi rõ.
+Hướng dẫn Windows/VM và bảng18ca nằm cùng ZIP; bundle có gold cũ nên KHÔNG gửi
+nguyên gói cho reviewer mù. Cần reviewer độc lập, VM parser, transport timeout,
+gold benign/malware thật và sandbox log thực trước nghiệm thu các ca còn thiếu.
+Biên nhận và bản dự phòng: `C:\Users\An\Documents\Codex\2026-11-25\referenced-chatgpt-conversation-this-is-an-2\outputs`.
+Thay đổi local mới: chỉ bốn docs bộ nhớ được thêm checkpoint; giữ nguyên các
+thay đổi scan.html/docs đang có. Git đầu lượt HEAD1330ea3, gop-an-20261111;
+không commit/push. Khi tiếp tục đọc18_KICH_BAN.txt và receipt; không quét lại1883
+APK hoặc train chỉ để nhớ trạng thái. Dùng VM cô lập cho bước parser malware.
+
+25/11: tiếp nhận ZIP QA (608.232 byte), kiểm CRC/20 checksum/44 protected hash
+đạt; xác minh Adware a3815acd... trùng Manifest/DEX khác nội dung, giữ test v1.
+Triage 44 Banking cũ: 23 REVIEW/SHA+ZIPCRC đạt nhưng log parser lỗi opcode0,
+17 staging SHA lệch QUARANTINED, 4 IO_ERROR. Không mẫu nào được phục hồi.
+Đã có phiếu mù49 và chọn40 APK dev từ gói, chưa review nhãn độc lập mới.
+Không train/deploy/push; xem [QA tiếp nối](../DATA_QA_FOLLOWUP_20261125.md).
+
+23/11 chốt: đã push code `1330ea3` lên `androwall/gop-an-20261111`, kiểm SHA
+GitHub khớp. 213 Python tests + 5 JS scripts đạt. Tạm dừng phát triển theo yêu cầu;
+đối chiếu với tuần4/5 ở [báo cáo so sánh](../SO_SANH_TUAN_04_05_06.md).
+Báo cáo/checkpoint sau push lưu local. Tuần6 vẫn mở, không xem việc push là nghiệm thu.
+
 **Đang ở tuần 6/10 theo xác nhận người dùng ngày 21/11/2026.** Trang này ghi
 trạng thái kế thừa đến hiện tại; các thao tác Git 11/11 vẫn giữ ngày thật, không
 được dùng để suy mọi thao tác đó xảy ra đúng tuần học 6.

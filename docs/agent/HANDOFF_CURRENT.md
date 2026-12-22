@@ -1,5 +1,38 @@
 # Checkpoint hiện tại — 11/12/2026
 
+## 19/12/2026 — train lại Tầng 1 với app Play
+- Lần 2: +22 app Play (tải thêm bằng `download_benign_gplay.py --list benign_packages_ext2.txt --max-mb 400`), model `models_candidate/play_20261219b`, A yếu giữ riêng 17%. Tiếp: thêm nhiều app Play hơn (cần danh sách package mới), đo lại, quyết định triển khai cùng Lâm.
+- Xong: trích 97 app, train `models_candidate/play_20261219`, OOF, ngưỡng A mới, so 48 app giữ riêng (xem CURRENT_STATE). Chưa triển khai, chưa đổi `models/`. Máy từng crash `VIDEO_TDR_FAILURE` (driver NVIDIA); script trích đặc trưng chạy tiếp được (`reports/local/retrain_20261218/extract97.py`).
+- Chờ người dùng quyết định: thêm nhiều app Play sạch (cần mạng + VT key) hay coi B chỉ là bằng chứng phụ.
+
+## 18/12/2026 (tối) — Lâm gửi nhóm 2 + L2 luật 2.5.0
+- Gói `APK/AndroWall_phan_da_xong_20261218.zip`: SHA256 khớp 100%. Đã chép: `reports/layer2_real_20261210/{run3,summary,...}`, `r250/` (L2 2.5.0), `reports/local/dem_20261211/`, `dataset/processed/malicious_sha256_nhom.csv` (3001 file, 2999 hash, nhóm: Banking 841, Spyware 601, SMS 600, RAT 475, Dropper 276, Adware 92, Riskware 73, Ransomware 38, Malware 5).
+- Chưa nhận: L3 (họ C 17/20), L4 (cần công cụ C3 — việc của Claude), L5, L6.
+- Đã viết `scripts/label_layer3_real.py` + `tests/test_label_layer3_real.py` (chưa commit). Đối chiếu scanner: 200 F-Droid + 50 mẫu mô phỏng đều âm, khớp; 133 app Play: 8 dương, citymapper khớp 2/2 chuỗi gọi.
+- Xong đo 97 app Play mới: A yếu 25%, B yếu 85%, cùng yếu 21% (xem CURRENT_STATE). Tiếp: train lại Tầng 1 + hiệu chỉnh A/B (cần người dùng đồng ý hướng).
+
+## 18/12/2026 — dữ liệu nhóm 1 của Lâm + đo app sạch
+- Gói Lâm (`APK/nhom1_20261218.zip`) đủ 13 file, SHA256 khớp; đã chép vào `dataset/` (gitignore), `reports/`, `models_candidate/dexmoi_20261216/`. CSV Adware 1507 dòng cũ giữ ở `static_features_adware_cic_1507.csv`.
+- Xác nhận: 4554 mẫu, 3699 nhóm, OOF 3578; model ứng viên trùng `models/static_model.pkl` (60c46f70); tái lập ngưỡng họ A 0,3707/0,9044 từ OOF.
+- Đo 263 app sạch (`reports/local/sach_20261218/`): F-Droid 220 hoàn tất, A yếu 3,2%, B yếu 2,7%. 28/43 app Play đã nằm trong tập train của Lâm (không dùng làm kiểm tra độc lập); 39/43 quá hạn 180 s (chạy 3 luồng).
+- Sửa: `score_complete` (scanner/code_layers.py, family_scores.py): 62/92 app "chưa đủ bằng chứng" thành "an toàn", điểm A/B không đổi. Còn 30 app. 610 test OK.
+- Đã commit `f4d7ed3` và push nhánh `capnhat-20261217` (chưa merge `main`). Tiếp: đo app Play mới (đang tải nền), chạy lại app Play tuần tự timeout dài; xử lý 30 app còn lại; chờ Lâm chạy Tầng 2 luật 2.5.0 trên 380 APK.
+
+## 17/12/2026 (sau) — đã cập nhật lên `182ae3a`
+- Nhánh `capnhat-20261217` từ `182ae3a`; phần chưa commit đã áp lại + bản sửa bỏ trùng + test mới. Chưa commit/push.
+- Dự phòng: stash `truoc-cap-nhat-20261217`, `reports/local/merge_layer2_20261217/`. Patch cũ ở đó đã được áp, không áp lại.
+- 607 test Python OK (skipped=5), 8 JS OK. Đã cập nhật CURRENT_STATE, OPEN_TASKS, START_HERE.
+- Tiếp theo: hỏi commit/push; rồi mục 2 trong OPEN_TASKS (báo nhầm trên app thương mại).
+
+## 17/12/2026 — đối chiếu GitHub `182ae3a` với máy này
+- Yêu cầu: kiểm tra code mới, ghép thử, chạy test. Không commit/pull/push; code trong repo không đổi.
+- Máy ở `4389189`, GitHub `androwall` ở `182ae3a` (+7 commit). Tầng 2 luật 2.5.0 chỉ có trên máy này.
+- Test: bản máy 591 OK (skipped=5). Bản ghép (clone tạm) 606 OK (skipped=11).
+- Ghép: `scanner/artifact_scan.py` phải ghép sau khi chuẩn hóa LF; sửa thêm bỏ trùng nội dung của `ac34524` (làm mất đường dẫn payload giống nhau / giống DEX gốc).
+- Patch so với `182ae3a`: `reports/local/merge_layer2_20261217/merged_layer2.patch` (không gồm `tests/test_artifact_scan_scope.py`, file này đang untracked trong repo; không gồm docs).
+- Đo `scan_artifacts` trên 43 app `dataset/raw_apk/benign`: 9 app có payload nhúng thật (dex/elf trong assets), 10 app quét dở; không đo Precision/Recall.
+- Còn lại: người dùng quyết định áp patch; ngưỡng B Tầng 5 hiệu chỉnh trên luật 2.4.0; đo 380 APK cần `F:\AndroWall`.
+
 - Chạy 20 mẫu độc thật trên Tầng 4 (VM 100 → VM 113, monkey + Frida): 15 có điểm C, 7 vượt ngưỡng;
   khôi phục 21/21 `auto_verified`. Đã ghi `dataset/processed/family_c_scores.csv` (38 mẫu: 23 sạch, 15 độc;
   bản trước `.bak-20261211`) và `docs/TANG_5.md` mục 4d. Ngưỡng C không đổi. Chưa commit.
@@ -14,6 +47,119 @@
 **Phần dưới là checkpoint cũ (tới 23/11/2026), giữ làm lịch sử; đường dẫn `D:\ĐACN\...` đã đổi.**
 
 # Checkpoint công việc hiện tại
+
+## 11/12/2026 tối — Tầng 2 luật 2.5.0 (chưa commit)
+- Đã merge `androwall/main` (`4389189`) vào `gop-an-20261111` (fast-forward, rồi gộp lại thay đổi docs cục bộ; bản cũ CURRENT_STATE/OPEN_TASKS cục bộ lưu ở `reports/local/local_changes_20261211.patch` và stash `pre-merge-20261211`).
+- Sửa `scanner/code_layers.py` (VERSION 2.5.0, `encoded_decoded_kind`) và `scanner/artifact_scan.py` (quét DEX/ELF/ZIP ngoài assets/res/raw, JAR .class không là payload); thêm `tests/test_artifact_scan_scope.py`. 591 test đạt. Chi tiết và số đo trên 229 app sạch: cuối `docs/TANG2_MAU_THAT_20261210.md`.
+- Cần chạy lại benchmark Tầng 2 trên 380 APK (máy Lâm, `F:\AndroWall`) để có Precision/Recall mới; chưa có.
+- E01 (dương Tầng 3): hướng AndroTruth gần như đóng (Lâm 10/12: chỉ 1/46 hash còn trên MalwareBazaar). Trên máy này không có APK TaintBench; chỉ còn báo cáo `reports/layer3_taintbench_*.json`. Mọi nguồn dương hiện có đều đã được nhìn khi phát triển luật => số Tầng 3 là số development.
+- Chặn: dữ liệu 4.511 mẫu (`dataset/processed/static_features*.csv`, `oof_layer1_8nhom.csv`, `labels_v2.json`, APK ở `F:\AndroWall`) nằm máy Lâm; cần các CSV/JSON (không phải APK) để làm chia theo thời gian và ngưỡng FPR Tầng 1.
+- Khóa VT/abuse.ch nằm trong `.env` (ignore); đã tải 43 app Google Play sạch (`dataset/raw_apk/benign`), có thể trùng tập của Lâm.
+
+## 11/12/2026 — mục tiêu hoàn thiện Tầng 1, 2, 3 (rà soát)
+
+- Git: nhánh `gop-an-20261111` đã fast-forward lên `androwall/main` (`5081662`, 29 commit của Lâm). Chưa commit/push gì. Không push `main` local (có 4 commit mang `Co-Authored-By` trợ lý, chỉ ở local/backup).
+- Quyết định: Tầng 1 = nhị phân Benign/Malware là đầu ra chính cho Tầng 5; model 8 nhóm (`scanner/classes.py`) chỉ phụ/hiển thị. Chưa có khóa ABUSECH/MalwareBazaar/VT_API_KEY nên chưa tải thêm mẫu.
+- Môi trường: đã `pip install pyzipper lightgbm` vào `.venv` (Python 3.14). 546 test: còn 3 lỗi + 1 FAIL, đều `test_layer4_autoreset` do `fcntl` không có trên Windows (Tầng 4, ngoài phạm vi).
+- Chẩn đoán Tầng 1 (binary_v1, 1.883 dòng, test 378 gồm 44 sạch): cùng split, XGBoost chỉ trên 30 quyền đạt AUC 0,999; chỉ trên 10 đặc trưng cấu trúc AUC 0,996; chỉ file_size+entropy AUC 0,846. Sạch (F-Droid) và Adware (CIC cũ) tách gần hoàn hảo => bộ này quá dễ do khác nguồn/thời đại. Không dùng làm bằng chứng tổng quát hóa; cần mẫu sạch "khó" (Google Play, nhiều quyền/SDK quảng cáo) và chia theo thời gian.
+- Việc kế tiếp (không cần khóa): đo lại Tầng 2/3 trên dữ liệu sẵn có; viết kế hoạch gán nhãn E01/E02. Cần khóa: `VT_API_KEY` (miễn phí, cho `download_benign_gplay.py`), `ABUSECH_AUTH_KEY` (AndroTruth/MalwareBazaar).
+- Số liệu Tầng 4 trên mẫu độc nằm ở máy Lâm; xử lý sau.
+
+## Khởi chạy web — 25/11
+
+Đã Start-Process Hidden launcher reports/local/run_web_experiment.py, PID ghi
+reports/local/web_20261125.pid (7560 lúc khởi động, phải kiểm lại trước dùng).
+Localhost:5000, debug off, MobSF rỗng, layer4 command [], SCAN_FOLDER trong repo.
+HTTP /api/health và /scan đều200; chưa QA khối Mạng bằng chứng sau upload.
+Chỉ smoke mở trang, không upload/chạy APK, không train/push. Logs tại
+reports/local/web_20261125.stdout.log và .stderr.log. Server đã nạp model triển
+khai cũ 5 nhãn, không phải binary candidate. Tiến trình có thể không tồn tại ở
+phiên sau; không hứa PID sống lâu. Không thay đổi trạng thái QA dữ liệu bên dưới.
+
+**25/11 — đóng gói bộ mẫu kiểm thử theo yêu cầu mới:**
+Đã tạo và lưu `D:\ĐACN\DACN_C02\APK\Kiểm thử\Android_TestSuite_20261125.zip` (26,645,420 byte),
+SHA256 `e24feec5d1948bc6201d62d70b446a5033ebd921660c5823610eb3fb8920368d`; đọc lại hash bản đích khớp.
+ZIP CRC đạt, 849 entries, 848 checksum nội bộ đạt, harness 969 checks đạt.
+Có 85 APK (50 DroidBench/24 synthetic/3 F-Droid dev/2 Banking dev/3 Banking lỗi
+parser lịch sử/1 Adware trùng entry TEST lịch sử/2 OWASP), thêm 5 invalid container
+và13 JSON fixture. Mapping18:11 MATERIAL_READY/6PARTIAL/1MISSING; đây là vật liệu,
+không là18ca pipeline nghiệm thu. Partial A4/B1/B2/B8/C1/C3; C4 chưa log động thật.
+Tải OWASP pinned c80a12abf2ece138fbd906e90c325ccca2754a4f; 3 APK F-Droid tải lại
+HTTPS hash khớp cached dev, kèm source tar; không nâng nhãn nguồn thành gold.
+300 file freeze DroidBench+310 synthetic khớp; fresh SDK79 APK public/synthetic/
+F-Droid (74 disassembly khớp freeze sau chuẩn hóa blank/newline). Hash44 protected
+trước/sau giữ nguyên. Banking/Adware chỉ hash/ZIP/copy, chưa parser lại trong VM.
+Không chạy APK/model/train, không sửa holdout/freeze/dataset/code production/push.
+Harness gọi snapshot family_arbiter/capabilities và ngưỡng đề xuất; không là full
+web/SSH/sandbox test. Code hiện cho safe khi A/B đầy đủ thấp dù C vắng, đã ghi rõ.
+Hướng dẫn Windows/VM và bảng18ca nằm cùng ZIP; bundle có gold cũ nên KHÔNG gửi
+nguyên gói cho reviewer mù. Cần reviewer độc lập, VM parser, transport timeout,
+gold benign/malware thật và sandbox log thực trước nghiệm thu các ca còn thiếu.
+Biên nhận và bản dự phòng: `C:\Users\An\Documents\Codex\2026-11-25\referenced-chatgpt-conversation-this-is-an-2\outputs`.
+Thay đổi local mới: chỉ bốn docs bộ nhớ được thêm checkpoint; giữ nguyên các
+thay đổi scan.html/docs đang có. Git đầu lượt HEAD1330ea3, gop-an-20261111;
+không commit/push. Khi tiếp tục đọc18_KICH_BAN.txt và receipt; không quét lại1883
+APK hoặc train chỉ để nhớ trạng thái. Dùng VM cô lập cho bước parser malware.
+
+## QA tiếp nối — 25/11, checkpoint mới nhất
+
+Yêu cầu trong pasted text: ưu tiên A/B, xử lý Adware bất thường/44 Banking,
+nhãn mù49 và40 APK dev; không train/thay model/test. Người dùng đã cung cấp
+ZIP tại C:\Users\An\Documents\Codex\2026-11-25\referenced-chatgpt-conversation-this-is-an\outputs\DACN_Data_QA_20261125.zip.
+Đã nhập bounded vào reports/local/imported_data_qa_20261125, không chạy helper
+trong ZIP. 608232bytes, SHA2172fac4034bb1a3ba2637361fe4383d18084e3694325764cd304b307e7be706;
+CRC20checksum/44protectedhash đạt. Không cần lặp audit1883 mẫu hoặc train.
+
+Đã xác minh byte Adware a3815acd656752a246df0eaf7d88e205ec3eefd3042e2fb462ea8e3fbe847ca8:
+SHA/CRC đạt, từng cặp Manifest/DEX trùng tên có contentSHA khác; quarantine QA
+logic, giữ nguyên test/metrics lịch sử. Receipt import_verification.json ghi entry.
+Triage44 Banking:23REVIEW SHA/ZIPCRC đạt không trùng entry, log cũ đều
+InvalidInstruction/opcode0;21staging cũ hiện17đọc được SHA LỆCH,4vẫnIOError.
+Manifest reports/local/banking_triage_20261125/manifest.json có observed hash/size.
+Không xác định nguyên nhân bytes thay đổi, không gọi là antivirus/đường dẫn,
+không phục hồi/retry parser/bypass hoặc sửa dataset. Recovered0.
+
+Người dùng đính chính40APK=20Benign+20Banking đã có chọn từ dev, không tải mới
+hay gán nhãn. Có phiếu49 và280unknown trong gói. Chưa reviewer mù thứ2; lượt này
+đã thấy hồ sơ cũ, không tự gọi độc lập. Reviewer nhận APK+endpoint+phiếu mù,
+không cả bundle có nhãn cũ/scanner. Chưa có metrics mới. VM chưa được xác minh.
+
+Tiếp: cần VM phân tích tĩnh để so21member gốc đúng SHA vào output mới, dùng SDK/
+JADX kiểm23DEX, sau đó mới xét queue2214; reviewer riêng làm nhãn và adjudicate.
+Không tự train/chỉnh test/thay model/chạy APK/push. Đợt C chưa tải thêm nguồn.
+Đọc docs/DATA_QA_FOLLOWUP_20261125.md; helper local đã chạy, không tái chạy vào
+cùng output (mkdir exist_ok=False). Chưa có thay đổi code production mới.
+Uncommitted: giữ scan.html đổi nhãn và docs so sánh cũ; cập nhật4docsagent/week6
+và báo cáo QA mới; scripts/results trong reports ignored. GitHEAD1330ea3.
+
+## Sửa nhãn giao diện — 23/11
+
+Theo yêu cầu mới, bỏ “· kiểu Obsidian” khỏi tiêu đề trong web/templates/scan.html;
+tiêu đề còn “Mạng bằng chứng”. Chỉ đổi chữ, giữ thao tác gập/mở và graph.
+Kiểm tra scoped diff/không còn Obsidian trong web; không chạy lại test cho sửa chữ.
+Thay đổi local, chưa commit/push; các tài liệu sau push của lượt trước vẫn giữ nguyên.
+
+## ĐÃ PUSH và hoàn tất đối chiếu — 23/11, checkpoint mới nhất
+
+Yêu cầu: tạm dừng phát triển, push code trước rồi so tuần6 với tuần5/4. Đã xong.
+Commit `1330ea399b417b53fd07156faf88a0b8a83535c5` trên androwall/gop-an-20261111;
+push thành công và ls-remote khớp. Đã audit author/committer Nguyễn Văn An theo
+Git config đã xác minh; full message không có attribution trailer, không sửa lịch sử.
+30 file code/docs; không APK/archive/CSV/model/.env/ZIP hay AGENTS ngoài repo.
+213 Python tests + 5 JS scripts đạt trước push, cached diff --check đạt.
+
+Đã đọc WEEK04/05/06 và viết docs/SO_SANH_TUAN_04_05_06.md: phân biệt hồi cứu và
+lịch học, chỉ rõ tiến triển chức năng -> nhãn độc lập -> dữ liệu thật/binary pilot;
+không tuyên bố FPR0 tổng quát hoặc hiệu quả 5 tầng. Binary candidate không deploy,
+ngưỡng cao mất Recall Banking mà không giảm FP so với 0,5. Không có thay đổi model/data.
+
+Uncommitted sau push: tài liệu so sánh mới + cập nhật CURRENT_STATE/OPEN_TASKS/
+WEEK_06/HANDOFF_CURRENT (5 file); cố ý lưu local sau code push. Không có code mới
+chờ push. Chưa có yêu cầu tiếp tục phát triển. Đừng tự train/tải dữ liệu/chạy APK.
+Nếu người dùng tiếp tục: đọc CURRENT_STATE và OPEN_TASKS đầu file, rồi chọn đúng
+tuyến; `git -c safe.directory=D:/ĐACN/DACN_C02/DACN status -sb` để kiểm thay đổi.
+Không cần quét lại repo hoặc tái chạy batch. Những đoạn “đang chuẩn bị push” dưới
+đây là checkpoint lịch sử, không phải việc còn lại.
 
 ## Dừng phát triển để push và so sánh tuần — 23/11
 
@@ -524,3 +670,9 @@ không phải luồng thực thi; final mới có nhóm bằng chứng; log serv
 Nếu cần stream từng bằng chứng hoặc nhiều người quét đồng thời, cần nâng hợp
 đồng sự kiện riêng theo scan; chưa triển khai. Không push nếu chưa được yêu cầu.
 Đọc đúng module JS + `scan.html` để tiếp tục, không quét lại toàn repo.
+
+## Cap nhat 19-20/12/2026 (tai du lieu app Play + goi Lam bo sung)
+- Tai 1712 APK Play vao `D:\apk_benign` (apkeep; SHA khop, 0 trung; CHUA kiem VirusTotal). Trich dac trung 254 app (<=150 MB, Pool(2, maxtasksperchild=1); Pool khong gioi han bi MemoryError sau app lon): `dataset/processed/static_features_play1700.csv`; script `reports/local/retrain_20261218/extract_big.py` (resume).
+- Gop: `static_features_v4_play.csv` (4762 mau, Benign 1780) + `static_features_play_hold2.csv` (142 app Play giu rieng). Mo hinh ung vien `models_candidate/play_20261220` (chua trien khai; train bang `python -I -X utf8`). Ho A tren 142 app giu rieng: cu yeu 50 (35%)/manh 13; moi (nguong OOF 0,3016/0,8419) yeu 15 (10,6%)/manh 2 (1,4%). Muc tieu 5%/1% chua dat.
+- Goi Lam `APK/AndroWall_du_lieu_bo_sung_20261218` (SHA256SUMS khop): E7 da gop `main` 989c4a2 va trien khai VM 100 (Tang 4 hybrid); `capnhat-20261217` hop nhat sach voi main moi (merge-tree, 0 xung dot) nhung Lam khong gop (doi thuat toan b_support_only). Ho C: 41 app sach co A+C, 59 mau doc khop OOF: nguong C van ~0,25 (phat hien 57,6% o 4,9% bao dong gia), khong doi.
+- Con lai: quyet dinh thay model/nguong A (can Lam), ho B chua hieu chinh lai (thieu diem B mau doc luat 2.5.0), L4/L5 cho nguoi kiem, kiem VT cho app Play moi.

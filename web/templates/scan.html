@@ -315,6 +315,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="callout mb-3">
             <div><strong>Tập dữ liệu:</strong> ${escapeHtml(data.filename)}</div>
             <div><strong>Tổng số mẫu phân tích:</strong> ${data.total_samples}</div>
+            ${data.model_note ? `<div class="mt-1"><i class="fas fa-circle-info me-1"></i>${escapeHtml(data.model_note)}</div>` : ''}
         </div>
 
         <section class="verdict verdict--${tone} mb-4">
@@ -491,6 +492,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </dl>
             </section>
 
+            <div class="mb-2" id="verdict-stage-badge" role="status" aria-live="polite">${renderStageBadge(data)}</div>
             <div class="mb-3" id="dynamic-notice-area" role="status">${renderDynamicNotice(data)}</div>
 
             <div class="d-flex flex-column gap-3">
@@ -911,7 +913,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     window._resultFlow.append([{ stage: 'layer4_' + state.status, message: state.message || '',
                         t: null, node: 'layer4', state: map[state.status] || 'info', data: extra },
                         ...(finished ? [{ stage: 'layer5_updated', t: null, node: 'layer5', state: 'completed', data: {},
-                            message: 'Tầng 5 đã cập nhật kết luận cuối từ bằng chứng hiện có.' },
+                            message: 'Đã tổng hợp lại kết luận cuối từ bằng chứng hiện có.' },
                         { stage: 'report_completed', t: null, node: 'report', data: {}, message: 'Báo cáo đã sẵn sàng',
                             state: (window._lastScanData || {}).analysis_incomplete ? 'skipped' : 'completed' }] : [])], true);
                     if (finished) window._resultFlow.setBackground([]);
@@ -966,11 +968,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const revision = state.revision || 2;
         if (revision <= (data.revision || 0)) return false;
         Object.assign(data, { revision, verdict_stage: state.verdict_stage || 'final', layer4_state: state });
-        for (const key of ['dynamic', 'arbiter', 'tang5']) if (state[key]) data[key] = state[key];
+        for (const key of ['dynamic', 'arbiter', 'tang5', 'rearbitrate_error']) if (state[key]) data[key] = state[key];
         const paint = (id, prop, value) => { const el = document.getElementById(id); if (el) el[prop] = value; };
         paint('tang5-area', 'innerHTML', renderTang5(data));
         paint('family-arbiter-area', 'innerHTML', renderArbiterSummary(data));
         paint('dynamic-notice-area', 'innerHTML', renderDynamicNotice(data));
+        paint('verdict-stage-badge', 'innerHTML', renderStageBadge(data));
         paint('verdict-name', 'textContent', resultName(data));
         paint('recommendation-text', 'textContent', getRecommendation(data.class_name || data.class, data));
         rememberScan();
@@ -1092,6 +1095,27 @@ document.addEventListener('DOMContentLoaded', function() {
             title: dyn.coverage === 'partial' ? 'Cảnh báo: bằng chứng động chỉ một phần' : 'Cảnh báo: thiếu bằng chứng động' };
     }
 
+    // Nhãn trạng thái kết luận: người dùng thấy ngay đây là bản sơ bộ hay bản cuối đã tính lại với Tầng 4.
+    function renderStageBadge(d) {
+        const stage = d.verdict_stage;
+        if (!stage) return '';
+        if (stage === 'preliminary') {
+            return `<div class="callout"><strong><i class="fas fa-hourglass-half me-1"></i>Kết luận sơ bộ</strong>
+                <div class="mt-1">Tầng 1–3 đã xong. Đang chờ Tầng 4 (chạy thử trong sandbox); kết luận có thể thay đổi khi Tầng 4 kết thúc.</div></div>`;
+        }
+        if (d.rearbitrate_error) {
+            return `<div class="callout callout--caution"><strong><i class="fas fa-triangle-exclamation me-1"></i>Kết luận cuối (chưa tính lại với Tầng 4)</strong>
+                <div class="mt-1">${escapeHtml(d.rearbitrate_error)} Kết luận đang hiện là bản sơ bộ.</div></div>`;
+        }
+        const fam = ((d.arbiter || {}).families || []).find(f => f.key === 'C');
+        const used = fam && fam.available && fam.score != null;
+        const detail = used
+            ? `Đã tính lại với Tầng 4: họ C (hành vi động) = ${Number(fam.score).toFixed(2)}${fam.partial ? ' (bằng chứng một phần)' : ''}.`
+            : 'Tầng 4 đã kết thúc nhưng không có điểm họ C, nên kết luận giữ theo bằng chứng tĩnh.';
+        return `<div class="callout"><strong><i class="fas fa-circle-check me-1"></i>Kết luận cuối</strong>
+            <div class="mt-1">${escapeHtml(detail)}</div></div>`;
+    }
+
     function renderDynamicNotice(d) {
         const n = dynamicNotice(d);
         if (!n) return '';
@@ -1109,12 +1133,25 @@ document.addEventListener('DOMContentLoaded', function() {
         const row = (label, value) => value
             ? `<div style="font-size:12px;margin-bottom:4px;"><strong>${label}:</strong> ${escapeHtml(value)}</div>` : '';
         return `<div style="${secStyle}page-break-inside:avoid;">
-          <div style="${titleStyle}">⚖️ Tầng 4 và Tầng 5 — ${stage}</div>
+          <div style="${titleStyle}">⚖️ Tầng 4 và tổng hợp kết quả — ${stage}</div>
           ${row('Xác nhận chéo', arb.verdict)}${row('Bỏ phiếu theo tầng', t5.label)}
           ${n ? `<div style="background:#fff7ed;border-left:4px solid #ea580c;padding:8px 12px;border-radius:4px;margin-top:8px;font-size:11px;color:#7c2d12;">
             <strong>${n.title}</strong>${n.lines.map(l => `<br>${escapeHtml(l)}`).join('')}${n.code ? `<br>Mã lý do: ${escapeHtml(n.code)}` : ''}</div>`
               : '<div style="font-size:11px;">Ứng dụng đã chạy thử trong sandbox, đủ các nguồn quan sát.</div>'}
+          ${pdfLayer4Evidence(d)}
         </div>`;
+    }
+
+    // Điểm họ C và sự kiện Tầng 4 (tối đa 10) trong PDF; chưa có dữ liệu động thì không in gì.
+    function pdfLayer4Evidence(d) {
+        const c = ((d.arbiter || {}).families || []).find(f => f.key === 'C');
+        const report = (d.layer4_state || {}).report || {}, events = report.events || [];
+        const score = c && c.available && c.score != null
+            ? `<div style="font-size:12px;margin-top:8px;"><strong>Họ C (hành vi động):</strong> ${Number(c.score).toFixed(2)} / ngưỡng ${Number(c.threshold).toFixed(2)} — ${c.over ? 'vượt ngưỡng' : 'dưới ngưỡng'}</div>` : '';
+        const list = events.length
+            ? `<div style="font-size:12px;margin-top:6px;"><strong>Hành vi quan sát được (${Math.min(10, events.length)}/${escapeHtml(String(report.event_count ?? events.length))}):</strong></div>`
+              + events.slice(0, 10).map(e => `<div style="font-size:11px;margin-top:3px;overflow-wrap:anywhere;">• <strong>${escapeHtml(e.capability)}</strong> ${escapeHtml(e.api)} — ${escapeHtml(String(e.detail ?? '').slice(0, 200))}</div>`).join('') : '';
+        return score + list;
     }
 
     function sevBadge(sev) {
@@ -1197,7 +1234,7 @@ document.addEventListener('DOMContentLoaded', function() {
             ? `<div class="small text-warning mt-2">Lý do: ${escapeHtml(t.reason || 'Không đủ căn cứ để kết luận')}</div>`
             : `<div class="small text-light mt-2">Độ tin cậy: ${pct(t.confidence)}</div>`;
         return `<div class="p-3 rounded-3" style="background:${color}0f;border:1px solid ${color}66;">
-            <h6 class="text-white mb-3"><i class="fas fa-scale-balanced me-2"></i> Tầng 5 — Kết luận tổng hợp (bỏ phiếu có trọng số)</h6>
+            <h6 class="text-white mb-3"><i class="fas fa-scale-balanced me-2"></i> Tổng hợp kết quả — Bỏ phiếu có trọng số (đối chứng)</h6>
             ${era}
             <div class="row g-3 align-items-start">
                 <div class="col-md-4 text-center">
@@ -1245,7 +1282,7 @@ document.addEventListener('DOMContentLoaded', function() {
             : '<div class="text-warning small"><i class="fas fa-circle-info me-1"></i>Ngưỡng là giá trị đề xuất, chưa hiệu chỉnh trên tập ứng dụng sạch.</div>';
         return `
         <div class="p-3 rounded-3" style="background:${color}0f;border:1px solid ${color}66;">
-            <h6 class="text-white mb-3"><i class="fas fa-code-branch me-2"></i> Tầng 5 — Xác nhận chéo theo họ bằng chứng</h6>
+            <h6 class="text-white mb-3"><i class="fas fa-code-branch me-2"></i> Tổng hợp kết quả — Xác nhận chéo theo họ bằng chứng</h6>
             <div class="row g-3 align-items-center">
                 <div class="col-md-4 text-center">
                     <div style="font-size:1.6rem;font-weight:900;line-height:1.1;color:${color};">${LEVEL_NAME[arb.level] || '—'}</div>
@@ -1295,7 +1332,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // Khung cu (combine_verdict): giu de tham khao, KHONG phai ket luan Tang 5 -> lam mo.
         return `
         <div class="p-3 rounded-3" style="background:rgba(148,163,184,.05);border:1px dashed rgba(148,163,184,.4);opacity:.85;">
-            <div class="small text-light mb-2" style="opacity:.75;"><i class="fas fa-circle-info me-1"></i>Công thức cũ, chỉ để tham khảo. Kết luận chính là khung Tầng 5 ở trên.</div>
+            <div class="small text-light mb-2" style="opacity:.75;"><i class="fas fa-circle-info me-1"></i>Công thức cũ, chỉ để tham khảo. Kết luận chính là khung xác nhận chéo ở trên.</div>
             <div class="row g-3 align-items-center">
                 <div class="col-md-4 text-center">
                     <div style="font-size:1.8rem;font-weight:700;line-height:1;color:#94a3b8;">${v.final_score == null ? '—' : v.final_score}</div>
@@ -1560,7 +1597,7 @@ window.exportToPDF = function() {
     function getRecommendation(classId, d = {}) {
         if ((classId === 'Benign' || String(classId) === '1') && !safeConfirmed(d)) {
             return d.arbiter && d.arbiter.level !== 'safe'
-                ? 'Tầng 1 chưa phát hiện dấu hiệu độc hại nhưng các bằng chứng khác chưa cho phép coi là sạch. Xem kết luận Tầng 5 trước khi dùng.'
+                ? 'Tầng 1 chưa phát hiện dấu hiệu độc hại nhưng các bằng chứng khác chưa cho phép coi là sạch. Xem phần tổng hợp kết quả trước khi dùng.'
                 : 'Chưa phát hiện dấu hiệu độc hại, nhưng chưa thể xác nhận an toàn vì thiếu dữ liệu chạy thử. Chỉ cài từ nguồn tin cậy.';
         }
         const recs = { '1': '✅ Ứng dụng an toàn. Có thể tiếp tục sử dụng.', '2': '⚠️ Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.', '3': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Vui lòng đổi mật khẩu ngân hàng của bạn!', '4': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kiểm tra sao kê cước phí điện thoại!', '5': '⚠️ Phát hiện rủi ro tiềm ẩn. Thận trọng khi cấp quyền cho ứng dụng.', '6': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể đang theo dõi vị trí, tin nhắn, danh bạ của bạn.', '7': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Kẻ tấn công có thể điều khiển máy từ xa.', '8': '🔴 NGUY HIỂM! Gỡ cài đặt NGAY. Ứng dụng có thể tải thêm mã độc khác.', '9': '🔴 NGUY HIỂM! Không trả tiền chuộc. Vào chế độ an toàn để gỡ ứng dụng.' };
