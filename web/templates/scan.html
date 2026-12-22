@@ -1111,7 +1111,7 @@ document.addEventListener('DOMContentLoaded', function() {
             ? `<div style="font-size:12px;margin-top:8px;"><strong>Họ C (hành vi động):</strong> ${Number(c.score).toFixed(2)} / ngưỡng ${Number(c.threshold).toFixed(2)} — ${c.over ? 'vượt ngưỡng' : 'dưới ngưỡng'}</div>` : '';
         const list = events.length
             ? `<div style="font-size:12px;margin-top:6px;"><strong>Hành vi quan sát được (${Math.min(10, events.length)}/${escapeHtml(String(report.event_count ?? events.length))}):</strong></div>`
-              + events.slice(0, 10).map(e => `<div style="font-size:11px;margin-top:3px;overflow-wrap:anywhere;">• <strong>${escapeHtml(e.capability)}</strong> ${escapeHtml(e.api)} — ${escapeHtml(String(e.detail ?? '').slice(0, 200))}</div>`).join('') : '';
+              + events.slice(0, 10).map(e => `<div style="font-size:11px;margin-top:3px;overflow-wrap:anywhere;">• <strong>${escapeHtml(e.capability)}</strong> ${escapeHtml(e.api)}${e.detail ? ` — ${escapeHtml(String(e.detail).slice(0, 200))}` : ''}</div>`).join('') : '';
         return score + list;
     }
 
@@ -1493,18 +1493,13 @@ window.exportToPDF = function() {
             <div style="font-size:10px;margin-top:8px;">PDF liệt kê tối đa 10 phát hiện/tầng; tải JSON để xem toàn bộ bằng chứng được lưu. API cùng hàm chưa chứng minh rò rỉ dữ liệu thực tế.</div></div>`;
     }).join('') : '';
 
-    // Footer
-    const footer = `<div style="text-align:center;font-size:10px;color:#94a3b8;margin-top:20px;padding-top:10px;border-top:1px solid #e2e8f0;">
-      DroidGuard AI Core System &bull; Báo cáo tự động &bull; ${new Date().toLocaleString('vi-VN')}
-    </div>`;
-
     // ── Tạo DOM element thật để html2canvas render được ──────────────────────
     // (Truyền HTML string trực tiếp vào .from() sẽ bị browser bỏ qua thẻ <html>/<head> → trang trắng)
     const wrapper = document.createElement('div');
     wrapper.id = '__pdf_wrapper__';
     wrapper.style.cssText = [
         'width:750px', 'background:#fff', 'color:#1e293b',
-        'font-family:Arial,sans-serif', 'font-size:13px', 'padding:32px', 'box-sizing:border-box'
+        'font-family:Arial,sans-serif', 'font-size:13px', 'padding:32px 32px 0', 'box-sizing:border-box'
     ].join(';');
 
     wrapper.innerHTML = `
@@ -1518,7 +1513,7 @@ window.exportToPDF = function() {
           <strong style="color:#0284c7;">Android Malware Detection System</strong>
         </div>
       </div>
-      ${sectionApp}${sectionAI}${pdfVerdictSection(d, secStyle, titleStyle)}${sectionCols}${sectionRisk}${sectionLayers}${footer}`;
+      ${sectionApp}${sectionAI}${pdfVerdictSection(d, secStyle, titleStyle)}${sectionCols}${sectionRisk}${sectionLayers}`;
 
     // KHONG gan wrapper vao body va KHONG dat o -9999px: html2pdf tu sao chep wrapper vao lop phu an
     // (.html2pdf__container) roi chup; ban sao giu 'left:-9999px' lam container cao 0 -> trang trang.

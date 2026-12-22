@@ -96,6 +96,7 @@ assert.ok(!page().c.renderArbiterSummary(benign({arbiter: arb(C(true, true))})).
     assert.ok(pdf.includes('0.62 / ngưỡng 0.50 — vượt ngưỡng') && pdf.includes('(10/40)'));
     assert.ok(pdf.includes('cap9') && !pdf.includes('cap10') && !pdf.includes('<img'));
     assert.equal(c.pdfLayer4Evidence(benign()), '');
+    assert.ok(!c.pdfLayer4Evidence(benign({arbiter: {}, layer4_state: {report: {events: [{capability: 'x', api: 'y', detail: ''}]}}})).includes('—'));
 }
 // Phien ban: ban cuoi ap mot lan; so bo den muon, ban trung, job khac bi bo qua
 {

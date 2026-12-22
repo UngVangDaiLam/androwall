@@ -94,6 +94,14 @@ assert.equal(PF.summarize(queued, true).nodes.layer4.state, 'stopped');
 s = PF.summarize([...queued, ev('layer4', 'completed', { t: null, data: { events: 12 } })], true, ['layer4']);
 assert.equal(s.nodes.layer4.state, 'completed');
 
+// 6b. Moc bat dau cua ba buoc cuoi den chong nhau: chi mot buoc "Dang chay", xong roi thi giu "Xong"
+const tail = [ev('layer4', 'started'), ev('layer5', 'started', { step: 'family' }), ev('report', 'started')];
+const states = (events, done, bg) => { const n = PF.summarize(events, done, bg).nodes; return [n.layer4.state, n.layer5.state, n.report.state]; };
+assert.deepEqual(states(tail, false), ['active', 'waiting', 'waiting']);
+assert.deepEqual(states(tail.slice(1), false), ['waiting', 'active', 'waiting']);
+assert.deepEqual(states([...tail, ev('layer5', 'completed'), ev('report', 'completed')], true, ['layer4']), ['active', 'completed', 'completed']);
+assert.deepEqual(states(tail, true), ['stopped', 'stopped', 'stopped']);
+
 // 7. Escape HTML moi chuoi tu may chu (message, data, step la)
 const evil = [ev('layer2', 'completed', { step: '<img src=x>', message: '<script>alert(1)</script>',
     data: { '<b>k</b>': '<i>v</i>', label: '"><svg onload=1>' } })];
