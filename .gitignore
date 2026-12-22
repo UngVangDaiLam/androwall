@@ -25,6 +25,8 @@ Thumbs.db
 
 # APK files
 *.apk
+*.apks
+*.xapk
 
 # Dataset
 dataset/raw_apk/

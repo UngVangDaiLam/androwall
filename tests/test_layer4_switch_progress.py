@@ -232,6 +232,17 @@ class WebProgressTests(unittest.TestCase):
         l4 = [e for e in body['ai_result']['timeline'] if e['node'] == 'layer4']
         self.assertEqual(l4[-1]['state'], 'skipped')
 
+    def test_layer5_chi_xong_khi_khong_con_cho_tang4(self):
+        for job, last in ((None, ('layer5_completed', 'completed')), ('job1', ('layer5_preliminary', 'started'))):
+            with patch('web.app.analyze_apk_pipeline', side_effect=self.fake_ok), \
+                 patch('web.app.attach_tang5', return_value=T5), \
+                 patch.object(self.webapp.layer4_jobs, 'submit', return_value=job):
+                events = self.post().get_json()['ai_result']['timeline']
+            node = [e for e in events if e['node'] == 'layer5' and not e.get('step')]
+            self.assertEqual([(e['stage'], e['state']) for e in node], [last])
+            report = [e for e in events if e['node'] == 'report'][-1]
+            self.assertEqual(report['state'], 'started' if job else 'completed')
+
     def test_progress_endpoint(self):
         with patch('web.app.analyze_apk_pipeline', side_effect=self.fake_ok), \
              patch('web.app.attach_tang5', return_value=T5):

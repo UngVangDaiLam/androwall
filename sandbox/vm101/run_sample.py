@@ -82,8 +82,11 @@ import secrets
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import zipfile
+import zlib
 
 LAB = os.environ.get('L4_LAB') or os.path.expanduser('~/lab')
 if LAB not in sys.path:
@@ -117,6 +120,9 @@ DEVICE_BACK_TRIES = 20
 AGENT_FRIDA_MARGIN_S = 240
 COLLECT_BUDGET_S = 150
 MAX_EVENTS = 2000
+# Split bundle (.apks/.xapk): limits against ZIP bombs.
+MAX_SPLITS = 100
+MAX_SPLIT_BYTES = 1024 * 1024 * 1024
 MAX_SCRIPT_REPLIES = 200
 # Observer (v0.5): one adb call every OBS_INTERVAL_S while the driver runs.
 OBS_INTERVAL_S = 3
@@ -459,6 +465,42 @@ def verify_reset():
     except OSError as exc:
         return done('error', 'cannot update flag files: %s' % exc)
     return done('verified', None if rec is not None else 'no sample was pending; state recorded', 0)
+
+
+def unpack_splits(path, dest):
+    """APKs of a split bundle written to dest: ([{name, sha256, size, path}], has_obb).
+    ([], False) = not a bundle, install the file as one APK. ValueError = bundle refused.
+    File names on disk are ours: member names come from an untrusted ZIP."""
+    try:
+        z = zipfile.ZipFile(path)
+    except (OSError, ValueError, NotImplementedError, zipfile.BadZipFile):
+        return [], False                   # malformed on purpose or not: let Android decide
+    with z:
+        names = z.namelist()
+        apks = [i for i in z.infolist() if i.filename.lower().endswith('.apk')]
+        if 'AndroidManifest.xml' in names or not apks:
+            return [], False
+        if 'toc.pb' in names:
+            raise ValueError('bundletool .apks holds alternative APK sets; send only the splits for one device')
+        if len(apks) > MAX_SPLITS:
+            raise ValueError('more than %d APKs in the bundle' % MAX_SPLITS)
+        files, total = [], 0
+        try:
+            for n, info in enumerate(apks):
+                out, digest, size = os.path.join(dest, 'split_%03d.apk' % n), hashlib.sha256(), 0
+                with z.open(info) as src, open(out, 'wb') as dst:
+                    for chunk in iter(lambda: src.read(1024 * 1024), b''):
+                        size += len(chunk)
+                        if total + size > MAX_SPLIT_BYTES:
+                            raise ValueError('bundle unpacks to more than %d bytes' % MAX_SPLIT_BYTES)
+                        digest.update(chunk)
+                        dst.write(chunk)
+                total += size
+                files.append({'name': info.filename[:200], 'sha256': digest.hexdigest(),
+                              'size': size, 'path': out})
+        except (OSError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error) as exc:
+            raise ValueError('cannot unpack the bundle (%s)' % type(exc).__name__)
+    return files, any(n.lower().endswith('.obb') for n in names)
 
 
 def monkey_summary(rc, out, requested):
@@ -1232,7 +1274,7 @@ def main(argv=None):
               'truncated': False, 'dropped_files': [], 'dropped_scan': None,
               'agent_trace': None, 'monkey': None, 'isolation': None, 'reset': None,
               'observed': None, 'anti_analysis': None, 'run_id': secrets.token_hex(8),
-              'launch': None, 'frida': None, 'sources': None, 'coverage': 'none',
+              'split_apks': None, 'launch': None, 'frida': None, 'sources': None, 'coverage': 'none',
               'host_default_route': has_default_route(),
               'yara_rules_sha256': file_sha256(RULES), 'limitations': []}
     # touched: the APK may be on the device -> finish() must reset (when configured)
@@ -1242,7 +1284,10 @@ def main(argv=None):
     dirty_flag = lab_file(DIRTY_FLAG_NAME)
     needs_flag = lab_file(NEEDS_RESET_NAME)
 
+    split_dir = tempfile.TemporaryDirectory(prefix='l4_split_')
+
     def finish(status, note=None):
+        split_dir.cleanup()
         if note:
             report['limitations'].append(note)
         if state['touched'] and not a.keep:
@@ -1307,6 +1352,16 @@ def main(argv=None):
         except (OSError, ValueError) as exc:
             finish('driver_unavailable', '%s driver not usable: %s' % (a.driver, type(exc).__name__))
 
+    try:
+        splits, has_obb = unpack_splits(a.apk, split_dir.name)
+    except ValueError as exc:
+        report['launch'] = {'state': 'INSTALL_FAILED', 'reason': str(exc)}
+        finish('install_failed', 'split bundle refused: %s' % exc)
+    if splits:
+        report['split_apks'] = [{k: f[k] for k in ('name', 'sha256', 'size')} for f in splits]
+        if has_obb:
+            report['limitations'].append('OBB files in the bundle are not installed')
+
     err = prepare_device(frida=frida_on)
     if not err and (frida_on or not a.benign):
         # Frida 17.26.2 hooks only the first session after a rollback, and a used device is not
@@ -1345,7 +1400,8 @@ def main(argv=None):
     state['baseline'], state['touched'] = before_pkgs, True
     # -g pre-grants every runtime permission: fine for Monkey (it cannot answer dialogs);
     # the agent must meet the permission dialogs and grant them like a user would.
-    install = ['install', '-r'] + (['-g'] if a.driver == 'monkey' else []) + [a.apk]
+    install = (['install-multiple' if splits else 'install', '-r'] + (['-g'] if a.driver == 'monkey' else [])
+               + ([f['path'] for f in splits] or [a.apk]))
     rc, out = adb(*install, timeout=180)
     if 'Success' not in out:
         split = 'INSTALL_FAILED_MISSING_SPLIT' in out

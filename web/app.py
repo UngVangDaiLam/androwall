@@ -499,8 +499,6 @@ def scan_apk():
                       'failed' if t5.get('error') else 'completed', label=t5.get('label'),
                       p_malicious=t5.get('p_malicious'),
                       layers_present=', '.join(str(x) for x in (t5.get('layers_present') or [])) or 'không có')
-        timeline.mark('layer5_completed', 'Đã tổng hợp bằng chứng các tầng', 'layer5', None,
-                      'failed' if t5.get('error') and (result.get('arbiter') or {}).get('error') else 'completed')
 
         # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
         # Khi công tắc tắt (mặc định), layer4_jobs không có lệnh nên submit trả None: không gửi gì đi.
@@ -513,6 +511,13 @@ def scan_apk():
                        'message': 'Đã xếp hàng phân tích động.' if layer4_task_id else LAYER4_STATES[layer4_state]}
         timeline.mark('layer4_' + layer4_state, layer4_info['message'], 'layer4', None,
                       'started' if layer4_task_id else 'skipped')
+        # Tầng 4 còn chạy nền thì kết luận mới là sơ bộ: trang quét đánh dấu xong khi có kết quả Tầng 4.
+        if t5.get('error') and (result.get('arbiter') or {}).get('error'):
+            timeline.mark('layer5_completed', 'Đã tổng hợp bằng chứng các tầng', 'layer5', None, 'failed')
+        elif layer4_task_id:
+            timeline.mark('layer5_preliminary', 'Đã có kết luận sơ bộ; chờ Tầng 4 để cập nhật', 'layer5', None, 'started')
+        else:
+            timeline.mark('layer5_completed', 'Đã tổng hợp bằng chứng các tầng', 'layer5', None, 'completed')
         _log(f"TẦNG 4: {layer4_info['message']}", level='INFO')
 
         task_id = None
@@ -521,8 +526,9 @@ def scan_apk():
             analysis_results[task_id] = {'status': 'queued', 'message': 'Đang xếp hàng đối chiếu MobSF.'}
             dynamic_task_queue.put({'task_id': task_id, 'filepath': filepath, 'filename': filename,
                                     'sha256': result.get('sha256')})
-        timeline.mark('report_completed', 'Báo cáo đã sẵn sàng', 'report', None,
-                      'skipped' if result.get('analysis_incomplete') else 'completed',
+        timeline.mark(*(('report_waiting', 'Phân tích tĩnh đã xong; chờ Tầng 4 rồi mới hiện báo cáo') if layer4_task_id
+                        else ('report_completed', 'Báo cáo đã sẵn sàng')), 'report', None,
+                      'started' if layer4_task_id else 'skipped' if result.get('analysis_incomplete') else 'completed',
                       analysis_seconds=result.get('analysis_seconds'),
                       analysis_status=result.get('analysis_status'))
         result['timeline'] = timeline.export()

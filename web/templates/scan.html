@@ -258,9 +258,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (type === 'csv') displayCsvResult(data);
             else {
-                if (timeline) flow.update(timeline, true);
+                if (livePoll) clearInterval(livePoll);
+                if (timeline) flow.update(timeline, !data.layer4_task_id);
                 await new Promise(resolve => setTimeout(resolve, 500));
-                displayApkResult(data);
+                await showApkWhenDone(data, flow);
             }
 
         } catch (err) {
@@ -350,6 +351,42 @@ document.addEventListener('DOMContentLoaded', function() {
         const controller = AnalysisJourney.attach(host, { name: report.filename || 'APK' });
         controller.complete(report);
         window._evidenceNetwork = controller;
+    }
+
+    // Tầng 4 chạy nền: giữ sơ đồ tiến trình, chỉ hiện báo cáo khi Tầng 4 đã kết thúc (mọi kết cục).
+    // Mất job hoặc mất kết nối quá lâu: vẫn hiện báo cáo, phần Tầng 4 tự ghi rõ lý do.
+    async function showApkWhenDone(envelope, flow) {
+        const result = envelope.ai_result || envelope, taskId = envelope.layer4_task_id;
+        if (taskId && !result.layer4_state && result.verdict_stage !== 'final') {
+            window._lastScanEnvelope = envelope;
+            rememberScan();   // tải lại trang giữa chừng thì chờ tiếp
+            if (!flow) {
+                document.getElementById('resultContainer').innerHTML =
+                    ProcessFlow.renderShell('liveFlow', 'Quá trình xử lý — đang chờ Tầng 4');
+                flow = ProcessFlow.mount(document.getElementById('liveFlow'));
+                flow.update(result.timeline || [], false);
+            }
+            const el = document.getElementById('liveFlow');
+            let last = null, failures = 0;
+            while (failures < 20) {
+                let state = null;
+                try {
+                    const response = await fetch('/api/status/' + encodeURIComponent(taskId), { cache: 'no-store' });
+                    if (response.status === 404) break;
+                    if (!response.ok) throw new Error('status');
+                    state = await response.json();
+                    failures = 0;
+                } catch { failures++; }
+                if (!el.isConnected) return;   // đã mở lượt quét khác
+                if (state && ['completed', 'no_data', 'error'].includes(state.status)) { result.layer4_state = state; break; }
+                if (state && state.status !== last) {
+                    last = state.status;
+                    flow.append([{ stage: 'layer4_' + last, message: state.message || '', t: null, node: 'layer4', state: 'started', data: {} }], false);
+                }
+                await new Promise(resolve => setTimeout(resolve, state ? 1500 : 3000));
+            }
+        }
+        displayApkResult(envelope);
     }
 
     function displayApkResult(data) {
@@ -713,7 +750,7 @@ document.addEventListener('DOMContentLoaded', function() {
         mountEvidenceViews(data);
         const resultFlowEl = document.getElementById('resultFlow');
         window._resultFlow = resultFlowEl
-            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4'] : [],
+            ? ProcessFlow.mount(resultFlowEl, { background: layer4TaskId ? ['layer4', 'layer5', 'report'] : [],
                 notes: layer4Info && layer4Info.state !== 'queued' ? { layer4: layer4Info.message } : {} })
             : null;
         if (window._resultFlow) window._resultFlow.update(timeline, true);
@@ -876,7 +913,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     window._resultFlow.append([{ stage: 'layer4_' + state.status, message: state.message || '',
                         t: null, node: 'layer4', state: map[state.status] || 'info', data: extra },
                         ...(finished ? [{ stage: 'layer5_updated', t: null, node: 'layer5', state: 'completed', data: {},
-                            message: 'Đã tổng hợp lại kết luận cuối từ bằng chứng hiện có.' }] : [])], true);
+                            message: 'Đã tổng hợp lại kết luận cuối từ bằng chứng hiện có.' },
+                        { stage: 'report_completed', t: null, node: 'report', data: {}, message: 'Báo cáo đã sẵn sàng',
+                            state: (window._lastScanData || {}).analysis_incomplete ? 'skipped' : 'completed' }] : [])], true);
                     if (finished) window._resultFlow.setBackground([]);
                 }
                 if (state.status === 'completed') {
@@ -1576,7 +1615,7 @@ window.exportToPDF = function() {
     if (new URLSearchParams(window.location.search).get('from_manager') !== '1') {
         try {
             const saved = JSON.parse(sessionStorage.getItem('androwall-last-apk') || 'null');
-            if (saved) displayApkResult(saved);
+            if (saved) showApkWhenDone(saved);
         } catch (e) { forgetScan(); }
     }
 
