@@ -466,6 +466,11 @@ def scan_apk():
             _log('Đã quét APK này trước đó với cùng model và luật: dùng lại kết quả phân tích tĩnh.')
             timeline.mark('cache_hit', 'Dùng lại kết quả phân tích tĩnh đã có (cùng SHA256, cùng model/luật)',
                           'receive', 'cache', 'completed')
+            # Đưa lại mốc kết thúc của các bước tĩnh, để sơ đồ không bỏ trống Tầng 1–3 khi dùng kết quả đã có.
+            for event in result.get('timeline') or []:
+                if (event.get('node') in ('preflight', 'layer1', 'layer2', 'layer3') and not event.get('step')
+                        and event.get('state') in ('completed', 'skipped')):
+                    timeline.add({**event, 'ts': None, 'message': 'Dùng lại kết quả lần quét trước. ' + event['message']})
             result['from_cache'] = True
             result['filename'] = filename
         else:

@@ -186,6 +186,29 @@ class WebProgressTests(unittest.TestCase):
         self.client = self.webapp.app.test_client()
         self.webapp.live_scans.clear()
 
+    def test_cached_scan_still_marks_static_steps(self):
+        from web.scan_cache import ScanCache
+        nodes = ('preflight', 'layer1', 'layer2', 'layer3')
+        old = progress.Timeline()
+        for node in nodes:
+            old.mark(node + '_started', 'bắt đầu', node, None, 'started')
+            old.mark(node + '_x', 'bước con', node, 'model', 'completed')
+            old.mark(node + '_completed', 'xong', node, None, 'skipped' if node == 'layer2' else 'completed', n=1)
+        layer = {'finding_count': 0, 'status': 'completed'}
+        cache = ScanCache(max_items=1)
+        cache.get = lambda sha: {'success': True, 'timeline': old.export(), 'deep': {'layer2': layer, 'layer3': layer}}
+        with patch.object(self.webapp, 'scan_cache', cache), \
+             patch.object(self.webapp, 'attach_tang5', return_value=T5), \
+             patch.object(self.webapp, 'analyze_apk_pipeline') as pipeline, \
+             patch.object(self.webapp.layer4_jobs, 'submit', return_value=None):
+            r = self.client.post('/scan/apk', data={'file': (io.BytesIO(b'PK'), 'a.apk')})
+        pipeline.assert_not_called()
+        self.assertEqual(r.status_code, 200, r.get_json())
+        events = [e for e in r.get_json()['ai_result']['timeline'] if e['node'] in nodes]
+        self.assertEqual([(e['node'], e['state']) for e in events],
+                         [(n, 'skipped' if n == 'layer2' else 'completed') for n in nodes])
+        self.assertTrue(all('lần quét trước' in e['message'] and e['data'] == {'n': 1} for e in events))
+
     def test_file_manager_cannot_reach_layer4_jobs(self):
         store = os.path.join(self.temp.name, 'layer4_jobs')
         for d in ('layer4_jobs', 'apk', 'csv', 'other'):
