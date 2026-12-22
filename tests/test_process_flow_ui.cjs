@@ -98,7 +98,8 @@ assert.equal(s.nodes.layer4.state, 'completed');
 const tail = [ev('layer4', 'started'), ev('layer5', 'started', { step: 'family' }), ev('report', 'started')];
 const states = (events, done, bg) => { const n = PF.summarize(events, done, bg).nodes; return [n.layer4.state, n.layer5.state, n.report.state]; };
 assert.deepEqual(states(tail, false), ['active', 'waiting', 'waiting']);
-assert.deepEqual(states(tail.slice(1), false), ['waiting', 'active', 'waiting']);
+assert.deepEqual(states(tail.slice(1), false), ['waiting', 'waiting', 'waiting']);   // Tang 4 chua co moc: khong nhay truoc
+assert.deepEqual(states([...tail.slice(1), ev('layer4', 'skipped')], false), ['skipped', 'active', 'waiting']);
 assert.deepEqual(states([...tail, ev('layer5', 'completed'), ev('report', 'completed')], true, ['layer4']), ['active', 'completed', 'completed']);
 assert.deepEqual(states(tail, true), ['stopped', 'stopped', 'stopped']);
 assert.deepEqual(states(tail, true, ['layer4', 'layer5', 'report']), ['active', 'waiting', 'waiting']);

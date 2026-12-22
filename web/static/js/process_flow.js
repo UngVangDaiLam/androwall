@@ -161,7 +161,9 @@
             n.duration = timed ? n.steps.reduce((sum, s) => sum + s.duration, 0) : n.span;
         });
         // Ba bước cuối chạy nối tiếp nhưng mốc bắt đầu đến chồng nhau: chỉ bước đầu tiên là "đang chạy".
-        ['layer4', 'layer5', 'report'].filter(k => nodes[k].state === 'active').slice(1)
+        // Worker tổng hợp sơ bộ trước khi Tầng 4 có mốc: giữ hai bước sau ở "chờ" để sơ đồ không nhảy tới rồi lùi lại.
+        const beforeLayer4 = !done && nodes.layer4.state === 'waiting';
+        ['layer4', 'layer5', 'report'].filter(k => nodes[k].state === 'active').slice(beforeLayer4 ? 0 : 1)
             .forEach(k => { nodes[k].state = 'waiting'; });
         let active = null;
         NODES.forEach(def => { if (nodes[def.key].state === 'active') active = def.key; });
