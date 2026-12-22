@@ -29,7 +29,7 @@ const arbiter = {
 };
 const data = {arbiter};
 const out = context.renderArbiterSummary(data);
-assert.ok(out.includes('Tầng 5 — Xác nhận chéo theo họ bằng chứng'));
+assert.ok(out.includes('Tổng hợp kết quả — Xác nhận chéo theo họ bằng chứng'));
 assert.ok(out.includes('NGUY HIỂM'));
 assert.ok(out.includes('2/3 HỌ BẰNG CHỨNG'));
 assert.ok(out.includes('Vắng mặt'));

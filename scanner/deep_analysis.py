@@ -510,7 +510,7 @@ def analyze_deep(apk_path):
     cert, f_cert = _analyze_certificate(a)
     manifest, f_man = _analyze_manifest(a)
     bytecode, f_code = _analyze_bytecode(dx, d, bool(manifest["sensitive_services"]) and any("accessib" in s.lower() for s in manifest["sensitive_services"]))
-    _progress("deep_reference", "Xong phần điểm luật tham khảo (không dùng cho Tầng 5)",
+    _progress("deep_reference", "Xong phần điểm luật tham khảo (không dùng cho tổng hợp kết quả)",
               "layer2", "reference", "completed",
               findings=len(f_cert) + len(f_man) + len(f_code))
     _progress("deep_obfuscation", "Đang đo dấu hiệu che giấu mã", "layer2", "obfuscation", "started")

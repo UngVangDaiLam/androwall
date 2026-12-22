@@ -359,7 +359,7 @@ class Layer4Jobs:
             try:
                 state.update(on_complete(state) or {})
             except Exception as exc:
-                state["rearbitrate_error"] = "Không tính lại được Tầng 5 (%s)." % type(exc).__name__
+                state["rearbitrate_error"] = "Không tổng hợp lại được kết quả (%s)." % type(exc).__name__
         state.update(job_id=task_id, revision=2, verdict_stage="final")
         self.publish(task_id, state, store)
 

@@ -170,7 +170,7 @@ def _analyze_in_worker(path, filename):
     result["verdict"] = verdict
     # Tang 5 (phuong phap chinh cua de cuong): xac nhan cheo theo ho bang chung A/B/C.
     # CHI THEM khoi 'arbiter'; khong doi 'verdict' (combine_verdict) va khong dung no lam dau vao.
-    _emit_worker_progress("arbiter_started", "Tầng 5 đang gom bằng chứng theo họ A/B/C",
+    _emit_worker_progress("arbiter_started", "Đang gom bằng chứng theo họ A/B/C",
                           "layer5", "family", "started")
     try:
         from scanner.family_arbiter import arbitrate, build_context
@@ -183,13 +183,13 @@ def _analyze_in_worker(path, filename):
             arbiter.update(level="unknown", verdict="CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm")
         arbiter["analysis_incomplete"] = bool(incomplete)   # add_family_c ap lai khi Tang 4 xong
         result["arbiter"] = arbiter
-        _emit_worker_progress("arbiter_completed", "Tầng 5: xác nhận chéo theo họ bằng chứng",
+        _emit_worker_progress("arbiter_completed", "Tổng hợp: xác nhận chéo theo họ bằng chứng",
                               "layer5", "family", "completed", level=arbiter.get("level"),
                               families_over=", ".join(arbiter.get("families_over") or []) or "không có",
                               families_absent=", ".join(arbiter.get("families_absent") or []) or "không có")
     except Exception as exc:
         result["arbiter"] = {"error": f"Không tính được trọng tài theo họ ({type(exc).__name__})."}
-        _emit_worker_progress("arbiter_failed", "Tầng 5: không tính được trọng tài theo họ",
+        _emit_worker_progress("arbiter_failed", "Tổng hợp: không tính được trọng tài theo họ",
                               "layer5", "family", "failed", error_type=type(exc).__name__)
     result["apk_executed"] = False
     _emit_worker_progress("report_started", "Đang tổng hợp kết quả và bằng chứng",

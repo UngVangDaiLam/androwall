@@ -385,7 +385,7 @@ def attach_tang5(result):
         result['tang5'] = {k: None for k in TANG5_KEYS}
         result['tang5'].update(label=T5_UNKNOWN, risk_level=T5_UNKNOWN, layers_present=[],
                                evidence_by_layer={}, layer_errors=[], era_biased=False,
-                               error=f"Không tính được kết luận Tầng 5 ({type(e).__name__}).")
+                               error=f"Không tổng hợp được kết quả các tầng ({type(e).__name__}).")
     return result['tang5']
  
 # ============ ROUTES ============
@@ -491,15 +491,15 @@ def scan_apk():
 
         # Tầng 5 — bỏ phiếu có trọng số trên kết quả L1/L3 do worker trả về (không chạy lại phân tích)
         t5 = attach_tang5(result)
-        _log(f"TẦNG 5: {t5['label']} — P(độc) {t5['p_malicious']} — tầng có mặt {t5['layers_present']}"
+        _log(f"TỔNG HỢP: {t5['label']} — P(độc) {t5['p_malicious']} — tầng có mặt {t5['layers_present']}"
              + (f" — {t5['reason']}" if t5.get('reason') else ''),
              level='ERROR' if t5.get('error') else 'SUCCESS')
 
-        timeline.mark('tang5_vote', 'Tầng 5: bỏ phiếu có trọng số (đối chứng)', 'layer5', 'vote',
+        timeline.mark('tang5_vote', 'Tổng hợp: bỏ phiếu có trọng số (đối chứng)', 'layer5', 'vote',
                       'failed' if t5.get('error') else 'completed', label=t5.get('label'),
                       p_malicious=t5.get('p_malicious'),
                       layers_present=', '.join(str(x) for x in (t5.get('layers_present') or [])) or 'không có')
-        timeline.mark('layer5_completed', 'Tầng 5 đã tổng hợp bằng chứng', 'layer5', None,
+        timeline.mark('layer5_completed', 'Đã tổng hợp bằng chứng các tầng', 'layer5', None,
                       'failed' if t5.get('error') and (result.get('arbiter') or {}).get('error') else 'completed')
 
         # Tầng 4 nhận chính APK đã lưu ở đầu lượt quét (SHA256 tính lại từ file trên đĩa).
