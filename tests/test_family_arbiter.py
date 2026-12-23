@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scanner import family_arbiter as fa  # noqa: E402
@@ -112,12 +113,33 @@ class BSupportOnlyTests(unittest.TestCase):
         r = arbitrate(l1(95), fb(None, observed=0.6), b_support_only=True)
         self.assertNotEqual(r["level"], "safe")
 
+    def test_benign_duoi_1_phan_tram_khong_bi_doc_nham_thang(self):
+        self.assertAlmostEqual(fa.score_a_from_probs({"Benign": 0.8, "SMS": 99.2}), 0.992)
+        self.assertAlmostEqual(fa.score_a_from_probs({"Benign": 0.8, "SMS": 0.2}), 0.2)
+        self.assertAlmostEqual(fa.score_a_from_probs({"Benign": 80.0, "SMS": 20.0}), 0.2)
+
+    def test_nguy_hiem_phai_co_ho_a(self):
+        th = {"A": (0.3, 0.9), "B": (0.2, 0.4), "C": (0.25, 0.25)}
+        c = {"available": True, "score": 0.65}
+        with patch.object(fa, "load_thresholds", return_value=(th, True, {"danger_requires_a": True})):
+            r = fa.arbitrate(l1(95), fb(0.64), c)                       # A thap, B + C vuot
+            self.assertEqual((r["level"], r["families_over"]), ("warning", ["B", "C"]))
+            self.assertIn("Họ A dưới ngưỡng", " ".join(r["reasons"]))
+            self.assertEqual(fa.arbitrate(l1(1), fb(0.0), c)["level"], "danger")      # A + C
+            self.assertEqual(fa.arbitrate(l1(1), fb(0.64))["level"], "danger")        # A + B
+            self.assertEqual(fa.arbitrate(None, fb(0.64), c)["level"], "danger")      # A vang mat: khong ha
+            late = fa.add_family_c(fa.arbitrate(l1(95), fb(0.64)), c)                 # web: C den sau
+            self.assertEqual(late["level"], "warning")
+        with patch.object(fa, "load_thresholds", return_value=(th, True, {})):     # khong bat: luat cu
+            self.assertEqual(fa.arbitrate(l1(95), fb(0.64), c)["level"], "danger")
+
     def test_doc_tu_file_nguong(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "th.json")
             with open(p, "w", encoding="utf-8") as f:
                 json.dump({"calibrated": True, "thresholds": {}, "b_support_only": True}, f)
             self.assertTrue(fa.load_thresholds(p)[2]["b_support_only"])
+            self.assertFalse(fa.load_thresholds(p)[2]["danger_requires_a"])
 
 
 class ContextTests(unittest.TestCase):
