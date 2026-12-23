@@ -51,6 +51,10 @@ Launch, hook milestones, sources (v0.6):
                        up to L4_LAUNCH_WAIT_S seconds (default 15, max 20) on pid AND logcat.
                        NO_LAUNCHER only when the query worked; LAUNCH_TIMEOUT only when both
                        sources still answered at the end, else OBSERVATION_UNKNOWN.
+                       Android shows a permission review screen BEFORE it starts an app with
+                       target SDK <= 22 installed without -g: "Continue" is tapped once, as a
+                       user would, and the watch restarts (launch.permission_review).
+                       PERMISSION_REVIEW = still on that screen; not a sign of evasion.
                        execution = confirmed only with launch.evidence (an Activity callback, a
                        drawn window, an API event, a socket, a dropped file, or app code in the
                        crash trace). Sockets count only for a uid no other package shares (else
@@ -145,6 +149,8 @@ LAUNCH_WAIT_S, LAUNCH_WAIT_MAX_S = 15, 20
 LAUNCH_POLL_S = 1
 SETTLE_S = 5                         # after the start: gone within this time = ended early
 LAUNCH_TAGS = ('ActivityManager:I', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F')
+REVIEW_RE = re.compile(r'mCurrentFocus=Window\{\S+ u\d+ (com\.(?:google\.)?android\.permissioncontroller)/'
+                       r'[\w.]+\.ReviewPermissionsActivity\}')
 REJECTED_RE = re.compile(r'No activities found to run|SecurityException|Permission Denial')
 EXECUTED = ('STARTED', 'PROCESS_EXITED', 'CRASHED_JAVA', 'CRASHED_NATIVE')
 # Proof that the app itself ran. The callback lines are written by the app process (its pid).
@@ -837,11 +843,34 @@ def ended_state(crash):
     return 'CRASHED_NATIVE' if crash.startswith('Fatal signal') else 'CRASHED_JAVA'
 
 
-def watch_launch(pkg, uid, wait_s, since, rejected=False):
+def review_package():
+    """Permission controller package when its review screen has the focus, else None."""
+    m = REVIEW_RE.search(adb('shell', 'dumpsys window', timeout=10)[1])
+    return m.group(1) if m else None
+
+
+def accept_review(dev, owner):
+    """Tap "Continue" on the review screen; None when tapped, else why not. The screen does not
+    name the app, but only our launch request can open it: the device was just rolled back."""
+    from sandbox.ui_tree import parse
+    try:
+        found = [e for e in parse(dev.dump_ui())['elements'] if e['safe_click'] and e['pkg'] == owner
+                 and e['id'] == owner + ':id/continue_button']
+        if len(found) != 1:
+            return '%d Continue buttons found' % len(found)
+        dev.tap(found[0]['x'], found[0]['y'])
+    except Exception as exc:              # the next poll tries again
+        return type(exc).__name__
+    return None
+
+
+def watch_launch(pkg, uid, wait_s, since, rejected=False, dev=None):
     """Follow pid and logcat until the app process is confirmed, at most wait_s seconds
-    (monotonic clock), then SETTLE_S more to catch an app that dies right away."""
-    t0 = time.monotonic()
-    res = {'state': None, 'reason': None, 'started_s': None, 'waited_s': None, 'pids': [], 'crash': None}
+    (monotonic clock), then SETTLE_S more to catch an app that dies right away. Accepting the
+    permission review screen restarts wait_s, once."""
+    t0, limit = time.monotonic(), wait_s
+    res = {'state': None, 'reason': None, 'started_s': None, 'waited_s': None, 'pids': [], 'crash': None,
+           'permission_review': None}
 
     def elapsed():
         return round(time.monotonic() - t0, 1)
@@ -861,10 +890,20 @@ def watch_launch(pkg, uid, wait_s, since, rejected=False):
         if rejected and pids is not None:
             res.update(state='LAUNCH_REJECTED', reason='the system refused the launch request')
             break
-        if t >= wait_s:
+        owner, review = review_package() if dev else None, res['permission_review']
+        if owner and review is None:
+            review = res['permission_review'] = {'seen_s': t, 'tapped_s': None, 'error': None}
+        if owner and review['tapped_s'] is None:
+            review['error'] = accept_review(dev, owner)
+            if review['error'] is None:
+                review['tapped_s'] = elapsed()
+                limit = review['tapped_s'] + wait_s
+        if t >= limit:
             lost = [n for n, v in (('pid query', pids), ('logcat', text)) if v is None]
             if lost:
                 res.update(state='OBSERVATION_UNKNOWN', reason='no answer from: ' + ', '.join(lost))
+            elif owner:
+                res.update(state='PERMISSION_REVIEW', reason='still on the Android permission review screen')
             else:
                 res.update(state='LAUNCH_TIMEOUT', reason='no process of the app within %d s' % wait_s)
             break
@@ -1463,7 +1502,10 @@ def main(argv=None):
             launch['request'].update(rc=rc, out=redact(out[-300:]))
             observer.start()
             rejected = bool(REJECTED_RE.search(out)) and '// CRASH' not in out
-            launch.update(watch_launch(pkg, uid, launch['wait_s'], report['device_start_s'], rejected))
+            launch.update(watch_launch(pkg, uid, launch['wait_s'], report['device_start_s'], rejected, dev))
+            if (launch['permission_review'] or {}).get('tapped_s') is not None:
+                report['limitations'].append('Continue tapped on the permission review screen: the permissions '
+                                             'switched on there were granted before the app started')
         launched = launch['state'] == 'STARTED'
         if not launched:
             if fr is not None:
@@ -1508,7 +1550,9 @@ def main(argv=None):
                                    fr.returncode if fr else None,
                                    (launch['request'] or {}).get('device_s'), driver_s)
     # no launch request = Frida was never in play
-    report['anti_analysis'] = anti_analysis(frida_on and launch['request'] is not None, launched, raw_text, logcat_text,
+    # a permission review screen explains by itself why the app did not start
+    report['anti_analysis'] = anti_analysis(frida_on and launch['request'] is not None,
+                                            launched or launch['state'] == 'PERMISSION_REVIEW', raw_text, logcat_text,
                                             report['observed'], max(driver_s, float(a.duration)), pkg)
 
     # Uninstalling deletes /data/data/<pkg>: AFTER snapshot + collect first, always.

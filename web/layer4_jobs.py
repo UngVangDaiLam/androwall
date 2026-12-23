@@ -110,6 +110,7 @@ LAUNCH_WARNINGS = {
     "NO_LAUNCHER": "Chưa chạy thử ứng dụng vì không tìm thấy điểm mở từ giao diện.",
     "LAUNCH_REJECTED": "Chưa xác nhận được ứng dụng đã chạy: Android từ chối yêu cầu mở ứng dụng.",
     "LAUNCH_TIMEOUT": "Chưa xác nhận được ứng dụng đã chạy trong thời gian quan sát.",
+    "PERMISSION_REVIEW": "Chưa chạy được ứng dụng: Android dừng ở màn hình duyệt quyền trước khi mở ứng dụng đời cũ.",
     "OBSERVATION_UNKNOWN": "Mất khả năng quan sát thiết bị, chưa xác nhận được ứng dụng đã chạy.",
 }
 EXECUTION_WARNING = ("Đã thấy tiến trình của ứng dụng nhưng chưa đủ bằng chứng mã ứng dụng đã thực thi, "

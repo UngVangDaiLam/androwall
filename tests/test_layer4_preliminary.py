@@ -161,6 +161,7 @@ class DynamicStateTests(Base):
         cases = [("NO_LAUNCHER", "not_launched", "skipped", "not_attempted", "không tìm thấy điểm mở"),
                  ("LAUNCH_TIMEOUT", "not_launched", "no_data", "unconfirmed", "trong thời gian quan sát"),
                  ("LAUNCH_REJECTED", "not_launched", "no_data", "unconfirmed", "từ chối"),
+                 ("PERMISSION_REVIEW", "not_launched", "no_data", "unconfirmed", "duyệt quyền"),
                  ("OBSERVATION_UNKNOWN", "not_launched", "no_data", "unconfirmed", "Mất khả năng quan sát")]
         for state, status, dyn, execution, text in cases:
             st = self.drive(self.report(status=status, dynamic_available=0, hooks_ready=False,

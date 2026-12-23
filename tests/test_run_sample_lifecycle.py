@@ -32,6 +32,78 @@ class Base(unittest.TestCase):
         return self.base.run_main(w, *args, **kw)[0]
 
 
+class ReviewWorld(World):
+    """Android hien man hinh duyet quyen truoc khi tao tien trinh cua app target SDK <= 22."""
+    PC = "com.android.permissioncontroller"
+
+    def __init__(self, button="continue_button", works=True, dump_fails=0):
+        super().__init__(launched=False)
+        self.button, self.works, self.dump_fails, self.open = button, works, dump_fails, True
+
+    def sh(self, cmd, timeout=60):
+        if cmd[3:] == ["shell", "dumpsys window"]:
+            window = "%s/%s.permission.ui.ReviewPermissionsActivity" % (self.PC, self.PC) \
+                if self.open and self.requested is not None else "com.android.launcher3/.Launcher"
+            return 0, "  mCurrentFocus=Window{81ce508 u0 %s}\n" % window
+        return super().sh(cmd, timeout)
+
+    def driver(self):
+        world, dev = self, super().driver()
+        dump, tap = dev.dump_ui, dev.tap
+
+        def dump_ui():
+            if world.launched or not world.open:
+                return dump()
+            if world.dump_fails:
+                world.dump_fails -= 1
+                raise OSError("adb loi")
+            row = '<node text="%s" resource-id="%s:id/%s" class="android.widget.Button" package="%s" ' \
+                  'clickable="true" enabled="true" bounds="[%d,0][%d,100]"/>'
+            return "<?xml version='1.0'?><hierarchy>%s%s</hierarchy>" % (
+                row % ("Cancel", world.PC, "cancel_button", world.PC, 0, 100),
+                row % ("Continue", world.PC, world.button, world.PC, 200, 300))
+
+        def do_tap(x, y):
+            tap(x, y)
+            if world.open and world.works and (x, y) == (250, 50):
+                world.open, world.launched = False, True
+        dev.dump_ui, dev.tap = dump_ui, do_tap
+        return dev
+
+
+class PermissionReviewTests(Base):
+    def taps(self, w):
+        return [e for e in w.log if e == ("tap", 250, 50)]
+
+    def test_continue_is_tapped_once_and_the_app_runs(self):
+        w = ReviewWorld(dump_fails=1)                 # lan doc man hinh dau loi: thu lai
+        rep = self.go(w, "--driver", "scripted")
+        self.assertEqual((rep["status"], rep["launch"]["state"]), ("completed", "STARTED"))
+        self.assertEqual(len(self.taps(w)), 1)
+        self.assertIsNotNone(rep["launch"]["permission_review"]["tapped_s"])
+        self.assertTrue(any("permission review" in x for x in rep["limitations"]))
+        install = next(e for e in w.log if e[:2] == ("adb", "install"))
+        self.assertNotIn("-g", install)
+
+    def test_stuck_review_is_not_called_evasion(self):
+        for kw, taps in (({"works": False}, 1), ({"button": "other"}, 0), ({"dump_fails": 99}, 0)):
+            w = ReviewWorld(**kw)
+            rep = self.go(w, "--driver", "scripted")
+            self.assertEqual((rep["status"], rep["launch"]["state"]), ("not_launched", "PERMISSION_REVIEW"), kw)
+            self.assertEqual(len(self.taps(w)), taps, kw)
+            self.assertFalse(rep["anti_analysis"]["suspected"], kw)
+            self.assertLess(rep["launch"]["waited_s"], 45)
+
+    def test_other_windows_are_never_tapped(self):
+        w = ReviewWorld()
+        w.PC = "com.evil.permissioncontroller"
+        rep = self.go(w, "--driver", "scripted")
+        self.assertEqual(rep["launch"]["state"], "LAUNCH_TIMEOUT")
+        self.assertIsNone(rep["launch"]["permission_review"])
+        self.assertEqual(self.taps(w), [])
+        self.assertTrue(rep["anti_analysis"]["suspected"])
+
+
 class LaunchTests(Base):
     def test_start_at_second_8_is_started(self):
         w = World()
