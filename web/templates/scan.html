@@ -410,10 +410,8 @@ document.addEventListener('DOMContentLoaded', function() {
         window._lastScanData = data; // Lưu để exportToPDF dùng
         window._lastScanEnvelope = envelope;
         rememberScan();
-        const isDanger = data.risk_level === 'Rất cao' || data.risk_level === 'Cao';
         const incomplete = !!data.analysis_incomplete;
         const hasProbs = !!data.all_probabilities && Object.keys(data.all_probabilities).length > 0;
-        const colorClass = incomplete ? '#facc15' : (isDanger ? 'var(--neon-red)' : 'var(--neon-cyan)');
         // Không có nhãn/xác suất (APK không phân tích được) -> hiện "—" thay vì "null%"
         const confText = (data.confidence != null && !isNaN(data.confidence)) ? `${data.confidence}%` : '—';
         const flagBadge = v => (v == null)
@@ -446,7 +444,7 @@ document.addEventListener('DOMContentLoaded', function() {
             dangerousHtml = '<div class="callout callout--safe"><i class="fas fa-circle-check me-1"></i> Không phát hiện quyền truy cập nguy hiểm.</div>';
         }
 
-        const tone = incomplete ? 'caution' : (isDanger ? 'danger' : 'safe');
+        const tone = incomplete ? 'caution' : riskTone(data.risk_level);
         const fact = (label, value, cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${value}</dd></div>`;
         // Ba lop co xac suat cao nhat (Tang 1): giup doc trang thai "chua xac dinh loai"
         const top3Html = hasProbs ? Object.entries(data.all_probabilities)
@@ -475,7 +473,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="verdict-name" id="verdict-name">${escapeHtml(resultName(data))}</div>
                     <dl class="verdict-meter mb-0">
                         <div><dt>Độ tin cậy</dt><dd>${confText}</dd></div>
-                        <div><dt>Mức rủi ro</dt><dd class="risk">${data.risk_level || 'N/A'}</dd></div>
+                        <div><dt>Mức rủi ro của nhóm</dt><dd class="risk">${data.risk_level || 'N/A'}</dd></div>
                     </dl>
                 </div>
                 <dl class="facts">
@@ -1067,6 +1065,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // ---- Độ phủ bằng chứng động (tách khỏi mức nguy cơ), dùng chung cho web và PDF ----
     const DYNAMIC_NONE = { status: 'skipped', execution: 'not_attempted', coverage: 'none', reason: 'NOT_RUN',
         warning: 'Lượt quét này không chạy Tầng 4.' };
+    // Chỉ "Thấp" mới xanh; mức trung bình hoặc không xác định phải là màu cảnh báo.
+    function riskTone(level) {
+        return level === 'Rất cao' || level === 'Cao' ? 'danger' : level === 'Thấp' ? 'safe' : 'caution';
+    }
     const isBenign = d => String(d.class) === '1' || d.class_name === 'Benign';
 
     // Chỉ nói "an toàn" khi app đã chạy thật, thu đủ nguồn và không họ bằng chứng nào vượt ngưỡng.
@@ -1415,8 +1417,7 @@ window.exportToPDF = function() {
     const btn = document.querySelector('button[onclick="exportToPDF()"]');
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Đang xuất PDF...'; }
 
-    const isDanger   = d.risk_level === 'Rất cao' || d.risk_level === 'Cao';
-    const riskColor  = isDanger ? '#dc2626' : '#16a34a';
+    const riskColor  = { danger: '#dc2626', caution: '#b45309', safe: '#16a34a' }[riskTone(d.risk_level)];
     const recs = {
         '1':getRecommendation('1', d),
         '2':'Ứng dụng chứa quảng cáo độc hại. Cân nhắc gỡ cài đặt.',
@@ -1475,7 +1476,7 @@ window.exportToPDF = function() {
           <div style="font-size:32px;font-weight:bold;color:#0f172a;">${d.confidence != null ? esc(String(d.confidence)) + '%' : '—'}</div>
         </div>
         <div style="flex:1;text-align:center;border-left:1px solid #e2e8f0;padding-left:12px;">
-          <div style="color:#64748b;font-size:10px;text-transform:uppercase;">Mức rủi ro</div>
+          <div style="color:#64748b;font-size:10px;text-transform:uppercase;">Mức rủi ro của nhóm</div>
           <div style="display:inline-block;margin-top:6px;padding:4px 14px;border-radius:20px;font-weight:bold;font-size:15px;color:${riskColor};border:2px solid ${riskColor};">${esc(d.risk_level||'N/A')}</div>
         </div>
       </div>

@@ -106,6 +106,18 @@ class BSupportOnlyTests(unittest.TestCase):
         self.assertTrue(r["b_support_only"])
         self.assertIn("xác nhận chéo", " ".join(r["reasons"]))
 
+    def test_an_toan_chi_ho_b_vuot_khong_noi_khong_ho_nao_vuot(self):
+        meta = {"b_support_only": True}
+        for c, verdict in ((dict(available=True, score=0.03), fa.SAFE_B_ALONE),
+                           (dict(available=True, score=0.03, partial=True), fa.SAFE_PARTIAL_RUN),
+                           (None, fa.SAFE_WITHOUT_RUN)):
+            with patch.object(fa, "load_thresholds", return_value=(dict(fa.DEFAULT_THRESHOLDS), True, meta)):
+                r = fa.arbitrate(l1(95), fb(0.64), c)
+            self.assertEqual((r["level"], r["families_over"], r["verdict"]), ("safe", ["B"], verdict))
+        with patch.object(fa, "load_thresholds", return_value=(dict(fa.DEFAULT_THRESHOLDS), True, meta)):
+            r = fa.arbitrate(l1(95), fb(0.01), dict(available=True, score=0.03))
+        self.assertEqual(r["verdict"], fa.VERDICT_TEXT["safe"])
+
     def test_b_van_xac_nhan_cheo_voi_a(self):
         self.assertEqual(arbitrate(l1(10), fb(0.64), b_support_only=True)["level"], "danger")
 

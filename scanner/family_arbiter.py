@@ -51,6 +51,8 @@ VERDICT_TEXT = {
     "safe": "AN TOÀN — không họ bằng chứng nào vượt ngưỡng",
     "unknown": "CHƯA ĐỦ BẰNG CHỨNG — cần kiểm tra thêm",
 }
+# Ho B vuot nguong mot minh (b_support_only): van an toan, nhung khong duoc noi "khong ho nao vuot nguong".
+SAFE_B_ALONE = "AN TOÀN — chỉ họ B vượt ngưỡng, chưa đủ để cảnh báo"
 WITHOUT_A_VERDICT = "ĐÁNG NGỜ — có hành vi đáng chú ý nhưng mô hình Tầng 1 không xác nhận"
 WITHOUT_A_ACTION = "Kiểm tra thủ công trước khi kết luận; hạn chế cấp quyền nhạy cảm."
 # 'safe' ma ho C vang mat/mot phan: khong bao an toan khi chua xac nhan thuc thi day du.
@@ -333,6 +335,8 @@ def _conclude(fams, tampered, delta, ctx_items, calibrated, th_meta, context_app
     verdict, action = VERDICT_TEXT[level], ACTION_TEXT[level]
     if without_a:
         verdict, action = WITHOUT_A_VERDICT, WITHOUT_A_ACTION
+    if level == "safe" and b_alone:
+        verdict = SAFE_B_ALONE
     if level == "safe" and (not by_key["C"]["available"] or by_key["C"]["partial"]):
         verdict = SAFE_PARTIAL_RUN if by_key["C"]["available"] else SAFE_WITHOUT_RUN
         action = SAFE_UNCONFIRMED_ACTION

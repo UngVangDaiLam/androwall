@@ -77,6 +77,15 @@ const benign = over => ({class: '1', name: 'Benign (An toàn)', arbiter: arb(C(f
     // Tang 1 sach nhung ho khac vuot nguong: khong khang dinh an toan
     assert.ok(!c.getRecommendation('1', {...d, arbiter: arb(C(true), 'warning')}).includes('Ứng dụng an toàn'));
 }
+// Mau the theo muc rui ro cua nhom: chi "Thap" moi xanh (Adware "Trung binh" tung bi to xanh)
+{
+    const {c} = page();
+    const tones = {'Rất cao': 'danger', 'Cao': 'danger', 'Trung bình': 'caution', 'Không xác định': 'caution', 'Thấp': 'safe'};
+    for (const [level, tone] of Object.entries(tones)) assert.equal(c.riskTone(level), tone, level);
+    assert.equal(c.riskTone(undefined), 'caution');
+    assert.ok(script.includes("incomplete ? 'caution' : riskTone(data.risk_level)"), 'the ket qua phai dung riskTone');
+    assert.ok(script.includes('[riskTone(d.risk_level)]'), 'PDF phai dung riskTone');
+}
 // Ho C chi co mot phan: khong in AN TOAN
 assert.ok(!page().c.renderArbiterSummary(benign({arbiter: arb(C(true, true))})).includes('AN TOÀN'));
 // Du lieu cu (khong co truong moi) va ky tu HTML la
@@ -118,8 +127,8 @@ assert.ok(!page().c.renderArbiterSummary(benign({arbiter: arb(C(true, true))})).
 {
     const src = cut('window.exportToPDF = function', '    function getRecommendation');
     let html = '', opt = null;
-    const c = vm.createContext({window: {_lastScanData: benign()}, alert: m => { throw new Error(m); }, Date,
-        resultName: d => d.name, getRecommendation: () => 'KN', pdfVerdictSection: () => '[KET LUAN]',
+    const c = vm.createContext({window: {_lastScanData: benign({risk_level: 'Trung bình'})}, alert: m => { throw new Error(m); }, Date,
+        resultName: d => d.name, riskTone: page().c.riskTone, getRecommendation: () => 'KN', pdfVerdictSection: () => '[KET LUAN]',
         document: {querySelector: () => null,
             getElementById: () => ({width: 240, height: 218, toDataURL: () => 'data:image/png;base64,AA'}),
             createElement: () => ({style: {}, set innerHTML(v) { html = v; }})},
@@ -130,6 +139,7 @@ assert.ok(!page().c.renderArbiterSummary(benign({arbiter: arb(C(true, true))})).
     assert.ok(size, 'anh bieu do khong co kich thuoc');
     assert.ok(Math.abs(size[2] - 140) < 0.01 && size[1] <= 300);
     assert.ok(html.includes('[KET LUAN]'));
+    assert.ok(/color:#b45309;[^>]*>Trung bình</.test(html), 'PDF: Trung binh phai mau cam');
     assert.ok(opt.pagebreak.mode.includes('avoid-all'));
 }
 console.log('PASS: canh bao thieu bang chung Tang 4 (web, PDF) va thu tu phien ban');
