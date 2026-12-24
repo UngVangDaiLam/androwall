@@ -10,8 +10,8 @@
       0.3646
     ],
     "C": [
-      0.2501,
-      0.2501
+      0.39,
+      0.39
     ]
   },
   "meta": {
@@ -19,9 +19,9 @@
     "target_fpr_weak": 0.05,
     "target_fpr_strong": 0.01,
     "n_samples": 3531,
-    "n_benign": "A: 1491, B: 100, C: 23",
+    "n_benign": "A: 1491, B: 100, C: 38",
     "n_malicious": 2333,
-    "benign_source": "A: F-Droid + Google Play (OOF model play_20261220b); B: 100 app sach (bang 302 mau 9 nhom); C: 23 app sach chay Tang 4",
+    "benign_source": "A: F-Droid + Google Play (OOF model play_20261220b); B: 100 app sach (bang 302 mau 9 nhom); C: 38 app Google Play sach chay Tang 4 (hybrid + Frida)",
     "families": {
       "A": {
         "weak": 0.3159,
@@ -67,32 +67,27 @@
         ]
       },
       "C": {
-        "weak": 0.2501,
-        "strong": 0.2501,
-        "n_benign": 23,
-        "n_malicious": 0,
-        "ci95_weak": [
-          0.2305,
-          0.25000000000000006
-        ],
-        "ci95_strong": [
-          0.23050000000000004,
-          0.25000000000000006
-        ],
-        "fpr_weak": 0.0,
-        "fpr_strong": 0.0,
-        "detect_weak_in_sample": null,
-        "detect_strong_in_sample": null,
+        "weak": 0.39,
+        "strong": 0.39,
+        "n_benign": 38,
+        "n_malicious": 30,
+        "ci95_weak": null,
+        "ci95_strong": null,
+        "fpr_weak": 0.132,
+        "fpr_strong": 0.132,
+        "detect_weak_in_sample": 0.5,
+        "detect_strong_in_sample": 0.5,
         "notes": [
-          "so mau sach (23) qua it cho muc 1.0%: nguong manh = ngay tren diem sach cao nhat",
-          "23 app sach chay Tang 4 (monkey + Frida), CHUA co mau doc; yeu = manh vi diem sach toi da 0,25"
+          "24/12/2026: chon tay 0,39 tren 38 app sach + 30 mau doc co diem C (hybrid + Frida, 23-24/12); cu 0.2501 (23 app sach chay monkey). KHONG dat muc FPR 5%/1%",
+          "Kiem chung tren 27 app sach ngoai tap chon nguong: 6/27 vuot (22%, KTC95 11-41%); o 0.2501 la 8/27"
         ]
       }
     },
     "score_a": "1 - p_Benign, diem out-of-fold cua Tang 1",
     "rounding": "lam tron LEN 4 chu so (round_up4) tu 11/12/2026",
     "updated_B": "2026-12-11T11:14:25",
-    "updated_A": "2026-12-20"
+    "updated_A": "2026-12-20",
+    "updated_C": "2026-12-24"
   },
   "b_support_only": true,
   "danger_requires_a": true

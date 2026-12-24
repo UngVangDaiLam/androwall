@@ -17,10 +17,10 @@ Số Tầng 1/4/5 dưới đây lấy từ tài liệu của Lâm, chưa chạy 
 
 ## Tầng 4 — động (họ C)
 - 40 mẫu độc mới (12/12): completed 27, hooks_failed 7, not_launched 6. Agent Ollama 3b không hơn Monkey.
-- Họ C có điểm trên 67 mẫu (25 sạch, 42 độc); ngưỡng 0,2501 báo nhầm 1/25 (Audible). 4/6 app Play thiếu split, không cài được.
+- Họ C có điểm trên 67 mẫu (25 sạch, 42 độc); ngưỡng cũ 0,2501 báo nhầm 1/25 (Audible). 4/6 app Play thiếu split, không cài được.
 
 ## Tầng 5 — trọng tài
-- Ngưỡng yếu/mạnh: A 0,3707/0,9044; B 0,2329/0,3646 (hiệu chỉnh với luật 2.4.0); C 0,2501/0,2501.
+- Ngưỡng yếu/mạnh: A 0,3159/0,8933; B 0,2329/0,3646 (hiệu chỉnh với luật 2.4.0); C 0,39/0,39 từ 24/12/2026 (`docs/TANG_5.md` mục 4i).
 - **Điểm yếu lớn nhất:** 99 app Google Play sạch (đo 12/12, ngưỡng A cũ): A yếu báo nhầm 12,1%, B yếu 50,5%,
   "A yếu và B yếu" 6,1%, "A mạnh và B mạnh" 0% (`docs/TANG_5.md` 4e). Chưa đo lại với model 16/12 và luật 2.5.0.
 

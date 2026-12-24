@@ -474,7 +474,8 @@ Lỗi khi tính → `arbiter = {"error": ...}`, không làm hỏng lượt quét
 - **Danh sách 5 lớp vẫn viết cứng** ở `meta_arbiter.py`, `oof_scores.py`, `stacking.py` (chưa gom).
 - **Họ C mới có trên 67 mẫu** (25 sạch, 42 độc; mục 4d, 4f). Ablation ba họ trên toàn tập chưa có ý nghĩa.
   Mẫu độc không chạy được: 5/20 (mục 4d) và 13/40 (mục 4f: 7 Frida không nạp được hook, 6 không khởi động).
-  Ngưỡng C đang chạy báo nhầm 1/25 app sạch (Audible, `shell_exec`); chưa đủ mẫu sạch để hiệu chỉnh lại.
+  Ngưỡng C 0,2501 báo nhầm 1/25 app sạch khi chạy Monkey (Audible, `shell_exec`). Từ 24/12/2026 ngưỡng là 0,39 (mục 4i),
+  vẫn không đạt mục tiêu báo nhầm 5%.
 - **Agent Tầng 4 (Ollama 3b) không bắt thêm mẫu độc so với Monkey** (mục 4g, n = 10 độc, 6 sạch); dừng cứng 40 bước,
   mô hình 7b không chạy được do máy chủ thiếu RAM.
 - **App Google Play trên Tầng 4:** split APK (apkeep chỉ tải base) không cài được: 4/6 app x86 thất bại, chỉ 2 app chạy.
@@ -489,3 +490,37 @@ Model Tầng 1 đã được huấn luyện lại, có thêm 42 mẫu Dropper ch
 - Ngưỡng mạnh: 0,8791 → **0,9044**.
 
 Họ B (0,2329 / 0,3646) và họ C (0,2501) giữ nguyên. Các số liệu Tầng 5 ghi trước ngày này dùng model và ngưỡng cũ.
+
+## 4i. Ngưỡng họ C theo cấu hình hybrid (24/12/2026)
+
+**Lý do đổi.** Ngưỡng 0,2501 được đặt từ 23 app sạch chạy bằng Monkey, còn web chạy `hybrid` (Agent điều khiển, Monkey bổ sung).
+Khi chạy hybrid, app sạch lộ nhiều hành vi hơn nên ngưỡng cũ báo nhầm nhiều. Ngưỡng họ C đổi từ 0,2501 lên **0,39** (yếu = mạnh);
+họ A và B giữ nguyên.
+
+**Riêng họ C** (cấu hình hybrid + Frida, chỉ tính lượt có điểm C):
+
+| Ngưỡng C | App sạch, tập chọn ngưỡng (n = 38) | App sạch, ngoài tập chọn ngưỡng (n = 27) | Mẫu độc (n = 30) |
+|---|---|---|---|
+| 0,2501 | 16 (42,1%) | 8 (29,6%) | 18 (60,0%) |
+| **0,39** | **5 (13,2%; KTC 95% 5,8–27,3%)** | **6 (22,2%; KTC 95% 10,6–40,8%)** | **15 (50,0%)** |
+
+Có 10/40 mẫu độc và 1/39 app sạch không có điểm C. Tính trên cả 40 mẫu độc thì họ C vượt ngưỡng 18/40 và 15/40.
+
+**Kết luận tổng hợp A/B/C** (điểm A và B của web, 40 mẫu độc và 39 app sạch):
+
+| Ngưỡng C | Mẫu độc (n = 40) | App sạch (n = 39) |
+|---|---|---|
+| 0,2501 | Nguy hiểm 30, Đáng ngờ 10 | Nguy hiểm 1, Đáng ngờ 16, Chưa đủ bằng chứng 7, An toàn 15 |
+| **0,39** | Nguy hiểm 30, Đáng ngờ 10 | Nguy hiểm 1, Đáng ngờ 5, Chưa đủ bằng chứng 13, An toàn 20 |
+
+**Giới hạn.**
+- 0,39 được chọn trên chính 38 app sạch và 30 mẫu độc ở bảng đầu, nên 13,2% là số lạc quan. Số nên dùng khi nói về app mới là 22,2%.
+- 27 app ngoài chạy ngày 21–22/12, trước lần sửa Agent ngày 23/12; nhãn sạch của chúng chưa được kiểm lại.
+  Hai app vượt ngưỡng vì ẩn biểu tượng (`0e7d57a9…`, `386b5aa0…`) cần đối chiếu VirusTotal.
+- Không chỉnh ngưỡng tiếp theo 27 app này: đã xem kết quả thì chúng không còn là tập kiểm chứng độc lập.
+- 40 mẫu độc đều nằm trong dữ liệu huấn luyện Tầng 1, nên 30/40 là số lạc quan.
+- Ngưỡng không đạt mục tiêu báo nhầm 5%/1%. App sạch hay vượt ngưỡng vì `runtime_code_loading`, `webview_js_bridge`, `shell_exec`.
+  Vì vậy họ C là bằng chứng bổ sung, không dùng một mình để kết luận mã độc.
+
+Nguồn: `reports/local/l4_doc_agentsua_20261223`, `l4_sach_agentsua_20261223`, `caweb_20261223` (tập chọn ngưỡng);
+`l4_play40_hoC_20261221`, `l4_split19_20261222`, `l4_smoke_split_20261222` (tập ngoài).
