@@ -77,6 +77,7 @@ async function checkScanLifecycle(){
             escapeHtml:v=>String(v),forgetScan(){},showApkWhenDone:async()=>{rendered++;},displayCsvResult(){},
             setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),requestAnimationFrame:()=>1,cancelAnimationFrame(){},
             FormData:class{append(){}},console,
+            postFile:async(url,body,onProgress)=>{onProgress(100);const r=await sandbox.fetch(url);return{ok:r.ok,status:r.status,data:await r.json()};},paintUpload(){},
             fetch:async url=>{
                 if(url==='/api/scan-log')return{json:async()=>({lines:[]})};
                 if(String(url).startsWith('/api/scan-progress/'))return{ok:false,status:404,json:async()=>({})};

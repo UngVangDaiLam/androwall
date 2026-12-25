@@ -17,6 +17,23 @@
         return result;
     }
     function hasClassification(record){return Object.values(counts(record)).some(n=>n>0);}
+    const kinds={'1':['Benign','benign','fa-shield-halved'],'2':['Adware','adware','fa-rectangle-ad'],'3':['Banking','banking','fa-building-columns'],
+        '4':['SMS','sms','fa-comment-sms'],'5':['Riskware','riskware','fa-triangle-exclamation'],'6':['Spyware','spyware','fa-eye'],
+        '7':['RAT','rat','fa-tower-broadcast'],'8':['Dropper','dropper','fa-box-open'],'9':['Ransomware','ransomware','fa-lock']};
+    /* Lớp của mẫu đầu: ưu tiên first_sample.class, bản ghi cũ thiếu trường này thì lấy nhóm có mẫu. */
+    function firstClass(record){
+        const own=String(record.first_sample?.class);if(classes.includes(own))return own;
+        const n=counts(record),found=classes.filter(k=>n[k]>0);return found.length===1?found[0]:null;
+    }
+    /* html: chữ đã được escape từ trước. */
+    function kindHtml(key,html){
+        const k=kinds[key]||['','','fa-circle-question'];
+        return `<span class="kn"><span class="ki" style="--k:var(${k[1]?`--c-${k[1]}`:'--muted'})"><i class="fas ${k[2]}" aria-hidden="true"></i></span><span>${html??k[0]}</span></span>`;
+    }
+    function time(ts){
+        const d=new Date(ts);
+        return typeof ts==='string'&&ts.includes('T')&&!isNaN(d)?d.toLocaleString('vi-VN'):String(ts||'').slice(0,19);
+    }
     function createId(){
         if(root.crypto?.randomUUID)return root.crypto.randomUUID();
         return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
@@ -53,6 +70,6 @@
             return record;
         }catch(error){if(root.console)root.console.error('Không lưu được lịch sử trình duyệt:',error);return null;}
     }
-    root.ScanHistory={KEY,read,status,label,counts,hasClassification,createId,buildRecord,save};
+    root.ScanHistory={KEY,read,status,label,counts,hasClassification,kinds,firstClass,kindHtml,time,createId,buildRecord,save};
     if(typeof module!=='undefined')module.exports=root.ScanHistory;
 })(typeof window!=='undefined'?window:globalThis);

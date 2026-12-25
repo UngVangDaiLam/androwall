@@ -7,40 +7,36 @@
         <h1>Lịch sử quét</h1>
         <p>Tối đa 50 lần quét gần nhất, gồm lượt lỗi, lưu trong trình duyệt này. Lượt chưa nhận kết quả có thể đã bị ngắt khi đóng trang.</p>
     </div>
-    <button class="btn btn-outline-danger px-3" onclick="clearAllHistory()"><i class="fas fa-trash-can me-2"></i>Xóa toàn bộ lịch sử</button>
+    <button type="button" class="btn btn-outline-danger" onclick="clearAllHistory()"><i class="fas fa-trash" aria-hidden="true"></i>Xóa toàn bộ lịch sử</button>
 </header>
 
-<section class="panel">
-    <div id="historyLoading" class="text-center py-5">
-        <div class="spinner-border" style="color: var(--accent);" role="status"></div>
-        <p class="mt-3 text-muted mb-0">Đang tải lịch sử…</p>
-    </div>
+<div>
+<section class="card" id="historyLoading" role="status">Đang tải lịch sử…</section>
 
-    <div id="historyTable" style="display: none;" class="p-3">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Thời gian</th>
-                        <th>Tên file</th>
-                        <th>Trạng thái</th>
-                        <th class="text-center">Số mẫu</th>
-                        <th>Phân bố nhóm</th>
-                        <th>Kết quả mẫu đầu</th>
-                        <th class="text-end">Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody id="historyBody"></tbody>
-            </table>
-        </div>
-    </div>
-
-    <div id="historyEmpty" class="text-center py-5 px-3" style="display: none;">
-        <i class="fas fa-clock-rotate-left fa-2x mb-3 text-muted"></i>
-        <p class="text-muted mb-3">Chưa có lần quét nào. Quét một file APK để lịch sử xuất hiện ở đây.</p>
-        <a href="/scan" class="btn btn-cyber px-4">Quét mẫu</a>
-    </div>
+<section class="card" id="historyTable" hidden>
+    <table class="table t-stack">
+        <thead>
+            <tr>
+                <th scope="col">Thời gian</th>
+                <th scope="col">Tên file</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Số mẫu</th>
+                <th scope="col">Phân bố nhóm</th>
+                <th scope="col">Kết quả mẫu đầu</th>
+                <th scope="col" class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+    </table>
 </section>
+
+<section class="card empty" id="historyEmpty" hidden>
+    <span class="ki big-ki" style="--k:var(--accent)"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i></span>
+    <h2>Chưa có lần quét nào</h2>
+    <p>Quét một file APK để lịch sử xuất hiện ở đây.</p>
+    <a href="/scan" class="btn btn-cyber">Quét mẫu</a>
+</section>
+</div>
 
 <script>
 function getHistory() {
@@ -59,57 +55,42 @@ function displayHistory() {
     const emptyDiv = document.getElementById('historyEmpty');
 
     if (history.length === 0) {
-        loadingDiv.style.display = 'none'; tableDiv.style.display = 'none'; emptyDiv.style.display = 'block';
+        loadingDiv.hidden = true; tableDiv.hidden = true; emptyDiv.hidden = false;
         return;
     }
 
-    loadingDiv.style.display = 'none'; tableDiv.style.display = 'block'; emptyDiv.style.display = 'none';
+    loadingDiv.hidden = true; tableDiv.hidden = false; emptyDiv.hidden = true;
     const tbody = document.getElementById('historyBody');
     tbody.innerHTML = '';
 
-    const classIcons = {'1': '🟢', '2': '📢', '3': '🏦', '4': '💬', '5': '⚠️'};
-
     history.forEach(item => {
-        let distributionHtml = '';
-        if (item.statistics) {
-            const badges = [];
-            for (const [key, value] of Object.entries(item.statistics)) {
-                if (value.count > 0) {
-                    const icon = classIcons[key] || '📊';
-                    badges.push(`<span class="chip me-1" title="${escapeHtml(value.percentage)}%">${icon} ${escapeHtml(value.count)}</span>`);
-                }
-            }
-            distributionHtml = badges.join('');
-        }
+        const distribution = Object.entries(item.statistics || {}).filter(([, value]) => value.count > 0)
+            .map(([key, value]) => `<span title="${escapeHtml(value.percentage)}%">${escapeHtml(ScanHistory.kinds[key]?.[0] || key)} ${escapeHtml(value.count)}</span>`).join(', ');
 
         const classified = ScanHistory.hasClassification(item);
-        let riskClass = classified ? 'chip--safe' : 'chip--caution';
-        const rl = item.first_sample && item.first_sample.risk_level;
-        if (rl === 'Rất cao' || rl === 'Cao') riskClass = 'chip--danger';
-        else if (rl === 'Trung bình') riskClass = 'chip--caution';
-
-        const firstIcon = item.first_sample?.icon || '📊';
-        const firstName = item.first_sample?.name || 'Không rõ';
-        const firstConfidence = item.first_sample?.confidence ?? '—';
+        const first = item.first_sample || {};
         const status = ScanHistory.status(item);
-        const statusClass = status === 'completed' ? 'chip--safe' : ['running','partial'].includes(status) ? 'chip--caution' : 'chip--danger';
-        const firstResult = classified ? `${escapeHtml(firstIcon)} ${escapeHtml(firstName)} (${escapeHtml(firstConfidence)}${firstConfidence === '—' ? '' : '%'})` : 'Chưa có kết luận phân loại';
+        const [statusClass, statusIcon] = status === 'completed' ? ['chip--safe', 'fa-check']
+            : ['running', 'partial'].includes(status) ? ['chip--caution', 'fa-pause'] : ['chip--danger', 'fa-circle-exclamation'];
+        const firstResult = classified
+            ? ScanHistory.kindHtml(ScanHistory.firstClass(item), `${escapeHtml(first.name || 'Không rõ')}<br><span class="text-muted small num">${first.confidence == null ? '—' : escapeHtml(first.confidence) + '%'}</span>`)
+            : 'Chưa có kết luận phân loại';
 
         tbody.innerHTML += `
             <tr>
-                <td class="py-3 text-muted mono small">${escapeHtml(String(item.timestamp || '').replace('T', ' ').substring(0, 19))}</td>
-                <td class="py-3 fw-semibold">${escapeHtml(item.filename)}
+                <td data-l="Thời gian" class="num">${escapeHtml(ScanHistory.time(item.timestamp))}</td>
+                <td class="name"><span class="fn">${escapeHtml(item.filename)}</span>
                     ${item.error ? `<details class="small mt-1"><summary>Lý do dừng</summary><p class="text-muted mb-0">${escapeHtml(item.error)}</p>${item.error_code ? `<code>${escapeHtml(item.error_code)}</code>` : ''}</details>` : ''}
                 </td>
-                <td class="py-3"><span class="chip ${statusClass}">${escapeHtml(ScanHistory.label(item))}</span></td>
-                <td class="py-3 text-center"><span class="chip">${item.total_samples}</span></td>
-                <td class="py-3">${distributionHtml}</td>
-                <td class="py-3"><span class="chip ${riskClass}">${firstResult}</span></td>
-                <td class="py-3 text-end">
-                    <button class="btn btn-sm btn-outline-danger" data-record-id="${escapeHtml(item.id)}" aria-label="Xóa bản ghi này">
-                        <i class="fas fa-trash"></i>
+                <td data-l="Trạng thái"><span class="chip ${statusClass}"><i class="fas ${statusIcon}" aria-hidden="true"></i>${escapeHtml(ScanHistory.label(item))}</span></td>
+                <td data-l="Số mẫu" class="num">${escapeHtml(item.total_samples)}</td>
+                <td data-l="Phân bố nhóm"><span>${distribution || 'Không có'}</span></td>
+                <td data-l="Mẫu đầu">${firstResult}</td>
+                <td class="act"><div class="acts">
+                    <button type="button" class="icon-btn del" data-record-id="${escapeHtml(item.id)}" aria-label="Xóa lượt quét ${escapeHtml(item.filename)}">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
-                </td>
+                </div></td>
             </tr>
         `;
     });

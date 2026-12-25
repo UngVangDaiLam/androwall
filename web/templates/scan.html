@@ -1,68 +1,53 @@
 {% extends "base.html" %}
-{% block title %}Scanner - DroidGuard AI{% endblock %}
+{% block title %}Quét mẫu · DroidGuard AI{% endblock %}
 
 {% block content %}
-<script src="{{ url_for('static', filename='js/process_flow.js') }}"></script>
-<header class="page-head">
-    <div>
-        <h1>Quét mẫu</h1>
-        <p>Nạp file APK để phân tích, hoặc file CSV đặc trưng để phân loại hàng loạt.</p>
-    </div>
+<script src="{{ url_for('static', filename='js/process_flow.js', v='20261224') }}"></script>
+<header class="page-head solo">
+    <h1 class="vh">Quét mẫu</h1>
+    <section class="up" aria-label="Nạp mẫu">
+        <div class="seg" role="tablist" aria-label="Loại mẫu">
+            <button type="button" role="tab" id="tabApk" aria-selected="true" aria-controls="apkForm">APK</button>
+            <button type="button" role="tab" id="tabCsv" aria-selected="false" aria-controls="csvForm">CSV hàng loạt</button>
+        </div>
+
+        <form id="apkForm" role="tabpanel" aria-labelledby="tabApk">
+            <label class="dropzone" id="apkDrop">
+                <i class="fab fa-android dropzone-icon" aria-hidden="true"></i>
+                <strong>Kéo file APK vào đây</strong>
+                <span class="hint">hoặc bấm để chọn file, tối đa 500 MB</span>
+                <span class="picked" id="apkPicked" hidden></span>
+                <input type="file" id="apkFile" accept=".apk" required>
+            </label>
+            <p class="panel-note">Phân tích quyền, đặc trưng, bytecode và chữ ký số.</p>
+            <button type="submit" class="btn btn-cyber w-100" id="apkScanBtn">Quét APK</button>
+        </form>
+
+        <form id="csvForm" role="tabpanel" aria-labelledby="tabCsv" hidden>
+            <label class="dropzone" id="csvDrop">
+                <i class="fas fa-file-csv dropzone-icon" aria-hidden="true"></i>
+                <strong>Kéo file CSV vào đây</strong>
+                <span class="hint">hoặc bấm để chọn file</span>
+                <span class="picked" id="csvPicked" hidden></span>
+                <input type="file" id="csvFile" accept=".csv" required>
+            </label>
+            <p class="panel-note">Mỗi dòng là một mẫu đã có sẵn vector đặc trưng.</p>
+            <button type="submit" class="btn btn-cyber w-100" id="csvScanBtn">Quét CSV</button>
+        </form>
+    </section>
 </header>
 
-<div class="row g-4">
-    <!-- Cột nạp mẫu -->
-    <div class="col-xl-4">
-        <section class="panel panel-pad">
-            <div class="seg mb-3" role="tablist" aria-label="Loại mẫu">
-                <button type="button" role="tab" id="tabApk" aria-selected="true" aria-controls="apkForm">APK</button>
-                <button type="button" role="tab" id="tabCsv" aria-selected="false" aria-controls="csvForm">CSV hàng loạt</button>
-            </div>
-
-            <form id="apkForm" role="tabpanel" aria-labelledby="tabApk">
-                <label class="dropzone" id="apkDrop">
-                    <i class="fas fa-mobile-screen dropzone-icon"></i>
-                    <strong>Kéo file APK vào đây</strong>
-                    <span class="hint">hoặc bấm để chọn file, tối đa 50 MB</span>
-                    <span class="picked" id="apkPicked" hidden></span>
-                    <input type="file" id="apkFile" accept=".apk" required>
-                </label>
-                <p class="panel-note mt-3 mb-3">Phân tích tĩnh: quyền, đặc trưng, bytecode và chữ ký số.</p>
-                <button type="submit" class="btn btn-cyber btn-cta w-100" id="apkScanBtn">
-                    <span>Quét APK</span><span class="btn-cta-icon"><i class="fas fa-arrow-right"></i></span>
-                </button>
-            </form>
-
-            <form id="csvForm" role="tabpanel" aria-labelledby="tabCsv" hidden>
-                <label class="dropzone" id="csvDrop">
-                    <i class="fas fa-file-csv dropzone-icon"></i>
-                    <strong>Kéo file CSV vào đây</strong>
-                    <span class="hint">hoặc bấm để chọn file</span>
-                    <span class="picked" id="csvPicked" hidden></span>
-                    <input type="file" id="csvFile" accept=".csv" required>
-                </label>
-                <p class="panel-note mt-3 mb-3">Mỗi dòng là một mẫu đã có sẵn vector đặc trưng. Mô hình phân loại hàng loạt.</p>
-                <button type="submit" class="btn btn-cyber btn-cta w-100" id="csvScanBtn">
-                    <span>Quét CSV</span><span class="btn-cta-icon"><i class="fas fa-arrow-right"></i></span>
-                </button>
-            </form>
-        </section>
-    </div>
-
-    <!-- Cột kết quả -->
-    <div class="col-xl-8">
-        <section class="panel h-100" style="min-height: 520px;">
-            <div class="p-4 d-flex flex-column h-100" id="resultContainer">
-                <div class="text-center m-auto" style="max-width: 36ch;">
-                    <span class="empty-icon" aria-hidden="true"><i class="fas fa-magnifying-glass-chart"></i></span>
-                    <h2 class="panel-title">Chưa có mẫu nào</h2>
-                    <p class="text-muted mb-0">Chọn một file ở khung bên trái. Kết quả và nhật ký từng bước sẽ hiện ở đây.</p>
-                </div>
-            </div>
-        </section>
-    </div>
+<div id="resultContainer">
+    <section class="card idle">
+        <div>
+            <h2>Chưa có mẫu nào</h2>
+            <p>Chọn một file ở khung nạp mẫu. Kết quả và nhật ký từng bước sẽ hiện ở đây.</p>
+        </div>
+        <div class="s3dbox" data-s3d hidden></div>
+    </section>
 </div>
 
+<script src="{{ url_for('static', filename='js/post_file.js', v='20261224') }}"></script>
 <script src="{{ url_for('static', filename='js/evidence_network.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analysis_journey.js') }}"></script>
 <script>
@@ -78,6 +63,7 @@
     }
     document.getElementById('tabApk').addEventListener('click', function () { show('apk'); });
     document.getElementById('tabCsv').addEventListener('click', function () { show('csv'); });
+    if (new URLSearchParams(location.search).get('tab') === 'csv') show('csv');
 
     [['apkDrop', 'apkFile', 'apkPicked'], ['csvDrop', 'csvFile', 'csvPicked']].forEach(function (ids) {
         var zone = document.getElementById(ids[0]);
@@ -158,25 +144,27 @@ document.addEventListener('DOMContentLoaded', function() {
         const noteNodes = events => (events || []).forEach(e => { if (e && e.node) lastNode = e.node; });
         saveToHistory({}, type, {scanId, filename:file.name, status:'running'});
 
+        const uploadBar = `<div class="upbar mt-3" id="scanUpload"><div><span>Đang tải tệp lên</span><b class="num">0%</b></div>
+            <div class="bar" role="progressbar" aria-label="Tải tệp lên" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span style="width:0"></span></div></div>`;
         if (isApk) {
             resultDiv.innerHTML = `
-                <div class="d-flex flex-column gap-3" aria-live="polite">
-                    <div class="scan-file" style="margin:0;"><i class="fas fa-file-zipper"></i><span>${escapeHtml(file.name)}</span>
-                        <strong id="scanElapsed">0 giây</strong></div>
-                    ${ProcessFlow.renderShell('liveFlow', 'Quá trình xử lý — bấm vào từng bước để xem bên trong')}
-                    <div class="scan-trust" style="margin:0;padding:0;"><i class="fas fa-shield-halved"></i>
-                        Mỗi bước chỉ đổi trạng thái khi worker phát mốc thật. Phân tích tĩnh: APK không được cài hay chạy.</div>
+                <div class="stack">
+                    <section class="card">
+                        <div class="h2row"><h2 class="panel-title" style="overflow-wrap:anywhere;">${escapeHtml(file.name)}</h2><strong class="num" id="scanElapsed">0 giây</strong></div>
+                        ${uploadBar}
+                        <p class="panel-note mt-3">Mỗi bước chỉ đổi trạng thái khi máy chủ báo mốc thật. Ở Tầng 1 đến 3, APK chỉ được đọc, không cài và không chạy.</p>
+                    </section>
+                    ${ProcessFlow.renderShell('liveFlow', 'Quá trình xử lý: bấm vào từng bước để xem bên trong')}
                 </div>`;
             flow = ProcessFlow.mount(document.getElementById('liveFlow'));
             flow.update([{ stage: 'upload_started', message: 'Đang tải tệp lên máy chủ', t: 0, node: 'file', state: 'started', data: { size_mb: Math.round(file.size / 10485.76) / 100 } }], false);
         } else {
             resultDiv.innerHTML = `
-                <div class="terminal w-100 p-4 d-flex flex-column" style="min-height: 440px;">
-                    <div class="run-head"><span class="text-white fw-semibold"><i class="fas fa-circle-notch fa-spin me-2" style="color: var(--accent);"></i>Đang phân tích CSV</span>
-                        <span class="text-warning fw-semibold" id="scanElapsed">0 giây</span></div>
-                    <div class="run-bar is-busy mb-3"><div></div></div>
-                    <div id="scanLog" class="flex-grow-1"><div class="mb-1"><span class="text-light">[SYSTEM]</span> Bắt đầu quét: <strong class="text-white">${escapeHtml(file.name)}</strong></div></div>
-                </div>`;
+                <section class="card">
+                    <div class="h2row"><h2 class="panel-title" style="overflow-wrap:anywhere;">${escapeHtml(file.name)}</h2><strong class="num" id="scanElapsed">0 giây</strong></div>
+                    ${uploadBar}
+                    <div class="terminal mt-3" id="scanLog" role="log"></div>
+                </section>`;
         }
 
         const log = document.getElementById('scanLog');
@@ -185,7 +173,7 @@ document.addEventListener('DOMContentLoaded', function() {
         function addLog(text) {
             if (!log) return;
             const time = new Date().toLocaleTimeString('en-US', {hour12: false});
-            log.innerHTML += `<div class="mb-1"><span class="text-light">[${time}]</span> ${escapeHtml(text)}</div>`;
+            log.innerHTML += `<div class="mb-1"><span>[${time}]</span> ${escapeHtml(text)}</div>`;
             log.scrollTop = log.scrollHeight;
         }
 
@@ -221,8 +209,10 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             if (!isApk) addLog('Đang tải file lên máy chủ…');
 
-            const res = await fetch(endpoint, { method: 'POST', body: formData });
-            const data = await res.json();
+            const res = await postFile(endpoint, formData, percent => {
+                paintUpload(document.getElementById('scanUpload'), percent, 'Đã tải lên. Máy chủ đang phân tích');
+            });
+            const data = res.data;
             const timeline = data.ai_result && Array.isArray(data.ai_result.timeline) ? data.ai_result.timeline : null;
 
             // Kiểm tra lỗi từ server
@@ -233,9 +223,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     status:(data.ai_result || data).analysis_status || 'failed', lastStage:isApk?stageNo():null});
                 const resultDiv = document.getElementById('resultContainer');
                 resultDiv.innerHTML = `
-                    ${isApk && timeline ? ProcessFlow.renderShell('failFlow', 'Quá trình xử lý — dừng ở bước màu đỏ') : ''}
-                    <div class="callout callout--danger mt-3">
-                        <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Phân tích thất bại</h3>
+                    ${isApk && timeline ? ProcessFlow.renderShell('failFlow', 'Quá trình xử lý: dừng ở bước màu đỏ') : ''}
+                    <div class="callout callout--danger" role="alert">
+                        <h2 class="panel-title text-danger mb-2">Phân tích thất bại</h2>
                         <p class="mb-2">${escapeHtml(data.error || 'Lỗi không xác định từ máy chủ')}</p>
                         ${(data.error_code || data.error_type || data.sha256) ? `<p class="small mb-2">${[
                             data.error_code ? `Mã lỗi: <code>${escapeHtml(data.error_code)}</code>` : '',
@@ -269,10 +259,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 {scanId,filename:file.name,status:'interrupted',lastStage:isApk?stageNo():null});
             const resultDiv = document.getElementById('resultContainer');
             resultDiv.innerHTML = `
-                <div class="callout callout--danger">
-                    <h3 class="panel-title text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Phân tích bị gián đoạn</h3>
-                    <p class="mb-2">${escapeHtml(err.message)}</p>
-                    <p class="text-muted small mb-0">Kiểm tra xem Flask còn đang chạy không rồi thử lại.</p>
+                <div class="callout callout--danger" role="alert">
+                    <h2 class="panel-title text-danger">Phân tích bị gián đoạn</h2>
+                    <p class="mt-2 mb-2">${escapeHtml(err.message)}</p>
+                    <p class="mb-0">Kiểm tra máy chủ còn chạy không rồi thử lại. File vẫn đang được chọn ở khung nạp mẫu.</p>
                 </div>`;
         } finally {
             window._scanInFlight = false;
@@ -297,48 +287,45 @@ document.addEventListener('DOMContentLoaded', function() {
         if (first.risk_level === 'Rất cao' || first.risk_level === 'Cao') tone = 'danger';
         else if (first.risk_level === 'Trung bình') tone = 'caution';
 
-        const classNames = { '1': '🟢 Benign', '2': '📢 Adware', '3': '🏦 Banking', '4': '💬 SMS Malware', '5': '⚠️ Riskware', '6': '🕵️ Spyware', '7': '🎮 RAT / Backdoor', '8': '📦 Dropper / Loader', '9': '🔒 Ransomware' };
+        const KIND = { '1': ['Benign', 'benign', 'fa-shield-halved'], '2': ['Adware', 'adware', 'fa-rectangle-ad'], '3': ['Banking', 'banking', 'fa-building-columns'],
+            '4': ['SMS Malware', 'sms', 'fa-comment-sms'], '5': ['Riskware', 'riskware', 'fa-triangle-exclamation'], '6': ['Spyware', 'spyware', 'fa-eye'],
+            '7': ['RAT / Backdoor', 'rat', 'fa-tower-broadcast'], '8': ['Dropper / Loader', 'dropper', 'fa-box-open'], '9': ['Ransomware', 'ransomware', 'fa-lock'] };
 
-        let statsHtml = '';
-        for (const [key, value] of Object.entries(stats)) {
-            statsHtml += `
-                <tr>
-                    <td class="fw-semibold">${classNames[key] || key}</td>
-                    <td class="text-center"><span class="chip">${value.count}</span></td>
-                    <td class="text-center"><span class="chip">${value.percentage}%</span></td>
-                </tr>
-            `;
-        }
+        const statsHtml = Object.entries(stats).map(([key, value]) => {
+            const [name, kind, icon] = KIND[key] || [key, 'ransomware', 'fa-circle-question'];
+            return `<tr>
+                <td class="name" data-l="Nhóm"><span class="kn"><span class="ki" style="--k:var(--c-${kind})"><i class="fas ${icon}" aria-hidden="true"></i></span>${escapeHtml(name)}</span></td>
+                <td data-l="Tỷ lệ" class="wide"><div class="bar" aria-hidden="true"><span style="width:${Number(value.percentage) || 0}%;background:var(--c-${kind})"></span></div></td>
+                <td data-l="Số lượng" class="num">${value.count}</td>
+                <td data-l="Phần trăm" class="num">${value.percentage}%</td>
+            </tr>`;
+        }).join('');
 
-        const html = `
-        <h2 class="panel-title mb-3">Báo cáo phân loại hàng loạt</h2>
-        <div class="callout mb-3">
-            <div><strong>Tập dữ liệu:</strong> ${escapeHtml(data.filename)}</div>
-            <div><strong>Tổng số mẫu phân tích:</strong> ${data.total_samples}</div>
-            ${data.model_note ? `<div class="mt-1"><i class="fas fa-circle-info me-1"></i>${escapeHtml(data.model_note)}</div>` : ''}
-        </div>
-
-        <section class="verdict verdict--${tone} mb-4">
-            <div class="verdict-main">
-                <div class="verdict-icon">${first.icon}</div>
-                <div class="verdict-name">${first.name}</div>
-                <dl class="verdict-meter mb-0">
-                    <div><dt>Độ tin cậy (mẫu đầu tiên)</dt><dd>${first.confidence}%</dd></div>
-                    <div><dt>Mức rủi ro</dt><dd class="risk">${first.risk_level}</dd></div>
+        resultDiv.innerHTML = `
+        <div class="stack">
+            <section class="verdict verdict--${tone}" aria-label="Kết quả mẫu đầu tiên">
+                <div class="verdict-main">
+                    <div><span>Mẫu đầu tiên</span><h2 class="verdict-name">${escapeHtml(plainText(first.name))}</h2></div>
+                    <dl class="verdict-meter">
+                        <div><dt>Độ tin cậy</dt><dd>${first.confidence}%</dd></div>
+                        <div><dt>Mức rủi ro</dt><dd class="risk">${escapeHtml(first.risk_level)}</dd></div>
+                    </dl>
+                </div>
+                <dl class="facts">
+                    <div><dt>Tập dữ liệu</dt><dd>${escapeHtml(data.filename)}</dd></div>
+                    <div><dt>Tổng số mẫu phân tích</dt><dd>${data.total_samples}</dd></div>
                 </dl>
-            </div>
-        </section>
-
-        <h3 class="panel-title">Phân bố theo nhóm</h3>
-        <div class="table-responsive">
-            <table class="table align-middle">
-                <thead><tr><th>Nhóm</th><th class="text-center">Số lượng</th><th class="text-center">Tỷ lệ</th></tr></thead>
-                <tbody>${statsHtml}</tbody>
-            </table>
-        </div>
-        <div class="callout mt-3"><strong><i class="fas fa-lightbulb me-1"></i> Khuyến nghị:</strong> ${getRecommendation(first.class, first)}</div>
-        `;
-        resultDiv.innerHTML = html;
+            </section>
+            ${data.model_note ? `<div class="callout">${escapeHtml(data.model_note)}</div>` : ''}
+            <section class="card">
+                <h2 class="panel-title mb-3">Phân bố theo nhóm</h2>
+                <table class="table t-stack align-middle mb-0">
+                    <thead><tr><th>Nhóm</th><th style="width:45%">Tỷ lệ</th><th class="num">Số lượng</th><th class="num">Phần trăm</th></tr></thead>
+                    <tbody>${statsHtml}</tbody>
+                </table>
+            </section>
+            <div class="callout"><strong>Khuyến nghị cho mẫu đầu tiên:</strong> ${escapeHtml(plainText(getRecommendation(first.class, first)))}</div>
+        </div>`;
     }
 
     // Nhóm tệp trong APK (apk_inventory) + nhánh bằng chứng Tầng 2/3 + mạng bằng chứng (của An),
@@ -415,8 +402,8 @@ document.addEventListener('DOMContentLoaded', function() {
         // Không có nhãn/xác suất (APK không phân tích được) -> hiện "—" thay vì "null%"
         const confText = (data.confidence != null && !isNaN(data.confidence)) ? `${data.confidence}%` : '—';
         const flagBadge = v => (v == null)
-            ? '<span class="text-light" style="opacity:0.6;">N/A</span>'
-            : (Number(v) ? '<span class="badge bg-danger">CÓ (1)</span>' : '<span class="badge bg-success">KHÔNG (0)</span>');
+            ? '<span class="text-muted">Không có dữ liệu</span>'
+            : (Number(v) ? '<span class="badge bg-danger">Có (1)</span>' : '<span class="badge bg-success">Không (0)</span>');
 
         let notesHtml = '';
         if (data.notes && data.notes.length > 0) {
@@ -429,20 +416,13 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>`;
         }
 
-        let dangerousHtml = '';
-        if (data.dangerous_permissions && data.dangerous_permissions.length > 0) {
-            const perms = data.dangerous_permissions;
-            dangerousHtml = `
-                <div>
-                    <h3 class="panel-title text-danger"><i class="fas fa-shield-halved me-2"></i>Quyền truy cập rủi ro (${data.dangerous_count || perms.length})</h3>
-                    <div class="d-flex flex-wrap gap-2">
-                        ${perms.slice(0, 10).map(p => `<span class="chip chip--danger" title="${escapeHtml(p)}">${escapeHtml(String(p).split('.').pop())}</span>`).join('')}
-                        ${perms.length > 10 ? `<span class="chip">+${perms.length - 10} quyền khác</span>` : ''}
-                    </div>
-                </div>`;
-        } else {
-            dangerousHtml = '<div class="callout callout--safe"><i class="fas fa-circle-check me-1"></i> Không phát hiện quyền truy cập nguy hiểm.</div>';
-        }
+        const perms = data.dangerous_permissions || [];
+        const dangerousHtml = perms.length ? `
+            <section class="card">
+                <h2 class="panel-title mb-3">Quyền truy cập rủi ro (${data.dangerous_count || perms.length})</h2>
+                <div class="chips">${perms.map(p => `<span class="chip chip--caution" title="${escapeHtml(p)}">${escapeHtml(String(p).split('.').pop())}</span>`).join('')}</div>
+            </section>`
+            : '<div class="callout callout--safe">Không phát hiện quyền truy cập nguy hiểm.</div>';
 
         const tone = incomplete ? 'caution' : riskTone(data.risk_level);
         const fact = (label, value, cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${value}</dd></div>`;
@@ -451,9 +431,29 @@ document.addEventListener('DOMContentLoaded', function() {
             .sort((a, b) => b[1] - a[1]).slice(0, 3)
             .map(([k, v]) => `${escapeHtml(k)} <strong>${Number(v).toFixed(1)}%</strong>`).join(' · ') : '';
 
-        let html = `
-            ${timeline.length ? `<div class="mb-4">${ProcessFlow.renderShell('resultFlow', 'Quá trình xử lý — bấm từng bước để xem chi tiết')}</div>` : ''}
-            <div class="mb-4" id="evidenceViews">
+        const featureHtml = data.active_features && data.active_features.length > 0
+            ? data.active_features.map(f => `<li>${escapeHtml(plainText(f))}</li>`).join('')
+            : '<li class="text-muted">Mô hình không chỉ ra đặc trưng nào nổi bật.</li>';
+
+        const riskComboHtml = data.risk_combos && data.risk_combos.length > 0
+            ? `<ul class="rows">${data.risk_combos.map(r => `<li>${escapeHtml(plainText(r))}</li>`).join('')}</ul>`
+            : '<p class="text-muted mb-0">Không phát hiện tổ hợp quyền nguy hiểm.</p>';
+
+        const vectorHtml = data.binary_vector_sample && data.feature_column_names
+            ? data.feature_column_names.map((c, i) => {
+                const v = data.binary_vector_sample[i];
+                return `<span class="bit${v === 1 ? ' on' : ''}" title="${escapeHtml(c)}">${v}</span>`;
+            }).join('')
+            : '<span class="text-muted">Không có dữ liệu</span>';
+
+        const featureName = f => escapeHtml(f.name.replace(/_+/g, ' ').trim());
+        const top = data.top_contributing || [], absent = data.absent_important || [];
+        const maxContrib = Math.max(0, ...top.map(f => f.contribution));
+
+        const html = `
+        <div class="stack">
+            ${timeline.length ? ProcessFlow.renderShell('resultFlow', 'Quá trình xử lý: bấm từng bước để xem chi tiết') : ''}
+            <div id="evidenceViews">
                 <details class="journey-fold">
                     <summary><span>Danh sách nhóm của APK và nhánh bằng chứng</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
                     <section class="journey-adaptive" aria-label="Các nhánh phân tích của APK"></section>
@@ -463,15 +463,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     <section class="journey-inspector" id="journeyInspector" aria-label="Chi tiết nhánh bằng chứng"></section>
                 </details>
                 <details class="journey-fold network-fold">
-                    <summary><span>Mạng bằng chứng · kiểu Obsidian</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
+                    <summary><span>Mạng bằng chứng</span><span class="journey-fold-action"><span class="fold-open-label">Thu gọn</span><span class="fold-closed-label">Mở rộng</span><i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary>
                     <section class="evidence-network" aria-label="Mạng bằng chứng của APK đang quét"></section>
                 </details>
             </div>
-            <section class="verdict verdict--${tone} mb-4">
+
+            <section class="verdict verdict--${tone}" aria-label="Kết luận">
                 <div class="verdict-main">
-                    <div class="verdict-icon">${data.icon || '🤖'}</div>
-                    <div class="verdict-name" id="verdict-name">${escapeHtml(resultName(data))}</div>
-                    <dl class="verdict-meter mb-0">
+                    <h2 class="verdict-name" id="verdict-name">${escapeHtml(resultName(data))}</h2>
+                    <dl class="verdict-meter">
                         <div><dt>Độ tin cậy</dt><dd>${confText}</dd></div>
                         <div><dt>Mức rủi ro của nhóm</dt><dd class="risk">${data.risk_level || 'N/A'}</dd></div>
                     </dl>
@@ -490,257 +490,99 @@ document.addEventListener('DOMContentLoaded', function() {
                 </dl>
             </section>
 
-            <div class="mb-2" id="verdict-stage-badge" role="status" aria-live="polite">${renderStageBadge(data)}</div>
-            <div class="mb-3" id="dynamic-notice-area" role="status">${renderDynamicNotice(data)}</div>
+            <div id="verdict-stage-badge" role="status" aria-live="polite">${renderStageBadge(data)}</div>
+            <div id="dynamic-notice-area" role="status">${renderDynamicNotice(data)}</div>
+            ${notesHtml}
+            ${dangerousHtml}
+            <div class="callout"><strong>Khuyến nghị:</strong> <span id="recommendation-text">${escapeHtml(plainText(getRecommendation(data.class_name || data.class, data)))}</span></div>
+            ${data.mobsf_link ? `<a href="${escapeHtml(data.mobsf_link)}" target="_blank" rel="noopener" class="btn btn-ghost w-100"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>Mở báo cáo chuyên sâu trên MobSF</a>` : ''}
 
-            <div class="d-flex flex-column gap-3">
-                ${notesHtml}
-                ${dangerousHtml}
-                <div class="callout"><strong><i class="fas fa-lightbulb me-1"></i> Khuyến nghị:</strong> <span id="recommendation-text">${escapeHtml(getRecommendation(data.class_name || data.class, data))}</span></div>
-                ${data.mobsf_link ? `<a href="${escapeHtml(data.mobsf_link)}" target="_blank" rel="noopener" class="btn btn-outline-info w-100 py-2"><i class="fas fa-arrow-up-right-from-square me-2"></i>Mở báo cáo chuyên sâu trên MobSF</a>` : ''}
-            </div>
-        `;
-
-        let featureHtml = data.active_features && data.active_features.length > 0 
-            ? data.active_features.map(f => `<li class="list-group-item bg-transparent text-danger fw-bold border-secondary">⚠️ ${f}</li>`).join('')
-            : '<li class="list-group-item bg-transparent text-success border-secondary">✅ Không phát hiện bất thường dựa trên XAI.</li>';
-
-        // ── TRANSPARENT PIPELINE BLOCK ────────────────────────────────
-        // 1. Static Risk Combos
-        let riskComboHtml = '';
-        if (data.risk_combos && data.risk_combos.length > 0) {
-            riskComboHtml = data.risk_combos.map(r =>
-                `<div class="d-flex align-items-start gap-2 mb-2 p-2 rounded" style="background:rgba(244,63,94,0.08);border-left:3px solid var(--neon-red);">
-                    <i class="fas fa-radiation text-danger mt-1 flex-shrink-0"></i>
-                    <span class="text-white small">${escapeHtml(r)}</span>
-                 </div>`
-            ).join('');
-        } else {
-            riskComboHtml = `<div class="text-success small"><i class="fas fa-check-circle me-1"></i>Không phát hiện tổ hợp quyền nguy hiểm.</div>`;
-        }
-
-        // 2. Binary vector
-        let vectorHtml = '';
-        if (data.binary_vector_sample && data.feature_column_names) {
-            const cols = data.feature_column_names;
-            const vals = data.binary_vector_sample;
-            vectorHtml = cols.map((c, i) => {
-                const v = vals[i];
-                const color = v === 1 ? '#f43f5e' : '#4ade80';
-                return `<span class="badge me-1 mb-1 font-monospace" style="background:rgba(255,255,255,0.05);border:1px solid ${color};color:${color};font-size:0.65rem;" title="${escapeHtml(c)}">${v}</span>`;
-            }).join('');
-        }
-
-        // 3. Top contributing features
-        if (data.top_contributing && data.top_contributing.length > 0) {
-            const maxContrib = Math.max(...data.top_contributing.map(f => f.contribution));
-            const barsHtml = data.top_contributing.map(f => {
-                const pct = maxContrib > 0 ? (f.contribution / maxContrib * 100).toFixed(1) : 0;
-                const cleanName = escapeHtml(f.name.replace(/_{2,}/g, ' ').replace(/_/g, ' ').trim());
-                return `
-                <div class="mb-2">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="text-light" style="font-size:0.72rem;font-family:monospace;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(f.name)}">${cleanName}</span>
-                        <div class="d-flex gap-1 align-items-center">
-                            <span class="badge" style="background:rgba(74,222,128,0.15);color:#4ade80;border:1px solid rgba(74,222,128,0.3);font-size:0.6rem;">✓ CÓ MẶT</span>
-                            <span style="font-size:0.68rem;color:#a78bfa;min-width:40px;text-align:right;">${f.contribution.toFixed(2)}%</span>
+            <div class="stack" id="transparent-pipeline">
+                <h2>Dữ liệu mô hình đã đọc</h2>
+                <section class="card">
+                    <h3>Mã băm SHA-256</h3>
+                    <code class="d-block mt-2" style="overflow-wrap:anywhere;">${escapeHtml(data.sha256 || 'N/A')}</code>
+                </section>
+                <div class="g2">
+                    <section class="card">
+                        <h3>Ma trận nhị phân (20 cột đầu)</h3>
+                        <p class="panel-note mb-3">Mỗi ô là một đặc trưng: 1 là có mặt, 0 là vắng mặt. Rê chuột để xem tên.</p>
+                        <div class="bits">${vectorHtml}</div>
+                        <p class="panel-note mt-3">Tổng đặc trưng khớp: <strong>${data.feature_count || 0}</strong>. Đang hiện ${data.feature_column_names ? data.feature_column_names.length : '?'} cột.</p>
+                    </section>
+                    <section class="card">
+                        <h3 class="mb-2">Tổ hợp quyền rủi ro</h3>
+                        ${riskComboHtml}
+                    </section>
+                </div>
+                ${top.length ? `
+                <section class="card" id="feature-contribution-section">
+                    <h3>Đặc trưng nhận diện</h3>
+                    <p class="panel-note mb-3">Mức đóng góp tính bằng SHAP (XGBoost TreeSHAP).</p>
+                    <div class="g2">
+                        <div>
+                            <p class="fw-semibold">Có mặt trong APK và đóng góp cao nhất</p>
+                            <ul class="contrib" id="top-features-bars">${top.map(f => `
+                                <li><div><span title="${escapeHtml(f.name)}">${featureName(f)}</span><b>${f.contribution.toFixed(2)}%</b></div>
+                                    <div class="bar"><span style="width:${maxContrib > 0 ? (f.contribution / maxContrib * 100).toFixed(1) : 0}%"></span></div></li>`).join('')}</ul>
+                        </div>
+                        <div>
+                            <p class="fw-semibold">Vắng mặt nhưng mô hình coi là quan trọng</p>
+                            <ul class="rows" id="absent-features-list">${absent.length
+                                ? absent.map(f => `<li title="${escapeHtml(f.name)}">${featureName(f)}</li>`).join('')
+                                : '<li class="text-muted">Không có đặc trưng quan trọng nào vắng mặt.</li>'}</ul>
                         </div>
                     </div>
-                    <div style="height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;">
-                        <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7c3aed,#a78bfa);border-radius:3px;transition:width 0.6s ease;"></div>
-                    </div>
-                </div>`;
-            }).join('');
-            setTimeout(() => {
-                const el = document.getElementById('feature-contribution-section');
-                const barsEl = document.getElementById('top-features-bars');
-                const absentEl = document.getElementById('absent-features-list');
-                if (el) el.style.display = '';
-                if (barsEl) barsEl.innerHTML = barsHtml;
-                if (absentEl && data.absent_important && data.absent_important.length > 0) {
-                    absentEl.innerHTML = data.absent_important.map(f => {
-                        const clean = escapeHtml(f.name.replace(/_{2,}/g, ' ').replace(/_/g, ' ').trim());
-                        return `<div class="d-flex justify-content-between align-items-center mb-2 p-2 rounded" style="background:rgba(244,63,94,0.06);border-left:2px solid rgba(244,63,94,0.4);">
-                            <span class="text-light" style="font-size:0.68rem;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;" title="${escapeHtml(f.name)}">${clean}</span>
-                            <span class="badge" style="background:rgba(244,63,94,0.12);color:#fda4af;border:1px solid rgba(244,63,94,0.3);font-size:0.6rem;">✗ VẮNG</span>
-                        </div>`;
-                    }).join('');
-                } else if (absentEl) {
-                    absentEl.innerHTML = '<span class="text-success small"><i class="fas fa-check-circle me-1"></i>Không có đặc trưng quan trọng nào vắng mặt.</span>';
-                }
-            }, 50);
-        }
-
-        html += `
-        <!-- ═══ TRANSPARENT PIPELINE ═══ -->
-        <div class="row mt-4 g-3" id="transparent-pipeline">
-            <div class="col-12">
-                <h5 class="text-white mb-3" style="letter-spacing:1px;">
-                    <i class="fas fa-eye me-2" style="color:var(--neon-cyan);"></i> Đường Ống Phân Tích Trong Suốt
-                </h5>
+                </section>` : ''}
+                <section class="card">
+                    <div class="h2row mb-3"><h3>Nhật ký phân tích</h3><span class="badge" id="log-status">Đang ghi</span></div>
+                    <div class="terminal" id="session-log-box" tabindex="0" role="region" aria-label="Nhật ký phân tích"></div>
+                </section>
             </div>
 
-            <!-- SHA256 -->
-            <div class="col-12">
-                <div class="p-3 rounded-3" style="background:rgba(34,211,238,0.04);border:1px solid rgba(34,211,238,0.2);">
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <i class="fas fa-fingerprint text-info"></i>
-                        <span class="text-info fw-bold text-uppercase small" style="letter-spacing:1px;">Mã băm SHA-256 (Xác thực tính toàn vẹn file)</span>
-                    </div>
-                    <code class="text-warning" style="word-break:break-all;font-size:0.8rem;">${escapeHtml(data.sha256 || 'N/A')}</code>
+            <div class="stack" id="advanced-report">
+                <h2>Phân tích chuyên sâu</h2>
+                <div class="g2">
+                    <section class="card">
+                        <h3 class="mb-3">Xác suất theo nhóm</h3>
+                        <div style="position:relative;height:300px;"><canvas id="probabilityChart" role="img" aria-label="Xác suất từng nhóm do mô hình Tầng 1 dự đoán"></canvas></div>
+                    </section>
+                    <section class="card">
+                        <h3 class="mb-2">Bằng chứng từ đặc trưng</h3>
+                        <ul class="rows">${featureHtml}</ul>
+                    </section>
                 </div>
-            </div>
 
-            <!-- Binary Vector -->
-            <div class="col-md-6">
-                <div class="card p-3 h-100" style="border-left:3px solid var(--neon-cyan) !important;">
-                    <h6 class="text-info mb-1"><i class="fas fa-table-cells me-2"></i>Ma trận Nhị phân (20 cột đầu)</h6>
-                    <p class="text-light mb-2" style="font-size:0.72rem;opacity:0.7;">Mỗi ô = 1 đặc trưng. <span style="color:#f43f5e;">Đỏ = có mặt (1)</span> / <span style="color:#4ade80;">Xanh = vắng mặt (0)</span></p>
-                    <div>${vectorHtml || '<span class="text-muted small">Không có dữ liệu</span>'}</div>
-                    <div class="mt-2 text-light" style="font-size:0.72rem;opacity:0.6;">
-                        <i class="fas fa-info-circle me-1"></i> Tổng đặc trưng khớp: <strong class="text-info">${data.feature_count || 0}</strong> / ${data.feature_column_names ? data.feature_column_names.length : '?'} hiển thị
-                    </div>
-                </div>
-            </div>
+                <!-- TẦNG 2/3: BÁO CÁO PHÂN TÍCH CHUYÊN SÂU CỤC BỘ -->
+                <div id="code-layers-area">${renderCodeLayers(data)}</div>
 
-            <!-- Static Risk Combos -->
-            <div class="col-md-6">
-                <div class="card p-3 h-100" style="border-left:3px solid var(--neon-red) !important;">
-                    <h6 class="text-danger mb-2"><i class="fas fa-flask me-2"></i>Phân tích Tổ hợp Quyền (Static Risk)</h6>
-                    ${riskComboHtml}
-                </div>
-            </div>
-
-            <!-- Danh sách quyền nguy hiểm đầy đủ -->
-            <div class="col-12">
-                <div class="card p-3" style="border-left:3px solid #facc15 !important;">
-                    <h6 class="text-warning mb-2">
-                        <i class="fas fa-shield-halved me-2"></i>
-                        Danh sách Quyền Nguy hiểm
-                        <span class="badge ms-2" style="background:rgba(250,204,21,0.15);color:#fef08a;border:1px solid rgba(250,204,21,0.4);">
-                            ${data.dangerous_permissions ? data.dangerous_permissions.length : 0} quyền
-                        </span>
-                    </h6>
-                    ${data.dangerous_permissions && data.dangerous_permissions.length > 0
-                        ? `<div class="d-flex flex-wrap gap-2">${data.dangerous_permissions.map(p =>
-                            `<span class="badge" style="background:rgba(250,204,21,0.1);color:#fef08a;border:1px solid rgba(250,204,21,0.3);font-size:0.72rem;">
-                                <i class="fas fa-lock-open me-1"></i>${escapeHtml(p.split('.').pop())}
-                             </span>`).join('')}
-                          </div>`
-                        : `<span class="text-success small"><i class="fas fa-check-circle me-1"></i>Không có quyền nguy hiểm.</span>`
-                    }
-                </div>
-            </div>
-
-            <!-- Đặc Trưng Nhận Diện -->
-            <div class="col-12" id="feature-contribution-section" style="display:none;">
-                <div class="card p-3" style="border-left:3px solid #a78bfa !important;">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="text-light mb-0" style="color:#c4b5fd !important;">
-                            <i class="fas fa-brain me-2" style="color:#a78bfa;"></i>
-                            Đặc Trưng Nhận Diện
-                        </h6>
-                        <span class="badge" style="background:rgba(167,139,250,0.15);color:#c4b5fd;border:1px solid rgba(167,139,250,0.4);font-size:0.7rem;">
-                            contribution = SHAP (XGBoost TreeSHAP)
-                        </span>
-                    </div>
-
-                    <div class="row g-3">
-                        <!-- Cột trái: Top features có mặt & đóng góp cao -->
-                        <div class="col-md-8">
-                            <p class="text-light mb-2" style="font-size:0.72rem;opacity:0.7;">
-                                <i class="fas fa-circle-check me-1 text-success"></i>
-                                Các đặc trưng <strong>có mặt</strong> trong APK và có đóng góp cao nhất vào quyết định phân loại:
-                            </p>
-                            <div id="top-features-bars"></div>
-                        </div>
-
-                        <!-- Cột phải: Top features vắng mặt nhưng quan trọng -->
-                        <div class="col-md-4">
-                            <p class="text-light mb-2" style="font-size:0.72rem;opacity:0.7;">
-                                <i class="fas fa-circle-xmark me-1 text-danger"></i>
-                                Đặc trưng <strong>vắng mặt</strong> nhưng model coi là quan trọng:
-                            </p>
-                            <div id="absent-features-list"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Session Terminal Log -->
-            <div class="col-12">
-                <div class="card p-3" style="border-left:3px solid var(--neon-green) !important;">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="text-success mb-0"><i class="fas fa-terminal me-2"></i>Session Log — Nhật ký Phân tích</h6>
-                        <span class="badge" style="background:rgba(74,222,128,0.15);color:#bbf7d0;border:1px solid rgba(74,222,128,0.3);" id="log-status">
-                            <i class="fas fa-circle-dot me-1" style="font-size:0.6rem;"></i>LIVE
-                        </span>
-                    </div>
-                    <div id="session-log-box" style="background:#000;border:1px solid rgba(74,222,128,0.2);border-radius:8px;padding:12px;height:200px;overflow-y:auto;font-family:'Courier New',monospace;font-size:0.75rem;color:#4ade80;"></div>
-                </div>
-            </div>
-        </div>
-        <!-- ═══ END TRANSPARENT PIPELINE ═══ -->
-
-        <div id="advanced-report" class="row mt-5">
-            <h4 class="text-white mb-3"><i class="fas fa-microchip me-2"></i> Phân tích độ tin cậy AI</h4>
-            <div class="col-md-6">
-                <div class="card p-3 shadow-sm border-0 h-100 bg-dark">
-                    <h6 class="text-light text-center mb-3" style="opacity:0.8;">Phân phối Xác suất Mô hình</h6>
-                    <div class="card-body text-center" style="position: relative; height:250px;">
-                        <canvas id="probabilityChart"></canvas>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card p-3 shadow-sm h-100" style="background: rgba(255,23,68,0.05); border: 1px solid rgba(255,23,68,0.2) !important;">
-                    <h6 class="text-danger mb-3"><i class="fas fa-search me-2"></i> Bằng chứng Cấu thành (Features)</h6>
-                    <ul class="list-group list-group-flush" style="max-height: 230px; overflow-y: auto;">
-                        ${featureHtml}
-                    </ul>
-                </div>
-            </div>
-
-            <!-- TẦNG 2/3: BÁO CÁO PHÂN TÍCH CHUYÊN SÂU CỤC BỘ -->
-            <div class="col-12 mt-4" id="code-layers-area">${renderCodeLayers(data)}</div>
-
-            ${layer4TaskId === undefined && !layer4Info ? '' : `
-            <div class="col-12 mt-4">
-                <div class="card p-3" id="layer4-area">
-                    <h5 class="text-info">Tầng 4 — Hành vi khi chạy APK</h5>
-                    <div class="small text-light" role="status">${escapeHtml(layer4Info && layer4Info.message
+                ${layer4TaskId === undefined && !layer4Info ? '' : `
+                <section class="card" id="layer4-area">
+                    <h3 class="mb-2">Tầng 4: hành vi khi chạy APK</h3>
+                    <div role="status">${escapeHtml(layer4Info && layer4Info.message
                         ? layer4Info.message
                         : (layer4TaskId ? 'Đã xếp hàng phân tích động.' : 'Chưa cấu hình kết nối đến sandbox.'))}</div>
                     <div data-layer4-evidence></div>
-                </div>
-            </div>`}
-            <!-- TẦNG 5: KẾT LUẬN TỔNG HỢP (meta_arbiter) — sơ bộ từ Tầng 1–3, cập nhật khi Tầng 4 kết thúc -->
-            <div class="col-12 mt-4" id="tang5-area">${renderTang5(data)}</div>
-            <!-- TẦNG 5: xác nhận chéo theo họ bằng chứng (family_arbiter) — thêm cạnh, không thay khối trên -->
-            <div class="col-12 mt-3" id="family-arbiter-area">${renderArbiterSummary(data)}</div>
-            <!-- Điểm tham khảo (cũ, combine_verdict) — ngay dưới Tầng 5, đã làm mờ -->
-            <div class="col-12 mt-3" id="deep-report-area">${renderDeepSummary(data)}</div>
+                </section>`}
+                <!-- KẾT LUẬN TỔNG HỢP (meta_arbiter): sơ bộ từ Tầng 1–3, cập nhật khi Tầng 4 kết thúc -->
+                <div id="tang5-area">${renderTang5(data)}</div>
+                <!-- Xác nhận chéo theo họ bằng chứng (family_arbiter): thêm cạnh, không thay khối trên -->
+                <div id="family-arbiter-area">${renderArbiterSummary(data)}</div>
+                <!-- Điểm tham khảo (cũ, combine_verdict) -->
+                <div id="deep-report-area">${renderDeepSummary(data)}</div>
 
-
-
-            ${window._currentTaskId ? `
-            <!-- (Tuỳ chọn) MobSF — chỉ hiện khi server đã cấu hình MobSF -->
-            <div class="col-12" id="mobsf-status-area">
-                <div id="mobsf-status-card" class="p-3 rounded-3 d-flex align-items-center gap-3"
-                     style="background: rgba(168,85,247,0.07); border: 1px solid rgba(168,85,247,0.3); transition: all 0.4s ease;">
-                    <div id="mobsf-spinner" class="spinner-border spinner-border-sm flex-shrink-0" style="color: var(--neon-purple);"></div>
-                    <div class="flex-grow-1">
-                        <div class="fw-bold text-white" style="font-size:0.9rem;">
-                            <i class="fas fa-microscope me-2" style="color:var(--neon-purple);"></i> MobSF (đối chiếu bên ngoài)
-                        </div>
-                        <div class="text-light small mt-1" id="mobsf-status-text" style="opacity:0.8;">Đang xử lý...</div>
+                ${window._currentTaskId ? `
+                <!-- (Tuỳ chọn) MobSF: chỉ hiện khi server đã cấu hình MobSF -->
+                <div id="mobsf-status-area">
+                    <div id="mobsf-status-card" class="callout h2row">
+                        <div id="mobsf-spinner" class="spinner-border spinner-border-sm" aria-hidden="true"></div>
+                        <div class="flex-grow-1"><strong>MobSF (đối chiếu bên ngoài)</strong>
+                            <div id="mobsf-status-text" role="status">Đang xử lý...</div></div>
+                        <div id="mobsf-action-btn"></div>
                     </div>
-                    <div id="mobsf-action-btn" class="flex-shrink-0"></div>
-                </div>
-            </div>` : ''}
+                </div>` : ''}
 
-            <div class="col-12 mt-3 text-center">
-                <button onclick="exportToPDF()" class="btn btn-cyber px-5 py-2 fw-bold"><i class="fas fa-download me-2"></i> Xuất Báo Cáo PDF</button>
+                <button type="button" onclick="exportToPDF()" class="btn btn-cyber justify-self-center"><i class="fas fa-download" aria-hidden="true"></i>Xuất báo cáo PDF</button>
             </div>
         </div>`;
 
@@ -757,7 +599,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (window.malwareChart) { window.malwareChart.destroy(); window.malwareChart = null; }
             const cv = document.getElementById('probabilityChart');
             if (cv && cv.parentElement) {
-                cv.parentElement.innerHTML = '<div class="text-light d-flex align-items-center justify-content-center h-100" style="opacity:0.7;">Không có phân phối xác suất — mô hình không dự đoán vì phân tích chưa đầy đủ.</div>';
+                cv.parentElement.innerHTML = '<p class="text-muted mb-0">Không có phân phối xác suất: mô hình không dự đoán vì phân tích chưa đầy đủ.</p>';
             }
         } else {
             const ctx = document.getElementById('probabilityChart').getContext('2d');
@@ -781,6 +623,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 },
                 options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: 'bottom', labels: { color: chartTheme().text, usePointStyle: true } } } }
             });
+            window.malwareChart.probKeys = probKeys;
         }
 
         if (layer4TaskId) startLayer4Polling(layer4TaskId, data.layer4_state);
@@ -802,7 +645,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const logBox = document.getElementById('session-log-box');
         if (!logBox) return;
 
-        const COLOR_MAP = { 'SUCCESS': '#4ade80', 'WARN': '#facc15', 'ERROR': '#f43f5e', 'INFO': '#94a3b8' };
+        const COLOR_MAP = { 'SUCCESS': 'var(--safe)', 'WARN': 'var(--caution)', 'ERROR': 'var(--danger)' };
 
         async function fetchLog() {
             try {
@@ -811,11 +654,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!data.lines || !data.lines.length) return;
 
                 logBox.innerHTML = data.lines.map(line => {
-                    let color = '#4ade80'; // default green
-                    for (const [key, c] of Object.entries(COLOR_MAP)) {
-                        if (line.includes(`[${key}]`)) { color = c; break; }
-                    }
-                    return `<div style="color:${color};margin-bottom:2px;">${escapeHtml(line)}</div>`;
+                    const key = Object.keys(COLOR_MAP).find(k => line.includes(`[${k}]`));
+                    return `<div${key ? ` style="color:${COLOR_MAP[key]}"` : ''}>${escapeHtml(line)}</div>`;
                 }).join('');
                 logBox.scrollTop = logBox.scrollHeight;
 
@@ -824,7 +664,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (lastLine.includes('HOÀN TẤT') || lastLine.includes('LỖI NGHIÊM TRỌNG')) {
                     clearInterval(window._logPollInterval);
                     const badge = document.getElementById('log-status');
-                    if (badge) { badge.innerHTML = '<i class="fas fa-circle-check me-1"></i>DONE'; badge.style.color = '#4ade80'; }
+                    if (badge) { badge.textContent = 'Đã xong'; badge.className = 'badge bg-success'; }
                 }
             } catch(e) { /* bỏ qua lỗi mạng tạm thời */ }
         }
@@ -973,7 +813,7 @@ document.addEventListener('DOMContentLoaded', function() {
         paint('dynamic-notice-area', 'innerHTML', renderDynamicNotice(data));
         paint('verdict-stage-badge', 'innerHTML', renderStageBadge(data));
         paint('verdict-name', 'textContent', resultName(data));
-        paint('recommendation-text', 'textContent', getRecommendation(data.class_name || data.class, data));
+        paint('recommendation-text', 'textContent', plainText(getRecommendation(data.class_name || data.class, data)));
         rememberScan();
         return true;
     }
@@ -1002,65 +842,30 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 textEl.textContent = s.message || 'Đang xử lý...';
 
+                const finish = (tone, icon) => {
+                    clearInterval(pollInterval);
+                    if (card) card.className = 'callout callout--' + tone + ' h2row';
+                    if (spinnerEl) spinnerEl.outerHTML = `<i class="fas ${icon}" aria-hidden="true"></i>`;
+                };
                 if (s.status === 'completed') {
-                    clearInterval(pollInterval);
                     window._mobsfHash = s.mobsf_hash;
-
-                    // Card chuyển sang màu xanh thành công
-                    if (card) {
-                        card.style.background = 'rgba(74,222,128,0.06)';
-                        card.style.border     = '1px solid rgba(74,222,128,0.4)';
-                    }
-                    if (spinnerEl) {
-                        spinnerEl.classList.remove('spinner-border','spinner-border-sm');
-                        spinnerEl.innerHTML = '<i class="fas fa-circle-check fa-lg" style="color:#4ade80;"></i>';
-                    }
-
-                    // Nút mở MobSF trực tiếp
+                    finish('safe', 'fa-circle-check');
                     if (actionEl) {
-                        actionEl.innerHTML = `
-                            <a href="${escapeHtml(s.mobsf_link)}" target="_blank" rel="noopener"
-                               class="btn fw-bold px-4 py-2 d-flex align-items-center gap-2"
-                               style="background:linear-gradient(135deg,rgba(74,222,128,0.15),rgba(74,222,128,0.05));
-                                      border:1px solid #4ade80;color:#fff;border-radius:10px;
-                                      box-shadow:0 0 14px rgba(74,222,128,0.25);text-decoration:none;">
-                                <i class="fas fa-arrow-up-right-from-square" style="color:#4ade80;"></i>
-                                Xem Báo Cáo MobSF
-                            </a>`;
+                        actionEl.innerHTML = `<a href="${escapeHtml(s.mobsf_link)}" target="_blank" rel="noopener" class="btn btn-ghost">
+                            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>Xem báo cáo MobSF</a>`;
                     }
-
-                } else if (s.status === 'offline') {
-                    clearInterval(pollInterval);
-                    if (card) {
-                        card.style.background = 'rgba(250,204,21,0.06)';
-                        card.style.border     = '1px solid rgba(250,204,21,0.35)';
-                    }
-                    if (spinnerEl) {
-                        spinnerEl.classList.remove('spinner-border','spinner-border-sm');
-                        spinnerEl.innerHTML = '<i class="fas fa-plug-circle-xmark fa-lg" style="color:#facc15;"></i>';
-                    }
-
-                } else if (s.status === 'error') {
-                    clearInterval(pollInterval);
-                    if (card) {
-                        card.style.background = 'rgba(244,63,94,0.06)';
-                        card.style.border     = '1px solid rgba(244,63,94,0.35)';
-                    }
-                    if (spinnerEl) {
-                        spinnerEl.classList.remove('spinner-border','spinner-border-sm');
-                        spinnerEl.innerHTML = '<i class="fas fa-triangle-exclamation fa-lg" style="color:#f43f5e;"></i>';
-                    }
-                }
+                } else if (s.status === 'offline') finish('caution', 'fa-plug-circle-xmark');
+                else if (s.status === 'error') finish('danger', 'fa-triangle-exclamation');
             } catch(e) { /* bỏ qua lỗi mạng tạm thời */ }
         }, 4000);
     }
 
     // ===== BÁO CÁO CHUYÊN SÂU CỤC BỘ (không cần MobSF) =====
     const SEV = {
-        critical: ['#ef4444', 'NGHIÊM TRỌNG'], high: ['#f43f5e', 'CAO'], medium: ['#facc15', 'TRUNG BÌNH'],
-        low: ['#38bdf8', 'THẤP'], info: ['#94a3b8', 'THÔNG TIN']
+        critical: ['var(--danger)', 'NGHIÊM TRỌNG'], high: ['var(--danger)', 'CAO'], medium: ['var(--caution)', 'TRUNG BÌNH'],
+        low: ['var(--info)', 'THẤP'], info: ['var(--muted)', 'THÔNG TIN']
     };
-    const LEVEL_COLOR = { danger: '#f43f5e', warning: '#fb923c', caution: '#facc15', safe: '#4ade80' };
+    const LEVEL_COLOR = { danger: 'var(--danger)', warning: 'var(--c-riskware)', caution: 'var(--caution)', safe: 'var(--safe)' };
 
     // ---- Độ phủ bằng chứng động (tách khỏi mức nguy cơ), dùng chung cho web và PDF ----
     const DYNAMIC_NONE = { status: 'skipped', execution: 'not_attempted', coverage: 'none', reason: 'NOT_RUN',
@@ -1069,6 +874,8 @@ document.addEventListener('DOMContentLoaded', function() {
     function riskTone(level) {
         return level === 'Rất cao' || level === 'Cao' ? 'danger' : level === 'Thấp' ? 'safe' : 'caution';
     }
+    // Câu chữ từ máy chủ có biểu tượng đứng đầu; trên màn hình chỉ giữ chữ.
+    const plainText = s => String(s ?? '').replace(/^[^\p{L}\p{N}]+/u, '');
     const isBenign = d => String(d.class) === '1' || d.class_name === 'Benign';
 
     // Chỉ nói "an toàn" khi app đã chạy thật, thu đủ nguồn và không họ bằng chứng nào vượt ngưỡng.
@@ -1158,7 +965,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function sevBadge(sev) {
         const [c, label] = SEV[sev] || SEV.info;
-        return `<span class="badge me-2" style="background:${c}22;color:${c};border:1px solid ${c}88;min-width:84px;">${label}</span>`;
+        return `<span class="sev" style="--k:${c}">${label}</span>`;
     }
 
     function renderCodeLayers(data) {
@@ -1170,43 +977,43 @@ document.addEventListener('DOMContentLoaded', function() {
         const evidence = f => {
             const calls = f.calls || [];
             const sources = f.sources || [], sinks = f.sinks || [];
-            return `<div class="font-monospace small text-info" style="overflow-wrap:anywhere;">${escapeHtml(f.file_path || (f.class_name ? `${f.class_name}->${f.method_name}${f.descriptor}` : 'Chỉ báo cấu trúc lớp'))}</div>
-                <div class="small text-light mb-2">${escapeHtml(origins[f.origin] || origins.unknown)}</div>
-                ${calls.map(c => `<div class="small text-light" style="overflow-wrap:anywhere;">${api(c)}</div>`).join('')}
-                ${sources.length ? '<div class="small text-warning mt-2">API nhạy cảm:</div>' + sources.map(c => `<div class="small text-light" style="overflow-wrap:anywhere;">${api(c)}</div>`).join('') : ''}
-                ${sinks.length ? '<div class="small text-warning mt-2">API mạng:</div>' + sinks.map(c => `<div class="small text-light" style="overflow-wrap:anywhere;">${api(c)}</div>`).join('') : ''}
-                ${(f.matches || []).map(s => `<div class="small text-light" style="overflow-wrap:anywhere;">YARA ${escapeHtml(s.identifier)} @${s.offset}: <code>${escapeHtml(s.value)}</code></div>`).join('')}
-                ${(f.strings || []).map(s => `<div class="small text-light mt-2" style="overflow-wrap:anywhere;">Chuỗi ${s.offset == null ? '(trường URI)' : '@' + s.offset}: <code>${escapeHtml(s.value)}${s.preview_truncated ? '…' : ''}</code></div>`).join('')}
-                ${f.string_proof ? `<div class="small text-light mt-2" style="overflow-wrap:anywhere;">Chuỗi gốc <code>${escapeHtml(f.string_proof.original)}</code> → <code>${escapeHtml(f.string_proof.decoded)}</code> (đảo ngược, @${escapeHtml(f.string_proof.literal_offset)}). Dùng tại <code>${escapeHtml(f.string_proof.use_api)}</code> @${escapeHtml(f.string_proof.use_offset)}.</div>` : ''}
-                ${f.flow_confirmed === false ? '<div class="small text-warning mt-2">Chỉ báo tĩnh; chưa xác nhận luồng dữ liệu hoặc thực thi.</div>' : ''}
-                <div class="small text-light mt-1">Mã bằng chứng: ${escapeHtml(f.evidence_id || '')}</div>`;
+            return `<div class="font-monospace small" style="overflow-wrap:anywhere;">${escapeHtml(f.file_path || (f.class_name ? `${f.class_name}->${f.method_name}${f.descriptor}` : 'Chỉ báo cấu trúc lớp'))}</div>
+                <div class="small mb-2">${escapeHtml(origins[f.origin] || origins.unknown)}</div>
+                ${calls.map(c => `<div class="small" style="overflow-wrap:anywhere;">${api(c)}</div>`).join('')}
+                ${sources.length ? '<div class="small fw-semibold mt-2">API nhạy cảm:</div>' + sources.map(c => `<div class="small" style="overflow-wrap:anywhere;">${api(c)}</div>`).join('') : ''}
+                ${sinks.length ? '<div class="small fw-semibold mt-2">API mạng:</div>' + sinks.map(c => `<div class="small" style="overflow-wrap:anywhere;">${api(c)}</div>`).join('') : ''}
+                ${(f.matches || []).map(s => `<div class="small" style="overflow-wrap:anywhere;">YARA ${escapeHtml(s.identifier)} @${s.offset}: <code>${escapeHtml(s.value)}</code></div>`).join('')}
+                ${(f.strings || []).map(s => `<div class="small mt-2" style="overflow-wrap:anywhere;">Chuỗi ${s.offset == null ? '(trường URI)' : '@' + s.offset}: <code>${escapeHtml(s.value)}${s.preview_truncated ? '…' : ''}</code></div>`).join('')}
+                ${f.string_proof ? `<div class="small mt-2" style="overflow-wrap:anywhere;">Chuỗi gốc <code>${escapeHtml(f.string_proof.original)}</code> → <code>${escapeHtml(f.string_proof.decoded)}</code> (đảo ngược, @${escapeHtml(f.string_proof.literal_offset)}). Dùng tại <code>${escapeHtml(f.string_proof.use_api)}</code> @${escapeHtml(f.string_proof.use_offset)}.</div>` : ''}
+                ${f.flow_confirmed === false ? '<div class="small text-muted mt-2">Chỉ báo tĩnh; chưa xác nhận luồng dữ liệu hoặc thực thi.</div>' : ''}
+                <div class="small mt-1">Mã bằng chứng: ${escapeHtml(f.evidence_id || '')}</div>`;
         };
         const card = (title, layer) => {
             const counts = layer.counts_by_origin || {}, findings = layer.findings || [];
             const artifacts = layer.artifacts;
             const files = artifacts ? [...(artifacts.embedded_payloads || []), ...(artifacts.native_libs || [])] : [];
             const statuses = {completed: 'Hoàn tất phạm vi luật', partial: 'Chưa đầy đủ', unavailable: 'Không khả dụng'};
-            return `<div class="col-lg-6"><div class="card p-3 h-100">
-                <h5 class="text-info">${title}</h5>
-                <div class="small text-light mb-2">${escapeHtml(statuses[layer.status] || layer.status)} · phiên bản ${escapeHtml(layer.version || 'cũ')}
+            return `<section class="card">
+                <h3 class="mb-2">${title}</h3>
+                <div class="small mb-2">${escapeHtml(statuses[layer.status] || layer.status)} · phiên bản ${escapeHtml(layer.version || 'cũ')}
                     · Điểm chỉ báo: ${layer.score == null ? 'Chưa đủ dữ liệu' : layer.score + '/100'} (không phải xác suất mã độc)</div>
-                <div class="text-light small mb-2">${layer.finding_count} phát hiện trong ${layer.methods_scanned} hàm đã kiểm tra.
-                    ${layer.status !== 'completed' ? `<span class="text-warning">${layer.analysis_errors || 0} lỗi/giới hạn phân tích.</span>` : ''}</div>
-                <div class="small text-light mb-3">Mã ứng dụng: ${counts.application || 0} · Thư viện: ${counts.third_party || 0} · Chưa xác định: ${counts.unknown || 0}</div>
-                ${artifacts ? `<div class="small text-light mb-2">Entropy DEX: ${artifacts.dex_entropy} · Tỷ lệ lớp tên ngắn: ${Math.round(artifacts.obfuscated_class_ratio * 100)}%</div>
-                    <div class="small text-light mb-2">YARA: ${escapeHtml(artifacts.yara_status || 'Chưa chạy')} · ${artifacts.counts?.yara_matches || 0} kết quả khớp. Các khớp trong DEX không chứng minh lời gọi được thực thi.</div>
-                    <details class="small text-light mb-3"><summary>Payload và thư viện native được liệt kê (${files.length})</summary>${files.map(p => `<div style="overflow-wrap:anywhere;">${escapeHtml(p)}</div>`).join('') || 'Không có mục được liệt kê.'}</details>` : ''}
-                <details><summary class="text-white">Xem bằng chứng (${findings.length}${layer.truncated ? '/' + layer.finding_count : ''})</summary>
-                    <div style="max-height:480px;overflow:auto;">${findings.map(f => `<div class="border-bottom border-secondary py-3">${sevBadge(f.severity)}<strong class="text-white small">${escapeHtml(f.title)}</strong>${evidence(f)}</div>`).join('') || '<p class="small text-light mt-2">Chưa tìm thấy dấu hiệu trong phạm vi luật hiện có.</p>'}</div>
+                <div class="small mb-2">${layer.finding_count} phát hiện trong ${layer.methods_scanned} hàm đã kiểm tra.
+                    ${layer.status !== 'completed' ? `<span class="fw-semibold">${layer.analysis_errors || 0} lỗi/giới hạn phân tích.</span>` : ''}</div>
+                <div class="small mb-3">Mã ứng dụng: ${counts.application || 0} · Thư viện: ${counts.third_party || 0} · Chưa xác định: ${counts.unknown || 0}</div>
+                ${artifacts ? `<div class="small mb-2">Entropy DEX: ${artifacts.dex_entropy} · Tỷ lệ lớp tên ngắn: ${Math.round(artifacts.obfuscated_class_ratio * 100)}%</div>
+                    <div class="small mb-2">YARA: ${escapeHtml(artifacts.yara_status || 'Chưa chạy')} · ${artifacts.counts?.yara_matches || 0} kết quả khớp. Các khớp trong DEX không chứng minh lời gọi được thực thi.</div>
+                    <details class="small mb-3"><summary>Payload và thư viện native được liệt kê (${files.length})</summary>${files.map(p => `<div style="overflow-wrap:anywhere;">${escapeHtml(p)}</div>`).join('') || 'Không có mục được liệt kê.'}</details>` : ''}
+                <details><summary>Xem bằng chứng (${findings.length}${layer.truncated ? '/' + layer.finding_count : ''})</summary>
+                    <div style="max-height:480px;overflow:auto;" tabindex="0">${findings.map(f => `<div class="code-hit">${sevBadge(f.severity)}<strong class="ms-2">${escapeHtml(f.title)}</strong>${evidence(f)}</div>`).join('') || '<p class="small mt-2">Chưa tìm thấy dấu hiệu trong phạm vi luật hiện có.</p>'}</div>
                 </details>
-                ${layer.truncated ? '<div class="small text-warning">Danh sách bằng chứng đã được giới hạn; tổng số phát hiện vẫn được thống kê.</div>' : ''}
-                ${(layer.issues || []).length ? `<details class="small text-warning mt-2"><summary>Lỗi và giới hạn</summary>${layer.issues.map(e => `<div style="overflow-wrap:anywhere;">${escapeHtml(e.component)}: ${escapeHtml(e.reason)}</div>`).join('')}</details>` : ''}
-                <ul class="small text-light mt-3 mb-0">${layer.limitations.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>
-            </div></div>`;
+                ${layer.truncated ? '<div class="small">Danh sách bằng chứng đã được giới hạn; tổng số phát hiện vẫn được thống kê.</div>' : ''}
+                ${(layer.issues || []).length ? `<details class="small mt-2"><summary>Lỗi và giới hạn</summary>${layer.issues.map(e => `<div style="overflow-wrap:anywhere;">${escapeHtml(e.component)}: ${escapeHtml(e.reason)}</div>`).join('')}</details>` : ''}
+                <ul class="small mt-3 mb-0">${layer.limitations.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>
+            </section>`;
         };
-        return `${errorBanner}<div class="text-light small mb-3">Tầng 2 và 3 cùng thuộc họ bằng chứng hành vi trong mã; điểm chỉ báo chưa cộng vào bộ trọng tài cũ.</div>
-            <button type="button" class="btn btn-sm btn-outline-info mb-3" onclick="downloadCodeLayers()">Tải bằng chứng tầng 2/3 (JSON)</button>
-            <div class="row g-3">${card('Tầng 2 — Che giấu và nạp mã', deep.layer2)}${card('Tầng 3 — Nguy cơ rò rỉ dữ liệu', deep.layer3)}</div>`;
+        return `${errorBanner}<div class="small mb-3">Tầng 2 và 3 cùng thuộc họ bằng chứng hành vi trong mã; điểm chỉ báo chưa cộng vào bộ trọng tài cũ.</div>
+            <button type="button" class="btn btn-ghost mb-3" onclick="downloadCodeLayers()">Tải bằng chứng tầng 2/3 (JSON)</button>
+            <div class="g2">${card('Tầng 2: che giấu và nạp mã', deep.layer2)}${card('Tầng 3: nguy cơ rò rỉ dữ liệu', deep.layer3)}</div>`;
     }
 
     // Tầng 5 (meta_arbiter.weighted_vote). Chỉ dùng escapeHtml; đặt ngay trước hàm tóm tắt
@@ -1218,36 +1025,36 @@ document.addEventListener('DOMContentLoaded', function() {
         const UNKNOWN = 'Không xác định';
         const unknown = t.label === UNKNOWN;
         const pct = v => (v === null || v === undefined || isNaN(v)) ? '—' : `${Math.round(Number(v) * 1000) / 10}%`;
-        const color = unknown ? '#facc15' : (t.label === 'Benign' ? '#4ade80' : '#f43f5e');
-        const names = {L1: 'Tầng 1 — Học máy tĩnh', L2: 'Tầng 2 — Làm rối (gần đúng, trọng số 0)',
-                       L3: 'Tầng 3 — Luật hành vi', L4: 'Tầng 4 — Phân tích động'};
+        const color = unknown ? 'var(--caution)' : (t.label === 'Benign' ? 'var(--safe)' : 'var(--danger)');
+        const names = {L1: 'Tầng 1: học máy tĩnh', L2: 'Tầng 2: làm rối (gần đúng, trọng số 0)',
+                       L3: 'Tầng 3: luật hành vi', L4: 'Tầng 4: phân tích động'};
         const present = t.layers_present || [], ev = t.evidence_by_layer || {};
-        const layersHtml = ['L1', 'L2', 'L3', 'L4'].map(k => `<li class="list-group-item bg-transparent border-secondary text-white small">
+        const layersHtml = ['L1', 'L2', 'L3', 'L4'].map(k => `<li>
                 <strong>${escapeHtml(names[k])}</strong>
                 ${k === 'L4' && t.l4_family_only && present.includes(k) ? '<span class="badge bg-success ms-1">có mặt (họ C)</span>'
                   : present.includes(k) ? '<span class="badge bg-success ms-1">có mặt</span>' : '<span class="badge bg-secondary ms-1">vắng</span>'}
-                ${(ev[k] || []).map(e => `<div style="opacity:.75;overflow-wrap:anywhere;">${escapeHtml(e)}</div>`).join('')}
+                ${(ev[k] || []).map(e => `<div class="small text-muted" style="overflow-wrap:anywhere;">${escapeHtml(e)}</div>`).join('')}
             </li>`).join('');
         const errs = (t.layer_errors || []).length
-            ? `<div class="small text-warning mt-2">Lỗi tầng: ${t.layer_errors.map(e => escapeHtml(e)).join(' | ')}</div>` : '';
+            ? `<div class="callout callout--caution mt-3">Lỗi tầng: ${t.layer_errors.map(e => escapeHtml(e)).join(' | ')}</div>` : '';
         const era = t.era_biased
-            ? '<div class="callout callout--caution mb-3"><i class="fas fa-clock-rotate-left me-1"></i> Nhãn họ có thể phản ánh thời đại của mẫu — chỉ nên tin kết luận độc/sạch.</div>' : '';
+            ? '<div class="callout callout--caution mb-3">Nhãn họ có thể phản ánh thời đại của mẫu; chỉ nên tin kết luận độc/sạch.</div>' : '';
         const second = unknown
-            ? `<div class="small text-warning mt-2">Lý do: ${escapeHtml(t.reason || 'Không đủ căn cứ để kết luận')}</div>`
-            : `<div class="small text-light mt-2">Độ tin cậy: ${pct(t.confidence)}</div>`;
-        return `<div class="p-3 rounded-3" style="background:${color}0f;border:1px solid ${color}66;">
-            <h6 class="text-white mb-3"><i class="fas fa-scale-balanced me-2"></i> Tổng hợp kết quả — Bỏ phiếu có trọng số (đối chứng)</h6>
+            ? `<p>Lý do: ${escapeHtml(t.reason || 'Không đủ căn cứ để kết luận')}</p>`
+            : `<p>Độ tin cậy: ${pct(t.confidence)}</p>`;
+        return `<section class="card">
+            <h3 class="mb-3">Tổng hợp kết quả: bỏ phiếu có trọng số (đối chứng)</h3>
             ${era}
-            <div class="row g-3 align-items-start">
-                <div class="col-md-4 text-center">
-                    <div class="fw-bold" style="font-size:1.6rem;color:${color};">${escapeHtml(t.label)}</div>
-                    <div class="text-light small">Mức rủi ro: ${escapeHtml(t.risk_level)}</div>
-                    <div class="text-light small">P(độc): ${pct(t.p_malicious)}</div>
+            <div class="conclude">
+                <div>
+                    <div class="conclude-name" style="color:${color}">${escapeHtml(t.label)}</div>
+                    <p>Mức rủi ro: ${escapeHtml(t.risk_level)}</p>
+                    <p>P(độc): ${pct(t.p_malicious)}</p>
                     ${second}
                 </div>
-                <div class="col-md-8"><ul class="list-group list-group-flush">${layersHtml}</ul>${errs}</div>
+                <div><ul class="rows">${layersHtml}</ul>${errs}</div>
             </div>
-        </div>`;
+        </section>`;
     }
 
     // Tầng 5 (family_arbiter): xác nhận chéo theo họ bằng chứng A/B/C. Chỉ dùng escapeHtml.
@@ -1255,51 +1062,44 @@ document.addEventListener('DOMContentLoaded', function() {
         const arb = data && data.arbiter;
         if (!arb) return '';
         if (arb.error || !arb.families) return `<div class="alert alert-warning"><i class="fas fa-triangle-exclamation me-1"></i>${escapeHtml(arb.error || 'Không có kết quả trọng tài theo họ.')}</div>`;
-        const color = LEVEL_COLOR[arb.level] || '#94a3b8';
+        const color = LEVEL_COLOR[arb.level] || 'var(--muted)';
         const ranFully = arb.families.some(f => f.key === 'C' && f.available && !f.partial);
         const LEVEL_NAME = { danger: 'NGUY HIỂM', warning: 'ĐÁNG NGỜ', caution: 'CẦN LƯU Ý', safe: ranFully ? 'AN TOÀN' : 'CHƯA PHÁT HIỆN', unknown: 'CHƯA ĐỦ BẰNG CHỨNG' };
         const famHtml = arb.families.map(f => {
-            if (!f.available) return `
-                <div class="mb-3"><div class="d-flex justify-content-between small text-light"><span>${escapeHtml(f.label)}</span><span class="badge bg-secondary">Vắng mặt</span></div>
-                <div class="small" style="opacity:.6;">${escapeHtml((f.notes || [])[0] || '')} — không tính là sạch</div></div>`;
-            const pct = Math.round(f.score * 100), c = f.strength === 'strong' ? '#f43f5e' : f.over ? '#fb923c' : '#4ade80';
+            const badge = /^[ABC]$/.test(f.key) ? `<span class="ln" style="--k:var(--l${f.key.toLowerCase()})" aria-hidden="true">${f.key}</span>` : '';
+            const head = (right) => `<div class="fam-head">${badge}<span>${escapeHtml(f.label)}${f.available && f.partial ? ' (cận dưới)' : ''}</span>${right}</div>`;
+            if (!f.available) return `<li>${head('<span class="badge bg-secondary">Vắng mặt</span>')}
+                <p class="small text-muted mb-0">${escapeHtml((f.notes || [])[0] || '')} (không tính là sạch)</p></li>`;
+            const c = f.strength === 'strong' ? 'var(--danger)' : f.over ? 'var(--c-riskware)' : 'var(--safe)';
             const tag = f.strength === 'strong' ? 'Vượt ngưỡng mạnh' : f.over ? 'Vượt ngưỡng' : 'Dưới ngưỡng';
             const caps = (f.evidence || []).filter(e => e.capability).slice(0, 8)
-                .map(e => `<span class="badge me-1 mb-1" style="background:rgba(255,255,255,.08);color:#e2e8f0;font-weight:500;">${escapeHtml(e.capability)}</span>`).join('');
-            return `
-                <div class="mb-3"><div class="d-flex justify-content-between small text-light"><span>${escapeHtml(f.label)}${f.partial ? ' <span class="text-warning">(cận dưới)</span>' : ''}</span>
-                    <span><span class="badge" style="background:${c}33;color:${c};">${tag}</span> ${f.score.toFixed(2)}${f.raw_score != null && f.raw_score !== f.score ? ` <span style="opacity:.55;">(gốc ${f.raw_score.toFixed(2)})</span>` : ''}</span></div>
-                <div style="position:relative;height:8px;background:rgba(255,255,255,.1);border-radius:4px;margin-top:4px;">
-                    <div style="height:8px;width:${Math.min(100, pct)}%;background:${c};border-radius:4px;"></div>
-                    <div title="Ngưỡng ${f.threshold}" style="position:absolute;top:-3px;left:${f.threshold * 100}%;width:2px;height:14px;background:#fff;opacity:.8;"></div>
-                    <div title="Ngưỡng mạnh ${f.strong_threshold}" style="position:absolute;top:-3px;left:${f.strong_threshold * 100}%;width:2px;height:14px;background:#fff;opacity:.4;"></div>
-                </div>${caps ? `<div class="mt-2">${caps}</div>` : ''}</div>`;
+                .map(e => `<span class="chip">${escapeHtml(e.capability)}</span>`).join('');
+            return `<li>${head(`<span class="sev" style="--k:${c}">${tag}</span><b class="num">${f.score.toFixed(2)}</b>`)}
+                <div class="bar"><span style="width:${Math.min(100, Math.round(f.score * 100))}%;background:${c}"></span>
+                    <b class="mark" style="left:${f.threshold * 100}%"></b><b class="mark" style="left:${f.strong_threshold * 100}%"></b></div>
+                <p class="small text-muted mb-0">Vạch ngưỡng ${f.threshold}, ngưỡng mạnh ${f.strong_threshold}${f.raw_score != null && f.raw_score !== f.score ? ` (gốc ${f.raw_score.toFixed(2)})` : ''}</p>
+                ${caps ? `<div class="chips mt-2">${caps}</div>` : ''}</li>`;
         }).join('');
-        const reasons = (arb.reasons || []).map(r => `<li class="list-group-item bg-transparent border-secondary text-white small">${escapeHtml(r)}</li>`).join('');
-        const ctxItems = (arb.context_items || []).map(c => `<span class="badge me-1 mb-1" style="background:${c.delta < 0 ? '#4ade8033' : c.delta > 0 ? '#fb923c33' : 'rgba(255,255,255,.08)'};color:#e2e8f0;font-weight:500;">${escapeHtml(c.label)} ${c.delta > 0 ? '+' : ''}${Number(c.delta).toFixed(2)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</span>`).join('');
-        const ctxHtml = arb.context_applied ? `<div class="small text-light mb-2"><span style="opacity:.7;">Ngữ cảnh cài đặt:</span> ${ctxItems || '<span style="opacity:.6;">không có yếu tố nào điều chỉnh điểm</span>'}${(arb.context_unknown || []).length ? `<div style="opacity:.5;">Chưa có thông tin: ${(arb.context_unknown || []).length}/5 yếu tố (nguồn cài và thời gian dùng cần đọc từ thiết bị)</div>` : ''}</div>` : '';
+        const reasons = (arb.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('');
+        const ctxItems = (arb.context_items || []).map(c => `<span class="chip${c.delta < 0 ? ' chip--safe' : c.delta > 0 ? ' chip--caution' : ''}" style="white-space:normal">${escapeHtml(c.label)} ${c.delta > 0 ? '+' : ''}${Number(c.delta).toFixed(2)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</span>`).join('');
+        const ctxHtml = arb.context_applied ? `<div class="mt-3"><p class="fw-semibold mb-2">Ngữ cảnh cài đặt</p><div class="chips">${ctxItems || '<span class="text-muted">Không có yếu tố nào điều chỉnh điểm.</span>'}</div>${(arb.context_unknown || []).length ? `<p class="small text-muted mt-2 mb-0">Chưa có thông tin: ${(arb.context_unknown || []).length}/5 yếu tố (nguồn cài và thời gian dùng cần đọc từ thiết bị).</p>` : ''}</div>` : '';
         const tm = arb.thresholds_meta || {};
         const calibHtml = arb.thresholds_calibrated
-            ? `<div class="text-success small"><i class="fas fa-circle-check me-1"></i>Ngưỡng họ ${escapeHtml((tm.calibrated_families || []).join(', '))} đã hiệu chỉnh trên ${escapeHtml(String(tm.n_benign == null ? '?' : tm.n_benign))} ứng dụng sạch (${escapeHtml(tm.benign_source || '')}); các họ còn lại dùng giá trị đề xuất.</div>`
-            : '<div class="text-warning small"><i class="fas fa-circle-info me-1"></i>Ngưỡng là giá trị đề xuất, chưa hiệu chỉnh trên tập ứng dụng sạch.</div>';
-        return `
-        <div class="p-3 rounded-3" style="background:${color}0f;border:1px solid ${color}66;">
-            <h6 class="text-white mb-3"><i class="fas fa-code-branch me-2"></i> Tổng hợp kết quả — Xác nhận chéo theo họ bằng chứng</h6>
-            <div class="row g-3 align-items-center">
-                <div class="col-md-4 text-center">
-                    <div style="font-size:1.6rem;font-weight:900;line-height:1.1;color:${color};">${LEVEL_NAME[arb.level] || '—'}</div>
-                    <div class="text-light small mt-1" style="opacity:.7;">${(arb.families_over || []).length}/3 HỌ BẰNG CHỨNG VƯỢT NGƯỠNG</div>
-                    <div class="fw-bold mt-2 small" style="color:${color};">${escapeHtml(arb.verdict)}</div>
-                    ${arb.action ? `<div class="small text-light mt-2" style="opacity:.85;"><i class="fas fa-hand-point-right me-1"></i>${escapeHtml(arb.action)}</div>` : ''}
+            ? `<p class="small text-muted mt-3 mb-0">Ngưỡng họ ${escapeHtml((tm.calibrated_families || []).join(', '))} đã hiệu chỉnh trên ${escapeHtml(String(tm.n_benign == null ? '?' : tm.n_benign))} ứng dụng sạch (${escapeHtml(tm.benign_source || '')}); các họ còn lại dùng giá trị đề xuất.</p>`
+            : '<p class="small text-muted mt-3 mb-0">Ngưỡng là giá trị đề xuất, chưa hiệu chỉnh trên tập ứng dụng sạch.</p>';
+        return `<section class="card">
+            <h3 class="mb-3">Tổng hợp kết quả — Xác nhận chéo theo họ bằng chứng</h3>
+            <div class="conclude">
+                <div>
+                    <div class="conclude-name" style="color:${color}">${LEVEL_NAME[arb.level] || '—'}</div>
+                    <p class="fw-semibold">${(arb.families_over || []).length}/3 HỌ BẰNG CHỨNG VƯỢT NGƯỠNG</p>
+                    <p>${escapeHtml(arb.verdict)}</p>
+                    ${arb.action ? `<p>${escapeHtml(arb.action)}</p>` : ''}
                 </div>
-                <div class="col-md-8">
-                    ${famHtml}
-                    ${ctxHtml}
-                    ${calibHtml}
-                </div>
+                <div><ul class="rows fams">${famHtml}</ul>${ctxHtml}${calibHtml}</div>
             </div>
-            <ul class="list-group list-group-flush mt-3">${reasons}</ul>
-        </div>`;
+            ${reasons ? `<ul class="reasons">${reasons}</ul>` : ''}
+        </section>`;
     }
 
     window.downloadCodeLayers = function() {
@@ -1317,96 +1117,82 @@ document.addEventListener('DOMContentLoaded', function() {
     function renderDeepSummary(data) {
         const deep = data.deep, v = data.verdict;
         if (!deep || !v) return '';
-        const color = LEVEL_COLOR[v.level] || '#94a3b8';
         const top = (deep.findings || []).filter(f => f.score > 0).slice(0, 6);
         const topHtml = top.length
-            ? top.map(f => `<li class="list-group-item bg-transparent border-secondary text-white small d-flex align-items-start">
-                    ${sevBadge(f.severity)}<div><strong>${escapeHtml(f.title)}</strong>${f.detail ? `<div style="opacity:.65;">${escapeHtml(f.detail)}</div>` : ''}</div></li>`).join('')
-            : '<li class="list-group-item bg-transparent border-secondary text-success small">✅ Không có phát hiện đáng chú ý.</li>';
+            ? top.map(f => `<li class="hit">${sevBadge(f.severity)}<div><strong>${escapeHtml(f.title)}</strong>${f.detail ? `<div class="small text-muted" style="overflow-wrap:anywhere;">${escapeHtml(f.detail)}</div>` : ''}</div></li>`).join('')
+            : '<li class="text-muted">Không có phát hiện đáng chú ý.</li>';
         const agree = v.engines_agree === null || v.engines_agree === undefined ? '' : v.engines_agree
-            ? '<span class="text-success small"><i class="fas fa-handshake me-1"></i>Hai bộ phân tích đồng thuận</span>'
-            : '<span class="text-warning small"><i class="fas fa-triangle-exclamation me-1"></i>Hai bộ phân tích bất đồng — nên kiểm tra thủ công</span>';
-        const bar = (label, val, c) => val === null || val === undefined ? '' : `
-            <div class="mb-2"><div class="d-flex justify-content-between small text-light"><span>${label}</span><span>${Math.round(val)}/100</span></div>
-            <div style="height:6px;background:rgba(255,255,255,.1);border-radius:3px;"><div style="height:6px;width:${Math.min(100, val)}%;background:${c};border-radius:3px;"></div></div></div>`;
+            ? '<p class="mb-0">Hai bộ phân tích đồng thuận.</p>'
+            : '<p class="mb-0">Hai bộ phân tích bất đồng, nên kiểm tra thủ công.</p>';
+        const bar = (label, val) => val === null || val === undefined ? '' : `
+            <li><div><span>${label}</span><b>${Math.round(val)}/100</b></div><div class="bar"><span style="width:${Math.min(100, val)}%"></span></div></li>`;
         const mlNote = v.ml_risk === null || v.ml_risk === undefined
-            ? '<div class="text-warning small mb-2"><i class="fas fa-circle-info me-1"></i>Mô hình học máy tĩnh chưa được train — kết luận dựa trên các lớp phân tích còn lại.</div>' : '';
-        // Khung cu (combine_verdict): giu de tham khao, KHONG phai ket luan Tang 5 -> lam mo.
-        return `
-        <div class="p-3 rounded-3" style="background:rgba(148,163,184,.05);border:1px dashed rgba(148,163,184,.4);opacity:.85;">
-            <div class="small text-light mb-2" style="opacity:.75;"><i class="fas fa-circle-info me-1"></i>Công thức cũ, chỉ để tham khảo. Kết luận chính là khung xác nhận chéo ở trên.</div>
-            <div class="row g-3 align-items-center">
-                <div class="col-md-4 text-center">
-                    <div style="font-size:1.8rem;font-weight:700;line-height:1;color:#94a3b8;">${v.final_score == null ? '—' : v.final_score}</div>
-                    <div class="text-light small" style="opacity:.7;">Điểm tham khảo (cũ) /100</div>
-                    <div class="small mt-2" style="color:${color};opacity:.8;">${escapeHtml(v.verdict)}</div>
+            ? '<p>Mô hình học máy tĩnh chưa được huấn luyện; kết luận dựa trên các lớp phân tích còn lại.</p>' : '';
+        // Khung cu (combine_verdict): giu de tham khao, KHONG phai ket luan chinh.
+        return `<section class="card">
+            <h3>Phân tích đa lớp (tham khảo)</h3>
+            <p class="panel-note mb-3">Công thức cũ: học máy, luật hành vi, chữ ký và bytecode. Kết luận chính là khung xác nhận chéo ở trên.</p>
+            <div class="conclude">
+                <div>
+                    <div class="conclude-name">${v.final_score == null ? '—' : v.final_score}</div>
+                    <p>Điểm tham khảo (cũ) /100</p>
+                    <p>${escapeHtml(plainText(v.verdict))}</p>
                 </div>
-                <div class="col-md-8">
-                    <h6 class="text-white mb-3"><i class="fas fa-layer-group me-2" style="color:var(--neon-purple);"></i> Phân tích đa lớp (học máy + luật hành vi + chữ ký + bytecode)</h6>
-                    ${mlNote}
-                    ${bar('Mô hình học máy', v.ml_risk, '#a855f7')}
-                    ${bar('Luật hành vi / bytecode / manifest', v.rule_score, '#38bdf8')}
-                    ${agree}
-                </div>
+                <div>${mlNote}
+                    <ul class="contrib">${bar('Mô hình học máy', v.ml_risk)}${bar('Luật hành vi / bytecode / manifest', v.rule_score)}</ul>
+                    ${agree}</div>
             </div>
-            <ul class="list-group list-group-flush mt-3">${topHtml}</ul>
-            <div class="text-center mt-3">
-                <button class="btn btn-cyber px-4 py-2 fw-bold" onclick="openDeepAnalysis()"><i class="fas fa-microscope me-2"></i> Xem Phân Tích Chuyên Sâu</button>
-            </div>
-        </div>`;
+            <ul class="rows mt-3">${topHtml}</ul>
+            <button type="button" class="btn btn-ghost mt-3" onclick="openDeepAnalysis()">Xem phân tích chuyên sâu</button>
+        </section>`;
     }
 
     window.openDeepAnalysis = function() {
         const data = window._lastScanData;
         if (!data || !data.deep) { alert('Chưa có dữ liệu phân tích chuyên sâu.'); return; }
         const d = data.deep, v = data.verdict, i = d.info, m = d.manifest, bc = d.bytecode, ob = d.obfuscation, ce = d.certificate;
-        const kv = (k, val) => `<div class="col-6"><span class="text-light" style="opacity:.7;">${k}:</span><br><span class="text-white" style="word-break:break-all;">${escapeHtml(String(val))}</span></div>`;
-        const card = (title, icon, body) => `<div class="card p-4 mb-3"><h6 class="text-info mb-3"><i class="fas ${icon} me-2"></i>${title}</h6>${body}</div>`;
-        const badges = (arr, c) => arr && arr.length ? arr.map(x => `<span class="badge me-1 mb-1" style="background:${c}22;color:${c};border:1px solid ${c}66;">${escapeHtml(x)}</span>`).join('') : '<span class="text-muted small">Không có</span>';
-        const list = (arr) => arr && arr.length ? `<ul class="list-group list-group-flush" style="max-height:220px;overflow-y:auto;">${arr.map(x => `<li class="list-group-item bg-transparent text-info border-secondary small text-truncate">${escapeHtml(x)}</li>`).join('')}</ul>` : '<span class="text-muted small">Không có</span>';
+        const none = '<span class="text-muted">Không có</span>';
+        const kv = (k, val, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${escapeHtml(String(val))}</dd></div>`;
+        const card = (title, body) => `<section class="card"><h3 class="mb-3">${title}</h3>${body}</section>`;
+        const badges = (arr, cls) => arr && arr.length ? `<div class="chips">${arr.map(x => `<span class="chip ${cls}" style="white-space:normal">${escapeHtml(x)}</span>`).join('')}</div>` : none;
+        const list = arr => arr && arr.length ? `<ul class="rows" tabindex="0" style="max-height:260px;overflow-y:auto;overflow-wrap:anywhere;">${arr.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : none;
 
-        const findingsHtml = (d.findings || []).map(f => `<li class="list-group-item bg-transparent border-secondary text-white small d-flex align-items-start">
-            ${sevBadge(f.severity)}<div class="flex-grow-1"><strong>${escapeHtml(f.title)}</strong> <span class="badge bg-secondary ms-1">${escapeHtml(f.category)}</span>
-            ${f.detail ? `<div style="opacity:.65;">${escapeHtml(f.detail)}</div>` : ''}</div><span class="text-light ms-2" style="opacity:.6;">+${f.score}</span></li>`).join('');
+        const findingsHtml = (d.findings || []).map(f => `<li class="hit">${sevBadge(f.severity)}<div class="flex-grow-1"><strong>${escapeHtml(f.title)}</strong> <span class="badge ms-1">${escapeHtml(f.category)}</span>
+            ${f.detail ? `<div class="small text-muted" style="overflow-wrap:anywhere;">${escapeHtml(f.detail)}</div>` : ''}</div><b class="num">+${f.score}</b></li>`).join('');
 
         const apiHtml = (bc.suspicious_apis || []).filter(a => a.score > 0).map(a =>
-            `<tr><td class="text-white">${escapeHtml(a.label)}</td><td class="text-info">${escapeHtml(a.category)}</td><td class="text-light small">${escapeHtml(a.refs[0] || '')}</td></tr>`).join('');
+            `<tr><td data-l="Hành vi" class="name">${escapeHtml(a.label)}</td><td data-l="Nhóm">${escapeHtml(a.category)}</td><td data-l="Tham chiếu" class="small" style="overflow-wrap:anywhere;">${escapeHtml(a.refs[0] || '')}</td></tr>`).join('');
 
-        const certHtml = (ce.certificates || []).map(c => `
-            <div class="row g-2 mb-2" style="font-size:.82rem;">${kv('Chủ thể', c.subject)}${kv('Nhà phát hành', c.issuer)}${kv('Hiệu lực', c.valid_from.slice(0, 10) + ' → ' + c.valid_to.slice(0, 10))}${kv('Thuật toán', c.algorithm)}
-            <div class="col-12"><span class="text-light" style="opacity:.7;">SHA256 chứng chỉ:</span><br><code class="text-warning small" style="word-break:break-all;">${escapeHtml(c.sha256)}</code></div></div>`).join('')
-            || '<span class="text-muted small">Không đọc được chứng chỉ</span>';
+        const certHtml = (ce.certificates || []).map(c => `<dl class="facts">${kv('Chủ thể', c.subject)}${kv('Nhà phát hành', c.issuer)}${kv('Hiệu lực', c.valid_from.slice(0, 10) + ' đến ' + c.valid_to.slice(0, 10))}${kv('Thuật toán', c.algorithm)}${kv('SHA256 chứng chỉ', c.sha256, 'wide')}</dl>`).join('')
+            || '<span class="text-muted">Không đọc được chứng chỉ</span>';
 
-        const modal = document.createElement('div');
+        // <dialog> tự giữ tiêu điểm và đóng bằng phím Esc.
+        const modal = document.createElement('dialog');
         modal.id = 'deep-analysis-modal';
-        modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);z-index:9999;overflow-y:auto;';
+        modal.className = 'deep-dialog';
+        modal.setAttribute('aria-labelledby', 'deepTitle');
+        modal.addEventListener('close', () => modal.remove());
         modal.innerHTML = `
-        <div style="max-width:960px;margin:40px auto;padding:0 16px 60px;">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h3 class="text-white mb-0"><i class="fas fa-microscope me-2" style="color:var(--neon-purple);"></i> Phân Tích Chuyên Sâu</h3>
-                <button onclick="document.getElementById('deep-analysis-modal').remove()" class="btn btn-outline-secondary text-white"><i class="fas fa-times"></i> Đóng</button>
-            </div>
-            ${card('Thông tin APK', 'fa-info-circle', `<div class="row g-2" style="font-size:.85rem;">
-                ${kv('Package', i.package_name)}${kv('Tên ứng dụng', i.app_name)}${kv('Version', i.version_name + ' (' + i.version_code + ')')}${kv('SDK (min / target)', i.min_sdk + ' / ' + i.target_sdk)}
-                ${kv('Kích thước', i.file_size_kb + ' KB')}${kv('Activity chính', i.main_activity)}${kv('MD5', i.md5)}${kv('SHA1', i.sha1)}
-                <div class="col-12"><span class="text-light" style="opacity:.7;">SHA256:</span><br><code class="text-warning small" style="word-break:break-all;">${escapeHtml(i.sha256)}</code></div></div>`)}
-            ${card('Tất cả phát hiện (' + d.findings.length + ')', 'fa-list-check', `<ul class="list-group list-group-flush">${findingsHtml}</ul>`)}
-            ${card('Chữ ký số — ' + (ce.signed ? 'đã ký (' + ce.schemes.join(', ') + ')' : 'KHÔNG có chữ ký'), 'fa-certificate', certHtml)}
-            ${card('Quyền cực kỳ nhạy cảm (' + m.critical_permissions.length + ')', 'fa-shield-alt', badges(m.critical_permissions.map(p => p.name.split('.').pop() + ' — ' + p.reason), '#f43f5e'))}
-            ${card('Quyền nguy hiểm (' + m.dangerous_permissions.length + ')', 'fa-triangle-exclamation', badges(m.dangerous_permissions.map(p => p.split('.').pop()), '#facc15'))}
-            ${card('Thành phần Manifest', 'fa-cubes', `<div class="row g-2 mb-2" style="font-size:.85rem;">
-                ${kv('Activity', m.components.activity ?? 0)}${kv('Service', m.components.service ?? 0)}${kv('Receiver', m.components.receiver ?? 0)}${kv('Provider', m.components.provider ?? 0)}
-                ${kv('Debuggable', m.flags.debuggable ? 'CÓ' : 'Không')}${kv('Allow backup', m.flags.allow_backup ? 'Có' : 'Không')}</div>
-                <div class="text-light small mb-1">Exported không có permission bảo vệ:</div>${list(m.exported_unprotected)}`)}
-            ${card('API nhạy cảm trong bytecode', 'fa-code', apiHtml ? `<table class="table table-sm table-dark mb-0"><thead><tr><th>Hành vi</th><th>Nhóm</th><th>Tham chiếu</th></tr></thead><tbody>${apiHtml}</tbody></table>` : '<span class="text-muted small">Không có</span>')}
-            ${card('URL phát hiện (' + bc.url_total + ' tổng, hiển thị ' + bc.urls.length + ' đáng chú ý)', 'fa-link', list(bc.urls))}
-            ${card('Che giấu / đóng gói', 'fa-mask', `<div class="row g-2" style="font-size:.85rem;">
-                ${kv('Số tệp DEX', ob.dex_count)}${kv('Entropy DEX', ob.dex_entropy)}${kv('Số lớp', ob.class_count)}${kv('Lớp tên rút gọn', Math.round(ob.obfuscated_class_ratio * 100) + '%')}
-                ${kv('Thư viện native', ob.native_libs.length + (ob.native_abis.length ? ' (' + ob.native_abis.join(', ') + ')' : ''))}${kv('Payload nhúng', ob.embedded_payloads.length ? ob.embedded_payloads.join(', ') : 'Không')}</div>`)}
-            <div class="text-center text-light small mt-3" style="opacity:.6;">Điểm: học máy ${v.ml_risk === null ? 'N/A' : Math.round(v.ml_risk)} · luật ${Math.round(v.rule_score)} → tổng hợp ${v.final_score}/100</div>
+        <div class="deep-head"><h2 id="deepTitle">Phân tích chuyên sâu</h2>
+            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()"><i class="fas fa-xmark" aria-hidden="true"></i>Đóng</button></div>
+        <div class="stack">
+            ${card('Thông tin APK', `<dl class="facts">${kv('Package', i.package_name)}${kv('Tên ứng dụng', i.app_name)}${kv('Phiên bản', i.version_name + ' (' + i.version_code + ')')}${kv('SDK (min / target)', i.min_sdk + ' / ' + i.target_sdk)}
+                ${kv('Kích thước', i.file_size_kb + ' KB')}${kv('Activity chính', i.main_activity)}${kv('MD5', i.md5)}${kv('SHA1', i.sha1)}${kv('SHA256', i.sha256, 'wide')}</dl>`)}
+            ${card('Tất cả phát hiện (' + d.findings.length + ')', findingsHtml ? `<ul class="rows">${findingsHtml}</ul>` : none)}
+            ${card('Chữ ký số: ' + (ce.signed ? 'đã ký (' + escapeHtml(ce.schemes.join(', ')) + ')' : 'không có chữ ký'), certHtml)}
+            ${card('Quyền cực kỳ nhạy cảm (' + m.critical_permissions.length + ')', badges(m.critical_permissions.map(p => p.name.split('.').pop() + ': ' + p.reason), 'chip--danger'))}
+            ${card('Quyền nguy hiểm (' + m.dangerous_permissions.length + ')', badges(m.dangerous_permissions.map(p => p.split('.').pop()), 'chip--caution'))}
+            ${card('Thành phần Manifest', `<dl class="facts">${kv('Activity', m.components.activity ?? 0)}${kv('Service', m.components.service ?? 0)}${kv('Receiver', m.components.receiver ?? 0)}${kv('Provider', m.components.provider ?? 0)}
+                ${kv('Debuggable', m.flags.debuggable ? 'Có' : 'Không')}${kv('Allow backup', m.flags.allow_backup ? 'Có' : 'Không')}</dl>
+                <p class="fw-semibold mt-3 mb-1">Thành phần mở ra ngoài mà không có quyền bảo vệ</p>${list(m.exported_unprotected)}`)}
+            ${card('API nhạy cảm trong bytecode', apiHtml ? `<table class="table t-stack mb-0"><thead><tr><th>Hành vi</th><th>Nhóm</th><th>Tham chiếu</th></tr></thead><tbody>${apiHtml}</tbody></table>` : none)}
+            ${card('URL phát hiện (' + bc.url_total + ' tổng, hiện ' + bc.urls.length + ' đáng chú ý)', list(bc.urls))}
+            ${card('Che giấu và đóng gói', `<dl class="facts">${kv('Số tệp DEX', ob.dex_count)}${kv('Entropy DEX', ob.dex_entropy)}${kv('Số lớp', ob.class_count)}${kv('Lớp tên rút gọn', Math.round(ob.obfuscated_class_ratio * 100) + '%')}
+                ${kv('Thư viện native', ob.native_libs.length + (ob.native_abis.length ? ' (' + ob.native_abis.join(', ') + ')' : ''))}${kv('Payload nhúng', ob.embedded_payloads.length ? ob.embedded_payloads.join(', ') : 'Không')}</dl>`)}
+            <p class="text-muted mb-0">Điểm: học máy ${v.ml_risk === null ? 'N/A' : Math.round(v.ml_risk)}, luật ${Math.round(v.rule_score)}, tổng hợp ${v.final_score}/100.</p>
         </div>`;
         document.body.appendChild(modal);
-        modal.scrollTop = 0;
+        modal.showModal();
     };
 
 window.exportToPDF = function() {
@@ -1415,7 +1201,7 @@ window.exportToPDF = function() {
 
     const d   = window._lastScanData;
     const btn = document.querySelector('button[onclick="exportToPDF()"]');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Đang xuất PDF...'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>Đang xuất PDF'; }
 
     const riskColor  = { danger: '#dc2626', caution: '#b45309', safe: '#16a34a' }[riskTone(d.risk_level)];
     const recs = {
@@ -1582,11 +1368,11 @@ window.exportToPDF = function() {
 
     html2pdf().set(opt).from(wrapper).save()
         .then(function() {
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download me-2"></i> Xuất Báo Cáo PDF'; }
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i>Xuất báo cáo PDF'; }
         })
         .catch(function(err) {
             alert('Xuất PDF thất bại: ' + err);
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download me-2"></i> Xuất Báo Cáo PDF'; }
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i>Xuất báo cáo PDF'; }
         });
 };
 
@@ -1604,7 +1390,8 @@ window.exportToPDF = function() {
     window.addEventListener('themechange', function () {
         if (!window.malwareChart) return;
         const t = chartTheme();
-        window.malwareChart.data.datasets[0].backgroundColor = t.classes;
+        const keys = window.malwareChart.probKeys || [];
+        window.malwareChart.data.datasets[0].backgroundColor = keys.map(k => t.classes[t.classOrder.indexOf(k)] || t.muted);
         window.malwareChart.data.datasets[0].borderColor = t.surface;
         window.malwareChart.options.plugins.legend.labels.color = t.text;
         window.malwareChart.update();
@@ -1633,10 +1420,8 @@ window.exportToPDF = function() {
         // Hiện loading
         var resultDiv = document.getElementById('resultContainer');
         if (resultDiv) {
-            resultDiv.innerHTML = '<div class="text-center py-5">'
-                + '<div class="spinner-border text-info mb-3" style="width:3rem;height:3rem;"></div>'
-                + '<h5 class="text-info mt-3">Đang phân tích <strong>' + escapeHtml(filename) + '</strong>...</h5>'
-                + '</div>';
+            resultDiv.innerHTML = '<section class="card" role="status"><h2 class="panel-title" style="overflow-wrap:anywhere;">' + escapeHtml(filename) + '</h2>'
+                + '<p class="panel-note mb-3">Máy chủ đang phân tích file đã lưu.</p><div class="run-bar is-busy"><div></div></div></section>';
             resultDiv.scrollIntoView({ behavior: 'smooth' });
         }
 
@@ -1645,7 +1430,7 @@ window.exportToPDF = function() {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.success === false) {
-                    if (resultDiv) resultDiv.innerHTML = '<div class="alert alert-danger">Lỗi: ' + escapeHtml(data.error)
+                    if (resultDiv) resultDiv.innerHTML = '<div class="callout callout--danger" role="alert"><strong>Phân tích thất bại.</strong> ' + escapeHtml(data.error)
                         + (data.error_code ? ' (mã <code>' + escapeHtml(data.error_code) + '</code>)' : '') + '</div>';
                     return;
                 }
@@ -1656,11 +1441,15 @@ window.exportToPDF = function() {
                 }
             })
             .catch(function(err) {
-                if (resultDiv) resultDiv.innerHTML = '<div class="alert alert-danger">Lỗi kết nối: ' + escapeHtml(err.message) + '</div>';
+                if (resultDiv) resultDiv.innerHTML = '<div class="callout callout--danger" role="alert"><strong>Phân tích bị gián đoạn.</strong> ' + escapeHtml(err.message) + '</div>';
             });
     })();
     // ────────────────────────────────────────────────────────────────────────
 
 });
 </script>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/flow3d.js', v='20261224b') }}"></script>
 {% endblock %}

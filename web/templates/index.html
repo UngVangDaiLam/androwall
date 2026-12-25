@@ -1,74 +1,112 @@
 {% extends "base.html" %}
 {% block title %}Trang chủ · DroidGuard AI{% endblock %}
 
-{% block content %}
-<section class="hero">
-    <div>
-        <span class="hero-kicker"><i class="fas fa-shield-halved"></i>Học máy + phân tích tĩnh và động</span>
-        <h1>Biết một file APK có đáng ngờ trước khi cài</h1>
-        <p class="lead">
-            DroidGuard đọc manifest và mã DEX của ứng dụng, chạy thử trong sandbox khi được bật, đối chiếu bằng chứng
-            giữa các tầng rồi trả về một kết luận kèm bằng chứng để bạn tự kiểm tra.
-        </p>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="/scan" class="btn btn-cyber btn-cta"><span>Quét file APK</span><span class="btn-cta-icon"><i class="fas fa-arrow-right"></i></span></a>
-            <a href="/history" class="btn-arrow ms-2">Xem lịch sử quét <i class="fas fa-arrow-right-long"></i></a>
-        </div>
-        <ul class="hero-facts" aria-label="Tóm tắt hệ thống">
-            <li><i class="fas fa-list-check" aria-hidden="true"></i><div><strong>9 bước</strong><span>xử lý mỗi mẫu</span></div></li>
-            <li><i class="fas fa-tags" aria-hidden="true"></i><div><strong>9 nhãn</strong><span>an toàn + 8 nhóm độc</span></div></li>
-            <li><i class="fas fa-scale-balanced" aria-hidden="true"></i><div><strong>3 họ</strong><span>bằng chứng đối chiếu chéo</span></div></li>
-        </ul>
-    </div>
+{% macro ho(k) %}<span class="ln l{{ k|lower }}" aria-hidden="true">{{ k }}</span>{% endmacro %}
 
-    <div class="panel panel-pad">
-        <h2 class="panel-title">Mỗi lần quét đi qua năm tầng</h2>
-        <p class="panel-note">Nhật ký từng bước hiện ngay trên trang quét.</p>
-        <ol class="steps">
-            <li>
-                <h3>Tầng 1: phân loại bằng học máy</h3>
-                <p>Trích đặc trưng từ manifest và DEX rồi đưa vào mô hình XGBoost để ước lượng xác suất từng lớp.</p>
-                <span class="detail">71 đặc trưng → 9 lớp · họ A</span>
-            </li>
-            <li>
-                <h3>Tầng 2: làm rối và nạp mã</h3>
-                <p>Duyệt bytecode và quét luật YARA để tìm chuỗi mã hóa, payload nhúng, nạp mã động.</p>
-                <span class="detail">bytecode · YARA · họ B</span>
-            </li>
-            <li>
-                <h3>Tầng 3: luồng dữ liệu nhạy cảm</h3>
-                <p>Tìm chỗ đọc SMS, vị trí, danh bạ đi cùng với gửi dữ liệu ra mạng.</p>
-                <span class="detail">nguồn → đích · họ B</span>
-            </li>
-            <li>
-                <h3>Tầng 4: hành vi khi chạy</h3>
-                <p>Khi được bật, APK chạy trong sandbox Android cô lập mạng và được theo dõi bằng Frida.</p>
-                <span class="detail">sandbox · Frida · họ C</span>
-            </li>
-            <li>
-                <h3>Tầng 5: kết luận tổng hợp</h3>
-                <p>Đối chiếu ba họ bằng chứng A, B, C. Thiếu dữ liệu thì báo chưa đủ bằng chứng, không coi là sạch.</p>
-                <span class="detail">xác nhận chéo theo họ</span>
-            </li>
-        </ol>
+{% block content %}
+<div class="home">
+<section class="hero band">
+    <div>
+        <h1>Phát hiện và phân&nbsp;loại mã&nbsp;độc Android</h1>
+        <p>DroidGuard AI nhận file APK, phân tích qua bốn tầng rồi cho biết ứng dụng an toàn hay thuộc nhóm mã độc nào, kèm bằng chứng của từng tầng.</p>
     </div>
+    <div class="s3dbox" data-s3d hidden role="group" aria-label="Mô hình 3D chín bước xử lý một file APK"></div>
+    <dl class="nums">
+        {% for so, ten in [('4.851', 'mẫu APK đã gán nhãn'), ('71', 'đặc trưng tĩnh'), ('4', 'tầng phân tích'), ('9', 'lớp phân loại')] %}
+        <div><dt class="vh">{{ ten }}</dt><dd><b>{{ so }}</b><span aria-hidden="true">{{ ten }}</span></dd></div>
+        {% endfor %}
+    </dl>
 </section>
 
-<section class="panel panel-pad">
-    <h2 class="panel-title">Tám nhóm mã độc</h2>
-    <p class="panel-note">Mô hình xếp mỗi mẫu vào lớp an toàn hoặc một trong tám nhóm mã độc sau.</p>
-    <ul class="legend">
-        <li style="--sw: var(--c-benign);"><span class="swatch"></span><strong>Benign</strong><span>Ứng dụng an toàn.</span></li>
-        <li style="--sw: var(--c-adware);"><span class="swatch"></span><strong>Adware</strong><span>Hiển thị quảng cáo gây hại hoặc quá mức.</span></li>
-        <li style="--sw: var(--c-banking);"><span class="swatch"></span><strong>Banking</strong><span>Nhắm vào tài khoản và giao dịch tài chính.</span></li>
-        <li style="--sw: var(--c-sms);"><span class="swatch"></span><strong>SMS</strong><span>Đọc, gửi hoặc chặn tin nhắn để trục lợi hoặc đánh cắp mã xác thực.</span></li>
-        <li style="--sw: var(--c-riskware);"><span class="swatch"></span><strong>Riskware</strong><span>Không hẳn độc hại nhưng có hành vi rủi ro đến quyền riêng tư.</span></li>
-        <li style="--sw: var(--c-spyware);"><span class="swatch"></span><strong>Spyware</strong><span>Theo dõi vị trí, danh bạ, nhật ký cuộc gọi, ghi âm.</span></li>
-        <li style="--sw: var(--c-rat);"><span class="swatch"></span><strong>RAT / Backdoor</strong><span>Nhận lệnh từ máy chủ điều khiển, chạy lệnh trên máy nạn nhân.</span></li>
-        <li style="--sw: var(--c-dropper);"><span class="swatch"></span><strong>Dropper / Loader</strong><span>Giải mã hoặc tải thêm mã độc và nạp lúc chạy.</span></li>
-        <li style="--sw: var(--c-ransomware);"><span class="swatch"></span><strong>Ransomware</strong><span>Khóa màn hình hoặc mã hóa dữ liệu để đòi tiền chuộc.</span></li>
+<section>
+    <h2>Chức năng</h2>
+    <ul class="fns">
+        <li><a class="to-scan" href="/scan">
+            <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+            <h3>Quét file APK</h3>
+            <p>Tải lên một file APK, tối đa 500 MB, và theo dõi từng bước xử lý. Báo cáo gồm:</p>
+            <ul>
+                {% for x in ['Kết luận và mức rủi ro', 'Quyền nguy hiểm', 'Bằng chứng trong mã', 'Hành vi khi chạy, nếu bật Tầng 4', 'Xuất báo cáo PDF'] %}
+                <li><i class="fas fa-check" aria-hidden="true"></i>{{ x }}</li>
+                {% endfor %}
+            </ul>
+            <div class="mini" aria-hidden="true"><b>Nguy hiểm</b>
+                {% for k, w in [('A', 99), ('B', 41), ('C', 52)] %}<span>{{ ho(k) }}<i class="l{{ k|lower }}" style="--w:{{ w }}%"></i></span>{% endfor %}
+            </div>
+        </a></li>
+        {% for lop, url, icon, ten, mo_ta in [
+            ('scan', '/scan?tab=csv', 'fa-table-list', 'Quét CSV hàng loạt', 'Phân loại nhiều mẫu cùng lúc từ file đặc trưng.'),
+            ('dashboard', '/dashboard', 'fa-chart-pie', 'Thống kê', 'Phân bố theo nhóm và độ tin cậy của các lần quét.'),
+            ('history', '/history', 'fa-clock-rotate-left', 'Lịch sử quét', 'Xem lại tối đa 50 lần quét gần nhất.'),
+            ('files', '/file-manager', 'fa-folder-open', 'Quản lý file', 'Tải lên, quét và xóa các file mẫu đã lưu.'),
+            ('about', '/about', 'fa-circle-info', 'Giới thiệu', 'Kiến trúc, dữ liệu huấn luyện và kết quả đạt được.')] %}
+        <li><a class="to-{{ lop }}" href="{{ url }}"><i class="fas {{ icon }}" aria-hidden="true"></i><h3>{{ ten }}</h3><p>{{ mo_ta }}</p></a></li>
+        {% endfor %}
     </ul>
 </section>
 
-<p class="footnote">Dữ liệu Tầng 1: 4.851 mẫu APK (3.824 huấn luyện, 1.027 kiểm tra) · 71 đặc trưng tĩnh · 9 lớp.</p>
+<section>
+    <h2>Bốn tầng cùng soi một file</h2>
+    <p class="lead">Mỗi tầng tìm một loại dấu hiệu khác nhau. Kết luận dựa trên việc các tầng có khớp nhau hay không.</p>
+    <ol class="tiers">
+        <li class="tier ta">
+            <div class="pic" aria-hidden="true"><ul class="p1">
+                {% for ten, w in [('Banking', 94), ('SMS', 38), ('Spyware', 16), ('Benign', 5)] %}<li><span>{{ ten }}</span><i style="--w:{{ w }}%"></i></li>{% endfor %}
+            </ul></div>
+            <div><h3>{{ ho('A') }}Tầng 1: phân loại bằng học máy</h3><p>Trích đặc trưng từ manifest và DEX, đưa vào mô hình XGBoost để ước lượng xác suất từng lớp.</p></div>
+        </li>
+        <li class="tier tb">
+            <div class="pic" aria-hidden="true"><ul class="p2">
+                <li>String s = decrypt(key)</li><li class="hit">new DexClassLoader(path)</li><li>Class c = loadClass(s)</li><li class="hit">method.invoke(obj)</li>
+            </ul></div>
+            <div><h3>{{ ho('B') }}Tầng 2: làm rối và nạp mã</h3><p>Duyệt bytecode và quét luật YARA để tìm chuỗi mã hóa, payload nhúng, nạp mã động.</p></div>
+        </li>
+        <li class="tier tb">
+            <div class="pic" aria-hidden="true"><svg viewBox="0 0 400 170">
+                <g fill="none" stroke="var(--lb)" stroke-width="4"><path d="M120 28C220 28 220 85 300 85"/><path d="M120 85H300"/><path d="M120 142C220 142 220 85 300 85"/></g>
+                {% for ten in ['Tin nhắn', 'Vị trí', 'Danh bạ'] %}<rect x="8" y="{{ 8 + loop.index0 * 57 }}" width="112" height="40" rx="20" fill="var(--bg)"/><text x="64" y="{{ 33 + loop.index0 * 57 }}" text-anchor="middle">{{ ten }}</text>{% endfor %}
+                <circle cx="338" cy="85" r="44" fill="var(--lb)"/><text x="338" y="90" text-anchor="middle" style="fill:var(--bg)">Mạng</text>
+            </svg></div>
+            <div><h3>{{ ho('B') }}Tầng 3: luồng dữ liệu nhạy cảm</h3><p>Tìm chỗ đọc SMS, vị trí, danh bạ đi cùng với gửi dữ liệu ra mạng.</p></div>
+        </li>
+        <li class="tier tc">
+            <div class="pic" aria-hidden="true"><svg viewBox="0 0 400 176">
+                <path d="M60 172a140 140 0 0 1 280 0z" fill="var(--bg)" stroke="var(--lc)" stroke-width="4" stroke-dasharray="10 8"/>
+                <rect x="164" y="52" width="72" height="122" rx="13" fill="var(--text)"/><rect x="170" y="60" width="60" height="106" rx="7" fill="var(--tc)"/>
+                <rect x="178" y="72" width="44" height="24" rx="5" fill="var(--red)"/><rect x="178" y="104" width="44" height="8" rx="4" fill="var(--lc)"/>
+                <rect x="178" y="118" width="30" height="8" rx="4" fill="var(--lc)"/><circle cx="200" cy="146" r="9" fill="var(--lc)"/>
+            </svg></div>
+            <div><h3>{{ ho('C') }}Tầng 4: hành vi khi chạy</h3><p>Khi được bật, APK chạy trong sandbox Android cô lập mạng và được theo dõi bằng Frida.</p></div>
+        </li>
+        <li class="tier td sumup">
+            <div class="pic" aria-hidden="true"><div class="p5">{{ ho('A') }}{{ ho('B') }}{{ ho('C') }}<i class="fas fa-arrow-right"></i><span>Nguy hiểm</span></div></div>
+            <div><h3>Tổng hợp kết quả</h3><p>Đối chiếu ba họ bằng chứng A, B, C. Thiếu dữ liệu thì báo chưa đủ bằng chứng, không coi là sạch.</p></div>
+        </li>
+    </ol>
+</section>
+
+<section>
+    <h2>Nhận ra tám nhóm mã độc</h2>
+    <p class="lead">Cùng một lớp Benign cho ứng dụng an toàn.</p>
+    <ul class="kinds">
+        {% for khoa, icon, ten, mo_ta in [
+            ('benign', 'fa-shield-halved', 'Benign', 'Ứng dụng an toàn.'),
+            ('adware', 'fa-rectangle-ad', 'Adware', 'Hiển thị quảng cáo gây hại hoặc quá mức.'),
+            ('banking', 'fa-building-columns', 'Banking', 'Nhắm vào tài khoản và giao dịch tài chính.'),
+            ('sms', 'fa-comment-sms', 'SMS', 'Đọc, gửi hoặc chặn tin nhắn để trục lợi hoặc đánh cắp mã xác thực.'),
+            ('riskware', 'fa-triangle-exclamation', 'Riskware', 'Không hẳn độc hại nhưng có hành vi rủi ro đến quyền riêng tư.'),
+            ('spyware', 'fa-eye', 'Spyware', 'Theo dõi vị trí, danh bạ, nhật ký cuộc gọi, ghi âm.'),
+            ('rat', 'fa-tower-broadcast', 'RAT / Backdoor', 'Nhận lệnh từ máy chủ điều khiển, chạy lệnh trên máy nạn nhân.'),
+            ('dropper', 'fa-box-open', 'Dropper / Loader', 'Giải mã hoặc tải thêm mã độc và nạp lúc chạy.'),
+            ('ransomware', 'fa-lock', 'Ransomware', 'Khóa màn hình hoặc mã hóa dữ liệu để đòi tiền chuộc.')] %}
+        <li style="--k:var(--c-{{ khoa }})"><i class="fas {{ icon }}" aria-hidden="true"></i><h3>{{ ten }}</h3><p>{{ mo_ta }}</p></li>
+        {% endfor %}
+    </ul>
+    <p class="panel-note mt-4">Dữ liệu Tầng 1: 4.851 mẫu APK (3.824 huấn luyện, 1.027 kiểm tra) · 71 đặc trưng tĩnh · 9 lớp.</p>
+</section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/flow3d.js', v='20261224b') }}"></script>
 {% endblock %}

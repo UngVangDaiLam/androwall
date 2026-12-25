@@ -243,10 +243,26 @@
         return `<section class="pf" id="${id}" aria-label="${esc(title)}">
             <div class="pf-head"><h2><span class="pf-head-icon" aria-hidden="true"><i class="fas fa-route"></i></span>${esc(title)}</h2><span class="pf-meta" data-pf-meta></span></div>
             <div class="pf-progress" role="progressbar" aria-label="Tiến độ xử lý" aria-valuemin="0" aria-valuemax="${NODES.length}" aria-valuenow="0" data-pf-progress><span data-pf-bar></span></div>
+            <div class="s3dbox" data-s3d hidden></div>
             <div data-pf-flow></div>
             <div class="pf-live" data-pf-live hidden></div>
             <div class="pf-detail" id="${id}-detail" data-pf-detail hidden></div>
         </section>`;
+    }
+
+    /* Trạng thái gửi cho mô hình 3D: trạng thái từng trạm, trạm đang đứng, trạm được chọn.
+       Chỉ báo 'err' khi quá trình dừng hẳn; một tầng lỗi mà vẫn ra báo cáo thì vẫn là 'done'. */
+    function scene(summary, selected, done) {
+        const states = NODES.map(n => summary.nodes[n.key].state);
+        const index = key => key ? NODES.findIndex(n => n.key === key) : -1;
+        const bad = states.findIndex(s => s === 'failed' || s === 'stopped');
+        const active = index(summary.active);
+        const reported = states[NODES.length - 1] === 'completed';
+        const node = index(selected);
+        const mode = active >= 0 ? 'run' : bad >= 0 && !reported ? 'err' : done ? 'done' : 'run';
+        const reached = states.reduce((last, s, i) => s === 'waiting' ? last : i, 0);
+        const at = mode === 'done' ? NODES.length : mode === 'err' ? bad : active >= 0 ? active : reached;
+        return { mode, at, node: node < 0 ? null : node, states };
     }
 
     /* Điều khiển: gắn vào phần tử đã chứa renderShell(id). Trả {update(events, done), select(key)}.
@@ -296,6 +312,10 @@
                 detailEl.hidden = true;
                 detailEl.innerHTML = '';
             }
+            if (typeof CustomEvent === 'function' && el.dispatchEvent) {
+                root.flowState = scene(summary, sel, done);
+                el.dispatchEvent(new CustomEvent('flowchange', { bubbles: true, detail: root.flowState }));
+            }
         }
 
         el.addEventListener('click', ev => {
@@ -334,7 +354,7 @@
         };
     }
 
-    const api = { NODES, STATE_TEXT, summarize, renderFlow, renderDetail, renderShell, mount, fmtSeconds, esc };
+    const api = { NODES, STATE_TEXT, summarize, scene, renderFlow, renderDetail, renderShell, mount, fmtSeconds, esc };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ProcessFlow = api;
 })(typeof window !== 'undefined' ? window : globalThis);
