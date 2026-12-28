@@ -478,7 +478,6 @@ details > summary { cursor: pointer; }
 .tabs { display: inline-flex; gap: 4px; max-width: 100%; margin-bottom: 20px; padding: 4px; border-radius: var(--r2); background: var(--surface-2); }
 .tabs button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font-weight: 600; } .tabs button.active { background: var(--text); color: var(--bg); }
 .lead-text { max-width: 80ch; margin: 12px 0 0; color: var(--text-2); }
-.s3d-note { position: absolute; z-index: 2; right: 14px; bottom: 12px; margin: 0; font-size: 13px; color: var(--text-2); } .hero .s3d-note { right: 28px; bottom: -22px; }
 
 @media (max-width: 1180px) { .side .health { display: none; } .side { gap: 16px; padding: 0 24px; } .nav-rail a { padding: 0 10px; } .hero h1 { font-size: 46px; } }
 @media (max-width: 900px) {

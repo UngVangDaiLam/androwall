@@ -92,7 +92,7 @@ function build() {
   el = document.createElement('div'); el.className = 's3d';
   ren = new T.WebGLRenderer({antialias: true, alpha: true}); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.toneMapping = T.NeutralToneMapping;
   ren.domElement.setAttribute('aria-hidden', 'true'); el.append(ren.domElement);
-  el.insertAdjacentHTML('beforeend', '<div class="s3d-ctl"><button type="button" data-s3="over" aria-pressed="false">Toàn cảnh</button><button type="button" data-s3="pause" aria-pressed="false" aria-label="Tạm dừng chuyển động"><i class="fas fa-pause" aria-hidden="true"></i></button></div><p class="s3d-note">Hình minh họa, không phải số liệu của file</p>');
+  el.insertAdjacentHTML('beforeend', '<div class="s3d-ctl"><button type="button" data-s3="over" aria-pressed="false">Toàn cảnh</button><button type="button" data-s3="pause" aria-pressed="false" aria-label="Tạm dừng chuyển động"><i class="fas fa-pause" aria-hidden="true"></i></button></div>');
   scene = new T.Scene(); scene.fog = new T.Fog(css('s3d'), 9, 19); cam = new T.PerspectiveCamera(30, 2, .1, 80);
   scene.environment = studio(); scene.add(new T.HemisphereLight('#ffffff', '#b9c6dc', .9)); sun = new T.DirectionalLight('#fff6e8', 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   Object.assign(sun.shadow.camera, {left: -9, right: 9, top: 9, bottom: -9, far: 40}); scene.add(sun, sun.target);

@@ -64,7 +64,7 @@ async function checkScanLifecycle(){
     const fn=scan.slice(scan.indexOf('    async function scanFile('),scan.indexOf('    function displayCsvResult('));
     for(const mode of ['timeout','network','bad_json','success']){
         const memory=new Map(),local={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)};
-        const nodes={},node=()=>({innerHTML:'',textContent:'',disabled:false,dataset:{},classList:{remove(){},add(){}},querySelectorAll:()=>[],prepend(){},addEventListener(){}});
+        let scrolls=0;const nodes={},node=()=>({scrollIntoView(){scrolls++;},innerHTML:'',textContent:'',disabled:false,dataset:{},classList:{remove(){},add(){}},querySelectorAll:()=>[],prepend(){},addEventListener(){}});
         const document={getElementById:id=>nodes[id]??(nodes[id]=node()),querySelector:()=>node()};
         let rendered=0;
         const sandbox=vm.createContext({document,window:{addEventListener(){},removeEventListener(){}},ScanHistory:history,
@@ -92,7 +92,7 @@ async function checkScanLifecycle(){
         await sandbox.scanFile({name:'attempt.apk',size:42},'/scan/apk','apk');
         const records=history.read(local);assert.equal(records.length,1);
         assert.equal(records[0].analysis_status,mode==='success'?'completed':mode==='timeout'?'timeout':'interrupted');
-        assert.equal(records[0].filename,'attempt.apk');assert.equal(rendered,mode==='success'?1:0);
+        assert.equal(records[0].filename,'attempt.apk');assert.equal(rendered,mode==='success'?1:0);assert.equal(scrolls,1);
     }
     console.log('PASS: actual scanFile saves one attempt for HTTP timeout, network failure, invalid JSON and success.');
 }

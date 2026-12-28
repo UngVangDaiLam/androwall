@@ -167,6 +167,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 </section>`;
         }
 
+        resultDiv.scrollIntoView();
+
         const log = document.getElementById('scanLog');
         const elapsedEl = document.getElementById('scanElapsed');
 
@@ -1451,5 +1453,5 @@ window.exportToPDF = function() {
 {% endblock %}
 
 {% block extra_js %}
-<script type="module" src="{{ url_for('static', filename='js/flow3d.js', v='20261224b') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/flow3d.js', v='20261228') }}"></script>
 {% endblock %}
