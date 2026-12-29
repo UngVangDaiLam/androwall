@@ -75,6 +75,7 @@ class World:
         self.launcher_out, self.launch_out = "", (0, "")
         self.frida_lines = None                     # None = kich ban hook mac dinh
         self.frida_code = 0
+        self.gate_at = 0                            # giay ke tu mo frida toi luc in "Waiting for spawn"
         self.popen_error = None                     # HDH khong mo duoc frida
         # nhat ky vong doi Activity; None = im lang, mac dinh: Activity da chay khi tien trinh song
         self.life_out = LIFE
@@ -208,11 +209,17 @@ class World:
             lines = [x.replace("<RUN>", run.group(1)) for x in self.frida_lines]
         stdout.write("\n".join(lines) + "\n")
         stdout.flush()
+        raw_path, started, gated = stdout.name, time.monotonic(), []
 
         class P:
             returncode = self.frida_code
 
             def poll(self):
+                if world.gate_at is not None and not gated and time.monotonic() - started >= world.gate_at:
+                    gated.append(1)
+                    with open(raw_path, "a") as f:
+                        f.write("Waiting for spawn to appear...\n")
+                    world.log.append(("frida_gated",))
                 return None
 
             def wait(self, timeout=None):
@@ -339,6 +346,24 @@ class RunSampleTests(unittest.TestCase):
         self.assertLess(max(snaps + pulls), uninstall, "snapshot/collect phai xong TRUOC khi go app")
         return uninstall
 
+    def test_app_opens_only_after_frida_gating(self):
+        w = World()
+        w.gate_at = 20                              # cham hon 6 giay cho cu
+        rep, _, _ = self.run_main(w)
+        gated = w.index(lambda e: e == ("frida_gated",))
+        opened = w.index(lambda e: e[:3] == ("adb", "shell", "monkey"))
+        self.assertIsNotNone(gated)
+        self.assertLess(gated, opened)
+        self.assertGreater(rep["frida_gate_wait_s"], 10)
+
+    def test_gating_wait_is_bounded(self):
+        w = World()
+        w.gate_at = None                            # frida treo: van mo app sau gioi han
+        rep, _, _ = self.run_main(w)
+        self.assertIsNone(rep["frida_gate_wait_s"])
+        self.assertIsNotNone(w.index(lambda e: e[:3] == ("adb", "shell", "monkey")))
+        self.assertIsNone(rs.wait_gating(mock.Mock(poll=lambda: 1), os.devnull))    # frida da thoat
+
     def test_monkey_default_order_fields_and_dropped_yara(self):
         w = World(**self.hook_and_drop())
         rep, out_dir, code = self.run_main(w)
@@ -358,7 +383,7 @@ class RunSampleTests(unittest.TestCase):
         launch = w.index(lambda e: e[:3] == ("adb", "shell", "monkey") and "LAUNCHER" in " ".join(e))
         self.assertTrue(install < first_snap < w.index(lambda e: e[0] == "frida_start") < launch)
         self.assert_collect_before_uninstall(w)
-        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], "65")   # duration + cho khoi chay 20 + 15
+        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], "95")   # duration + cho gating 30 + cho khoi chay 20 + 15
         # tep tu hook (2 duong dan noi bang ':') duoc keo ve, quet YARA
         pulled = [e[1] for e in w.log if e[0] == "pull"]
         self.assertIn("/data/data/%s/files/p.dex" % PKG, pulled)
@@ -406,7 +431,7 @@ class RunSampleTests(unittest.TestCase):
         self.assertNotIn("steps", t)                         # bao cao chi co ban tom tat
         full = json.loads((out_dir / "agent_trace.json").read_text())
         self.assertEqual(len(full["steps"]), t["step_count"])
-        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], str(30 + rs.LAUNCH_WAIT_MAX_S + rs.AGENT_FRIDA_MARGIN_S))
+        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], str(30 + rs.GATE_WAIT_MAX_S + rs.LAUNCH_WAIT_MAX_S + rs.AGENT_FRIDA_MARGIN_S))
         self.assertIn(("frida_sigint",), w.log)              # dung frida khi agent xong
         self.assert_collect_before_uninstall(w)
         self.assertLess(w.index(lambda e: e[0] == "tap"), w.index(lambda e: e[:2] == ("adb", "uninstall")))

@@ -128,7 +128,8 @@ def connector_command():
 def run_env(driver, frida, duration, base=None):
     env = dict(os.environ if base is None else base)
     env.update(LAYER4_DRIVER=driver, LAYER4_DURATION=str(duration),
-               LAYER4_FRIDA=frida, LAYER4_FRIDA_FALLBACK="0", LAYER4_RESET_IN_BACKGROUND="0")
+               LAYER4_FRIDA=frida, LAYER4_FRIDA_FALLBACK="0", LAYER4_HOOK_RETRY="0",
+               LAYER4_RESET_IN_BACKGROUND="0")
     return env
 
 

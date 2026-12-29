@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -156,6 +157,8 @@ class ConnectorAutoResetTests(unittest.TestCase):
         for p in (self.key, self.hosts, self.apk):
             p.write_bytes(b"x")
         self.env = {"LAYER4_SSH_TARGET": "cherry@100.64.0.9", "LAYER4_AUTO_RESET": "1"}
+        self.mark = d / "reset.ok"
+        self.mark.write_text("vua khoi phuc")          # mac dinh: sandbox con moi
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -204,6 +207,7 @@ class ConnectorAutoResetTests(unittest.TestCase):
                 mock.patch.dict(os.environ, dict(self.env, **(env or {})), clear=True), \
                 mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err), \
                 mock.patch.object(conn, "RESET_LOCK", str(Path(self.tmp.name) / "reset.lock")), \
+                mock.patch.object(conn, "RESET_MARK", str(self.mark)), \
                 contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
@@ -287,9 +291,87 @@ class ConnectorAutoResetTests(unittest.TestCase):
 
     def test_budget_includes_two_resets_only_when_enabled(self):
         off, on = conn.budget_s({}), conn.budget_s({"LAYER4_AUTO_RESET": "1"})
-        self.assertEqual(on - off, 2 * AR.RESET_BUDGET_S)
+        self.assertEqual(on - off, 3 * AR.RESET_BUDGET_S + off)      # gom mot luot chay lai khi Frida treo
+        self.assertEqual(conn.budget_s({"LAYER4_AUTO_RESET": "1", "LAYER4_HOOK_RETRY": "0"}) - off,
+                         2 * AR.RESET_BUDGET_S)
+        self.assertEqual(conn.budget_s({"LAYER4_AUTO_RESET": "1", "LAYER4_FRIDA": "off"}) - off,
+                         2 * AR.RESET_BUDGET_S)
         self.assertEqual(conn.run_budget_s({"LAYER4_AUTO_RESET": "1"}), off)
 
+
+    def age_mark(self, seconds):
+        t = time.time() - seconds
+        os.utime(self.mark, (t, t))
+
+    def steps(self, log):
+        return [c.split()[-1] for c, _ in log]
+
+    def test_stale_or_unknown_sandbox_is_rolled_back_before_run(self):
+        for lost in (False, True):
+            self.mark.write_text("cu")
+            self.age_mark(conn.MAX_SANDBOX_AGE_S + 60)
+            if lost:
+                self.mark.unlink()
+            code, rep, log, apis, _ = self.call(
+                [self.report(reset={"status": "awaiting_external"})], [gate("verified"), gate("verified")])
+            self.assertEqual((code, self.steps(log)), (0, ["verify-reset", "hybrid", "verify-reset"]))
+            self.assertEqual(len(apis), 2)
+            self.assertEqual(rep["auto_pre_reset"]["status"], "verified")
+            self.assertEqual(rep["reset"]["status"], "auto_verified")
+            self.assertLess(time.time() - self.mark.stat().st_mtime, 60)      # moc duoc lam moi
+
+    def test_fresh_sandbox_has_no_extra_rollback(self):
+        self.age_mark(conn.MAX_SANDBOX_AGE_S - 600)
+        _, rep, log, _, _ = self.call([self.report()], [])
+        self.assertEqual(self.steps(log), ["hybrid"])
+        self.assertNotIn("auto_pre_reset", rep)
+
+    def test_mark_from_the_future_counts_as_stale(self):
+        self.age_mark(-3600)
+        with mock.patch.object(conn, "RESET_MARK", str(self.mark)):
+            self.assertTrue(conn.sandbox_stale())
+
+    def test_failed_stale_rollback_is_reported_and_not_marked(self):
+        self.mark.unlink()
+        _, rep, log, apis, _ = self.call([self.report("awaiting_reset")], [gate("sandbox_dirty")])
+        self.assertEqual(self.steps(log), ["verify-reset", "hybrid"])   # khong thu khoi phuc lan hai
+        self.assertEqual(len(apis), 1)
+        self.assertEqual(rep["auto_pre_reset"]["status"], "verify_failed")
+        self.assertEqual(rep["reset"]["status"], "auto_failed")
+        self.assertFalse(self.mark.exists())
+
+    def test_disabled_auto_reset_ignores_stale_mark(self):
+        self.mark.unlink()
+        _, _, log, apis, _ = self.call([self.report()], [], env={"LAYER4_AUTO_RESET": "0"})
+        self.assertEqual((self.steps(log), apis), (["hybrid"], []))
+
+    def hung(self, **frida):
+        return self.report("hooks_failed", reset={"status": "awaiting_external"},
+                           frida=dict({"state": "UNKNOWN", "last": None, "error": None}, **frida))
+
+    def test_silent_frida_is_retried_once(self):
+        ok = self.report(reset={"status": "awaiting_external"})
+        for second, status in ((ok, "completed"), (self.hung(), "hooks_failed")):
+            _, rep, log, _, _ = self.call([self.hung(), second], [gate("verified"), gate("verified")])
+            self.assertEqual(self.steps(log), ["hybrid", "verify-reset", "hybrid", "verify-reset"])
+            self.assertEqual((rep["status"], rep["reset"]["status"]), (status, "auto_verified"))
+            self.assertEqual(rep["hook_retry"]["first_status"], "hooks_failed")
+            self.assertEqual(rep["hook_retry"]["first_reset"]["status"], "auto_verified")
+
+    def test_other_hook_failures_or_switch_off_not_retried(self):
+        for first, env in ((self.hung(state="TOOL_ERROR"), {}), (self.hung(last="script_loaded"), {}),
+                           (self.hung(), {"LAYER4_HOOK_RETRY": "0"})):
+            _, rep, log, _, _ = self.call([first], [gate("verified")], env=env)
+            self.assertEqual(self.steps(log), ["hybrid", "verify-reset"])
+            self.assertNotIn("hook_retry", rep)
+
+    def test_retry_skipped_keeps_first_report(self):
+        _, rep, log, _, _ = self.call([self.hung()], [gate("sandbox_dirty")])
+        self.assertEqual(self.steps(log), ["hybrid", "verify-reset"])      # khong chay tren may chua sach
+        self.assertEqual((rep["status"], rep["reset"]["status"], rep["hook_retry"]["status"]),
+                         ("hooks_failed", "auto_failed", "skipped"))
+        _, rep, _, _, _ = self.call([self.hung(), self.report("awaiting_reset")], [gate("verified")])
+        self.assertEqual((rep["status"], rep["hook_retry"]["status"]), ("hooks_failed", "skipped"))
 
     BG = {"LAYER4_RESET_IN_BACKGROUND": "1"}
 
@@ -375,6 +457,10 @@ class JobsMessageTests(unittest.TestCase):
         out = self.run_with(reset={"status": "auto_verified", "auto": {"status": "verified"}})
         self.assertIn("kiểm chứng sạch", out["message"])
         self.assertEqual(out["report"]["reset"], "auto_verified")
+
+    def test_hook_retry_note(self):
+        out = self.run_with(hook_retry={"status": "done"}, reset={"status": "auto_background"})
+        self.assertIn("chạy lại một lần", out["message"])
 
     def test_auto_background_note(self):
         out = self.run_with(reset={"status": "auto_background"})

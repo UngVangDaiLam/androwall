@@ -255,11 +255,13 @@ def _no_data_message(report):
 def _reset_note(report):
     reset = report.get("reset") if isinstance(report.get("reset"), dict) else {}
     status = reset.get("status")
+    retried = (" Frida bị treo ở lượt đầu; đã khôi phục máy ảo và chạy lại một lần."
+               if _dict(report.get("hook_retry")).get("status") == "done" else "")
     if status == "auto_failed":
-        return " " + AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
+        return retried + " " + AUTO_RESET_FAILED_NOTE.format(reason=_auto_reset_reason(reset))
     note = {"awaiting_external": AWAITING_RESET_NOTE, "auto_background": AUTO_RESET_BACKGROUND_NOTE,
             "auto_verified": AUTO_RESET_OK_NOTE}.get(status)
-    return " " + note if note else ""
+    return retried + (" " + note if note else "")
 
 
 class Layer4ReportError(Exception):

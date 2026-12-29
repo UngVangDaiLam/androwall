@@ -35,6 +35,12 @@ Mau phat hien Frida (cong v0.5):
                                 loi ma chua co du lieu (needs_control_run) -> khoi phuc sach (dong bo) -> chay lai cung mau KHONG Frida;
                                 bao cao luot 2 nam trong report["no_frida_run"], viec khoi phuc con lai
                                 la cua luot 2 (report["reset"]); reset cua luot 1 o "first_run_reset".
+Sandbox cu (sandbox_stale): lan khoi phuc dat gan nhat qua 6 gio hoac khong ro -> khoi phuc truoc khi
+chay (report["auto_pre_reset"]); khoi phuc hong thi van hoi cong, cong tu choi neu sandbox khong sach.
+
+Frida im lang ngay tu dau (frida_hung): khoi phuc sach roi chay lai DUNG MOT lan, van co Frida; bao cao la
+cua luot 2, luot 1 tom tat o report["hook_retry"]. Tat bang LAYER4_HOOK_RETRY=0 (lo do hang loat tat).
+
 Moi luot van qua kiem cach ly + khoi phuc cua bo chay; khong luot nao chay tren may chua sach.
 """
 import json
@@ -71,12 +77,36 @@ MAX_VERIFY_REPLY_BYTES = 256 * 1024
 RESET_LOCK = os.environ.get('LAYER4_RESET_LOCK', '/tmp/androwall_layer4_reset.lock')
 RESET_LOG = os.environ.get('LAYER4_RESET_LOG', '/tmp/androwall_layer4_reset.log')
 LOCK_POLL_S = 2
+# Moc lan khoi phuc dat gan nhat (mtime). Sandbox de lau thi Frida treo khi mo app: hong o ~31 va ~38 gio,
+# con tot o ~3,7 gio; khoang giua chua do nen chon 6 gio. Mat moc (container moi) = coi nhu da cu.
+RESET_MARK = os.environ.get('LAYER4_RESET_MARK', '/tmp/androwall_layer4_reset.ok')
+MAX_SANDBOX_AGE_S = 6 * 3600
 
 
 def background_reset(environ=None):
     environ = os.environ if environ is None else environ
     return (autoreset.enabled(environ)
             and str(environ.get('LAYER4_RESET_IN_BACKGROUND', '')).strip() == '1')
+
+
+def sandbox_stale(now=None):
+    try:
+        age = (time.time() if now is None else now) - os.path.getmtime(RESET_MARK)
+    except OSError:
+        return True
+    return not 0 <= age < MAX_SANDBOX_AGE_S
+
+
+def restore(auto_cfg, base):
+    """autoreset.auto_reset + ghi moc thoi gian khi cong xac nhan sandbox sach."""
+    res = autoreset.auto_reset(auto_cfg, verifier(base))
+    if res['status'] == 'verified':
+        try:
+            with open(RESET_MARK, 'w') as f:
+                f.write(str(res.get('finished_at')))
+        except OSError as exc:              # khong ghi duoc: luot sau khoi phuc them mot lan
+            sys.stderr.write('layer4_connector: khong ghi duoc moc khoi phuc: %s\n' % exc.__class__.__name__)
+    return res
 
 
 def wait_reset_lock(timeout, sleep=time.sleep, clock=time.monotonic):
@@ -132,6 +162,12 @@ def frida_settings(environ=None):
     return mode == 'on', fallback and mode == 'on' and autoreset.enabled(environ)
 
 
+def retry_enabled(environ=None):
+    environ = os.environ if environ is None else environ
+    return (autoreset.enabled(environ) and str(environ.get('LAYER4_HOOK_RETRY', '1')).strip() != '0'
+            and str(environ.get('LAYER4_FRIDA', 'on')).strip().lower() != 'off')
+
+
 def run_budget_s(environ=None):
     """Han chot cua MOT phien SSH 'run'."""
     duration, driver = settings(environ)
@@ -140,7 +176,7 @@ def run_budget_s(environ=None):
 
 def budget_s(environ=None):
     """Han chot cua ca bo ket noi: luot chay + toi da 2 vong tu khoi phuc (truoc va sau);
-    co chay lai khong Frida: them 1 luot chay + 1 vong khoi phuc giua hai luot."""
+    chay lai khong Frida va chay lai khi Frida treo: moi loai them 1 luot chay + 1 vong khoi phuc."""
     extra = 2 * autoreset.RESET_BUDGET_S if autoreset.enabled(environ) else 0
     total = run_budget_s(environ) + extra
     try:
@@ -148,6 +184,8 @@ def budget_s(environ=None):
     except ValueError:
         fallback = False
     if fallback:
+        total += run_budget_s(environ) + autoreset.RESET_BUDGET_S
+    if retry_enabled(environ):
         total += run_budget_s(environ) + autoreset.RESET_BUDGET_S
     return total
 
@@ -190,15 +228,21 @@ def main(argv):
             '-o', 'ServerAliveCountMax=4', '-T', target]
     if auto_cfg is not None and background_reset():
         wait_reset_lock(autoreset.RESET_BUDGET_S + 60)
+    pre = restore(auto_cfg, base) if auto_cfg is not None and sandbox_stale() else None
     report = run_gate(base, apk, sha256, duration, driver, frida_on)
     if auto_cfg is not None:
+        if pre is not None:
+            report['auto_pre_reset'] = pre
         if report.get('status') == 'awaiting_reset':
-            res = autoreset.auto_reset(auto_cfg, verifier(base))
+            # vua khoi phuc hong thi khong thu lai: giu dung toi da 2 vong cua budget_s
+            res = pre or restore(auto_cfg, base)
             if res['status'] == 'verified':
                 report = run_gate(base, apk, sha256, duration, driver, frida_on)
                 report['auto_pre_reset'] = res
             else:
                 report['reset'] = {'status': 'auto_failed', 'auto': res}
+        if retry_enabled():
+            report = hook_retry(base, apk, sha256, duration, driver, report, auto_cfg)
         if fallback:
             report = frida_fallback(base, apk, sha256, duration, driver, report, auto_cfg)
         reset = report.get('reset')
@@ -208,17 +252,50 @@ def main(argv):
                                         ensure_ascii=True))
             if detach():
                 return
-            res = autoreset.auto_reset(auto_cfg, verifier(base))
+            res = restore(auto_cfg, base)
             sys.stdout.write('%s rollback ngam %s: %s\n' % (
                 time.strftime('%Y-%m-%dT%H:%M:%S'), sha256[:16], json.dumps(res, ensure_ascii=True)))
             sys.stdout.flush()
             os._exit(0)
         if isinstance(reset, dict) and reset.get('status') == 'awaiting_external':
-            res = autoreset.auto_reset(auto_cfg, verifier(base))
+            res = restore(auto_cfg, base)
             report['reset'] = dict(reset, auto=res,
                                    status='auto_verified' if res['status'] == 'verified' else 'auto_failed')
     sys.stdout.write(json.dumps(report, ensure_ascii=True))
     sys.stdout.flush()
+
+
+def frida_hung(report):
+    """Frida khong in gi va khong bao loi: script chua nap. Loi co ly do (sap, thieu ABI...) khong tinh."""
+    frida = report.get('frida')
+    return (report.get('status') == 'hooks_failed' and isinstance(frida, dict)
+            and frida.get('state') == 'UNKNOWN' and frida.get('last') is None and not frida.get('error'))
+
+
+def hook_retry(base, apk, sha256, duration, driver, report, auto_cfg):
+    """Khoi phuc roi chay lai mot lan. Khong chay lai duoc thi giu bao cao luot 1."""
+    reset = report.get('reset')
+    if not frida_hung(report) or not isinstance(reset, dict) or reset.get('status') != 'awaiting_external':
+        return report
+    res = restore(auto_cfg, base)
+    report['reset'] = dict(reset, auto=res,
+                           status='auto_verified' if res['status'] == 'verified' else 'auto_failed')
+    if res['status'] != 'verified':
+        report['hook_retry'] = {'status': 'skipped', 'reason': 'khoi phuc truoc luot chay lai that bai'}
+        return report
+    try:
+        second = run_gate(base, apk, sha256, duration, driver)
+    except SystemExit as exc:
+        report['hook_retry'] = {'status': 'skipped', 'reason': 'luot chay lai loi (ma %s)' % exc.code}
+        return report
+    if second.get('status') == 'awaiting_reset':
+        report['hook_retry'] = {'status': 'skipped', 'reason': 'sandbox chua sach cho luot chay lai'}
+        return report
+    if 'auto_pre_reset' in report:
+        second['auto_pre_reset'] = report['auto_pre_reset']
+    second['hook_retry'] = {'status': 'done', 'first_status': report['status'],
+                            'first_frida': report['frida'], 'first_reset': report['reset']}
+    return second
 
 
 def needs_control_run(report):
@@ -248,7 +325,7 @@ def frida_fallback(base, apk, sha256, duration, driver, report, auto_cfg):
         return report
     reset = report.get('reset') if isinstance(report.get('reset'), dict) else None
     if reset is not None and reset.get('status') == 'awaiting_external':
-        res = autoreset.auto_reset(auto_cfg, verifier(base))
+        res = restore(auto_cfg, base)
         report['reset'] = dict(reset, auto=res,
                                status='auto_verified' if res['status'] == 'verified' else 'auto_failed')
         if res['status'] != 'verified':

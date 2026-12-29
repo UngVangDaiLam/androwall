@@ -186,6 +186,8 @@ class ConnectorFallbackTests(unittest.TestCase):
                 mock.patch.object(conn.subprocess, "run", run), \
                 mock.patch.object(conn.autoreset, "auto_reset", auto_reset), \
                 mock.patch.object(conn.autoreset, "load_config", lambda environ=None: {}), \
+                mock.patch.object(conn, "sandbox_stale", lambda: False), \
+                mock.patch.object(conn, "RESET_MARK", str(Path(self.tmp.name) / "reset.ok")), \
                 mock.patch.dict(os.environ, dict(base_env, **env), clear=True), \
                 mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", io.StringIO()):
             try:
