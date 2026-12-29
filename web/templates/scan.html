@@ -443,10 +443,6 @@ document.addEventListener('DOMContentLoaded', function() {
             .sort((a, b) => b[1] - a[1]).slice(0, 3)
             .map(([k, v]) => `${escapeHtml(k)} <strong>${Number(v).toFixed(1)}%</strong>`).join(' · ') : '';
 
-        const featureHtml = data.active_features && data.active_features.length > 0
-            ? data.active_features.map(f => `<li>${escapeHtml(plainText(f))}</li>`).join('')
-            : '<li class="text-muted">Mô hình không chỉ ra đặc trưng nào nổi bật.</li>';
-
         const riskComboHtml = data.risk_combos && data.risk_combos.length > 0
             ? `<ul class="rows">${data.risk_combos.map(r => `<li>${escapeHtml(plainText(r))}</li>`).join('')}</ul>`
             : '<p class="text-muted mb-0">Không phát hiện tổ hợp quyền nguy hiểm.</p>';
@@ -554,16 +550,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             <div class="stack" id="advanced-report">
                 <h2>Phân tích chuyên sâu</h2>
-                <div class="g2">
-                    <section class="card">
-                        <h3 class="mb-3">Xác suất theo nhóm</h3>
-                        <div style="position:relative;height:300px;"><canvas id="probabilityChart" role="img" aria-label="Xác suất từng nhóm do mô hình Tầng 1 dự đoán"></canvas></div>
-                    </section>
-                    <section class="card">
-                        <h3 class="mb-2">Bằng chứng từ đặc trưng</h3>
-                        <ul class="rows">${featureHtml}</ul>
-                    </section>
-                </div>
+                <section class="card">
+                    <h3 class="mb-3">Xác suất theo nhóm</h3>
+                    <div style="position:relative;height:300px;"><canvas id="probabilityChart" role="img" aria-label="Xác suất từng nhóm do mô hình Tầng 1 dự đoán"></canvas></div>
+                </section>
 
                 <!-- TẦNG 2/3: BÁO CÁO PHÂN TÍCH CHUYÊN SÂU CỤC BỘ -->
                 <div id="code-layers-area">${renderCodeLayers(data)}</div>
