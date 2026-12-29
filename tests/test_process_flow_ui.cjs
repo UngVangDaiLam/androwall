@@ -138,6 +138,16 @@ assert.ok(live.innerHTML.includes('Đang chuyển sang bước tiếp theo'));
 flow.update(gap, true);
 assert.equal(live.hidden, true);
 
+// 6e. Tang 2 va Tang 3 chung mot luot duyet ham: chi Tang 2 sang, Tang 3 ghi 'Cung luot Tang 2'
+const both = [ev('layer2', 'started'), ev('layer2', 'started', { step: 'methods' }), ev('layer3', 'started', { step: 'flows' })];
+s = PF.summarize(both, false);
+assert.deepEqual([s.active, s.nodes.layer2.state, s.nodes.layer3.state], ['layer2', 'active', 'waiting']);
+assert.ok(PF.renderFlow(s).includes('Cùng lượt Tầng 2'));
+s = PF.summarize([...both, ev('layer2', 'completed')], false);
+assert.deepEqual([s.active, s.nodes.layer3.state], ['layer3', 'active']);
+assert.ok(!PF.renderFlow(s).includes('Cùng lượt Tầng 2'));
+assert.equal(PF.summarize(both, true).nodes.layer3.state, 'stopped');
+
 // 7. Escape HTML moi chuoi tu may chu (message, data, step la)
 const evil = [ev('layer2', 'completed', { step: '<img src=x>', message: '<script>alert(1)</script>',
     data: { '<b>k</b>': '<i>v</i>', label: '"><svg onload=1>' } })];

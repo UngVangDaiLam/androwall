@@ -165,6 +165,11 @@
         const beforeLayer4 = !done && nodes.layer4.state === 'waiting';
         ['layer4', 'layer5', 'report'].filter(k => nodes[k].state === 'active').slice(beforeLayer4 ? 0 : 1)
             .forEach(k => { nodes[k].state = 'waiting'; });
+        // Tầng 2 và Tầng 3 dùng chung một lượt duyệt hàm: chỉ sáng Tầng 2, Tầng 3 ghi rõ là chạy cùng lượt.
+        if (nodes.layer2.state === 'active' && nodes.layer3.state === 'active') {
+            nodes.layer3.state = 'waiting';
+            nodes.layer3.shared = true;
+        }
         let active = null;
         NODES.forEach(def => { if (nodes[def.key].state === 'active') active = def.key; });
         const total = events.reduce((m, e) => (e.t !== null && e.t > m ? e.t : m), 0);
@@ -184,7 +189,7 @@
         const items = NODES.map((def, i) => {
             const n = summary.nodes[def.key];
             const isSel = selected === def.key;
-            const sub = n.state === 'waiting' ? def.short
+            const sub = n.shared ? 'Cùng lượt Tầng 2' : n.state === 'waiting' ? def.short
                 : n.duration !== null ? fmtSeconds(n.duration) : STATE_TEXT[n.state];
             return `<li class="pf-node is-${n.state}${isSel ? ' is-selected' : ''}" data-node="${def.key}">
                 <button type="button" class="pf-btn" data-node="${def.key}" aria-expanded="${isSel}"
