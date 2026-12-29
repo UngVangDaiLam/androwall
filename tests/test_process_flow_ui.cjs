@@ -124,6 +124,20 @@ assert.equal(width(), '100.0%');
 assert.ok(fs.readFileSync(path.join(__dirname, '../web/templates/scan.html'), 'utf8')
     .includes("background: layer4TaskId ? ['layer4', 'layer5', 'report'] : []"));
 
+// 6d. Khoang trong giua Tang 3 va Tang 4: thanh trang thai van hien, chi an khi da xong
+const live = box.kids['[data-pf-live]'];
+const gap = [ev('layer3', 'started'), ev('layer3', 'completed'), ev('layer5', 'started'), ev('report', 'started')];
+flow.update(gap, false);
+assert.equal(live.hidden, false);
+assert.ok(live.innerHTML.includes('chuẩn bị Tầng 4'));
+flow.append([ev('layer4', 'started', { message: 'Mo sandbox' })], false);
+assert.equal(live.hidden, false);
+assert.ok(live.innerHTML.includes('Mo sandbox') && !live.innerHTML.includes('chuẩn bị Tầng 4'));
+flow.update([ev('layer1', 'started'), ev('layer1', 'completed')], false);
+assert.ok(live.innerHTML.includes('Đang chuyển sang bước tiếp theo'));
+flow.update(gap, true);
+assert.equal(live.hidden, true);
+
 // 7. Escape HTML moi chuoi tu may chu (message, data, step la)
 const evil = [ev('layer2', 'completed', { step: '<img src=x>', message: '<script>alert(1)</script>',
     data: { '<b>k</b>': '<i>v</i>', label: '"><svg onload=1>' } })];

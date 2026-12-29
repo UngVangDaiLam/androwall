@@ -297,10 +297,13 @@
             }
             if (liveEl) {
                 const a = summary.active && summary.nodes[summary.active];
-                liveEl.hidden = done || !a;
-                if (a) {
+                liveEl.hidden = done;   // giữ thanh cả lúc chuyển bước để trang không giật
+                if (!done) {
                     const def = NODES.find(n => n.key === summary.active);
-                    liveEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> <strong>${esc(def.title)}</strong> ${esc(a.message || STATE_TEXT.active)}`;
+                    const beforeLayer4 = summary.nodes.layer4.state === 'waiting' && ['completed', 'failed', 'skipped'].includes(summary.nodes.layer3.state);
+                    const text = a ? `<strong>${esc(def.title)}</strong> ${esc(a.message || STATE_TEXT.active)}`
+                        : beforeLayer4 ? 'Đang gom kết quả Tầng 1–3, chuẩn bị Tầng 4' : 'Đang chuyển sang bước tiếp theo';
+                    liveEl.innerHTML = `<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> ${text}`;
                 }
             }
             if (sel) {
