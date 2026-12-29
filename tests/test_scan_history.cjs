@@ -64,7 +64,7 @@ async function checkScanLifecycle(){
     const fn=scan.slice(scan.indexOf('    async function scanFile('),scan.indexOf('    function displayCsvResult('));
     for(const mode of ['timeout','network','bad_json','success']){
         const memory=new Map(),local={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)};
-        let scrolls=0;const nodes={},node=()=>({scrollIntoView(){scrolls++;},innerHTML:'',textContent:'',disabled:false,dataset:{},classList:{remove(){},add(){}},querySelectorAll:()=>[],prepend(){},addEventListener(){}});
+        let scrolls=0;const nodes={},node=()=>({scrollIntoView(){scrolls++;},querySelector:()=>node(),getBoundingClientRect:()=>({top:0,bottom:0}),innerHTML:'',textContent:'',disabled:false,dataset:{},classList:{remove(){},add(){}},querySelectorAll:()=>[],prepend(){},addEventListener(){}});
         const document={getElementById:id=>nodes[id]??(nodes[id]=node()),querySelector:()=>node()};
         let rendered=0;
         const sandbox=vm.createContext({document,window:{addEventListener(){},removeEventListener(){}},ScanHistory:history,
@@ -77,7 +77,7 @@ async function checkScanLifecycle(){
             escapeHtml:v=>String(v),forgetScan(){},showApkWhenDone:async()=>{rendered++;},displayCsvResult(){},
             setInterval:()=>1,clearInterval(){},setTimeout:fn=>fn(),requestAnimationFrame:()=>1,cancelAnimationFrame(){},
             FormData:class{append(){}},console,
-            postFile:async(url,body,onProgress)=>{onProgress(100);const r=await sandbox.fetch(url);return{ok:r.ok,status:r.status,data:await r.json()};},paintUpload(){},
+            postFile:async(url,body,onProgress)=>{onProgress(100);onProgress(100);const r=await sandbox.fetch(url);return{ok:r.ok,status:r.status,data:await r.json()};},paintUpload(){},
             fetch:async url=>{
                 if(url==='/api/scan-log')return{json:async()=>({lines:[]})};
                 if(String(url).startsWith('/api/scan-progress/'))return{ok:false,status:404,json:async()=>({})};
@@ -92,7 +92,7 @@ async function checkScanLifecycle(){
         await sandbox.scanFile({name:'attempt.apk',size:42},'/scan/apk','apk');
         const records=history.read(local);assert.equal(records.length,1);
         assert.equal(records[0].analysis_status,mode==='success'?'completed':mode==='timeout'?'timeout':'interrupted');
-        assert.equal(records[0].filename,'attempt.apk');assert.equal(rendered,mode==='success'?1:0);assert.equal(scrolls,1);
+        assert.equal(records[0].filename,'attempt.apk');assert.equal(rendered,mode==='success'?1:0);assert.equal(scrolls,mode==='success'?3:2);  // vao khung quet, tai len du 100%, bao cao hien ra
     }
     console.log('PASS: actual scanFile saves one attempt for HTTP timeout, network failure, invalid JSON and success.');
 }

@@ -211,8 +211,17 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             if (!isApk) addLog('Đang tải file lên máy chủ…');
 
+            let shownFlow = false;   // mốc 100% có thể báo hai lần, chỉ cuộn một lần
             const res = await postFile(endpoint, formData, percent => {
                 paintUpload(document.getElementById('scanUpload'), percent, 'Đã tải lên. Máy chủ đang phân tích');
+                if (isApk && percent === 100 && !shownFlow) {
+                    shownFlow = true;
+                    // Màn hình thấp không chứa hết khung thì canh hàng các bước sát đáy (88px là thanh đầu trang).
+                    const live = document.getElementById('liveFlow'), steps = live.querySelector('[data-pf-flow]');
+                    const need = steps.getBoundingClientRect().bottom - live.getBoundingClientRect().top;
+                    if (need > window.innerHeight - 88) steps.scrollIntoView({ block: 'end' });
+                    else live.scrollIntoView();
+                }
             });
             const data = res.data;
             const timeline = data.ai_result && Array.isArray(data.ai_result.timeline) ? data.ai_result.timeline : null;
@@ -254,6 +263,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (timeline) flow.update(timeline, !data.layer4_task_id);
                 await new Promise(resolve => setTimeout(resolve, 500));
                 await showApkWhenDone(data, flow);
+                document.querySelector('#resultContainer .verdict')?.scrollIntoView();
             }
 
         } catch (err) {
