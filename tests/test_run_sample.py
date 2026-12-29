@@ -76,6 +76,8 @@ class World:
         self.frida_lines = None                     # None = kich ban hook mac dinh
         self.frida_code = 0
         self.gate_at = 0                            # giay ke tu mo frida toi luc in "Waiting for spawn"
+        self.prime_lost = 0                         # so tien trinh moi dau tien ma frida khong bao
+        self.raw_path = None
         self.popen_error = None                     # HDH khong mo duoc frida
         # nhat ky vong doi Activity; None = im lang, mac dinh: Activity da chay khi tien trinh song
         self.life_out = LIFE
@@ -159,6 +161,16 @@ class World:
             return 0, ""
         if len(args) == 2 and args[0] == "shell" and args[1].startswith("stat -c %u /data/data/"):
             return 0, "10123\n"
+        if args[:3] == ["shell", "am", "force-stop"]:
+            return 0, ""
+        if args[:3] == ["shell", "content", "query"]:
+            self.log.append(("prime",))
+            self.prime_lost -= 1
+            if self.prime_lost >= 0:
+                return 124, ""
+            with open(self.raw_path, "a") as f:
+                f.write("Ignoring: Spawn(pid=9, identifier='%s')\n" % rs.PRIME_PKG)
+            return 0, "No result found."
         if self.adb_lost and self.requested is not None and args[0] in ("shell", "logcat"):
             return 1, "error: device offline"
         if len(args) == 2 and args[0] == "shell" and "query-activities" in args[1]:
@@ -209,7 +221,8 @@ class World:
             lines = [x.replace("<RUN>", run.group(1)) for x in self.frida_lines]
         stdout.write("\n".join(lines) + "\n")
         stdout.flush()
-        raw_path, started, gated = stdout.name, time.monotonic(), []
+        raw_path = self.raw_path = stdout.name
+        started, gated = time.monotonic(), []
 
         class P:
             returncode = self.frida_code
@@ -356,6 +369,16 @@ class RunSampleTests(unittest.TestCase):
         self.assertLess(gated, opened)
         self.assertGreater(rep["frida_gate_wait_s"], 10)
 
+    def test_primes_gating_until_frida_reports_a_process(self):
+        for lost, tries, count in ((0, 1, 1), (1, 2, 2), (9, None, rs.PRIME_TRIES)):
+            w = World()
+            w.prime_lost = lost
+            rep, _, _ = self.run_main(w)
+            self.assertEqual(rep["frida_prime_tries"], tries)
+            primes = [i for i, e in enumerate(w.log) if e == ("prime",)]
+            self.assertEqual(len(primes), count)
+            self.assertLess(primes[-1], w.index(lambda e: e[:3] == ("adb", "shell", "monkey")))
+
     def test_gating_wait_is_bounded(self):
         w = World()
         w.gate_at = None                            # frida treo: van mo app sau gioi han
@@ -383,7 +406,7 @@ class RunSampleTests(unittest.TestCase):
         launch = w.index(lambda e: e[:3] == ("adb", "shell", "monkey") and "LAUNCHER" in " ".join(e))
         self.assertTrue(install < first_snap < w.index(lambda e: e[0] == "frida_start") < launch)
         self.assert_collect_before_uninstall(w)
-        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], "95")   # duration + cho gating 30 + cho khoi chay 20 + 15
+        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], "119")   # duration + cho gating 30 + tien trinh moi 24 + cho khoi chay 20 + 15
         # tep tu hook (2 duong dan noi bang ':') duoc keo ve, quet YARA
         pulled = [e[1] for e in w.log if e[0] == "pull"]
         self.assertIn("/data/data/%s/files/p.dex" % PKG, pulled)
@@ -431,7 +454,8 @@ class RunSampleTests(unittest.TestCase):
         self.assertNotIn("steps", t)                         # bao cao chi co ban tom tat
         full = json.loads((out_dir / "agent_trace.json").read_text())
         self.assertEqual(len(full["steps"]), t["step_count"])
-        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], str(30 + rs.GATE_WAIT_MAX_S + rs.LAUNCH_WAIT_MAX_S + rs.AGENT_FRIDA_MARGIN_S))
+        self.assertEqual(w.frida_cmd[w.frida_cmd.index("-t") + 1], str(
+            30 + rs.GATE_WAIT_MAX_S + rs.PRIME_TRIES * rs.PRIME_TIMEOUT_S + rs.LAUNCH_WAIT_MAX_S + rs.AGENT_FRIDA_MARGIN_S))
         self.assertIn(("frida_sigint",), w.log)              # dung frida khi agent xong
         self.assert_collect_before_uninstall(w)
         self.assertLess(w.index(lambda e: e[0] == "tap"), w.index(lambda e: e[:2] == ("adb", "uninstall")))

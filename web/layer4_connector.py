@@ -265,11 +265,17 @@ def main(argv):
     sys.stdout.flush()
 
 
+# Frida thay app nhung treo khi gan vao, Android tat app sau 10 s
+ATTACH_LOST = 'Failed to handle spawn: unable to find process'
+
+
 def frida_hung(report):
-    """Frida khong in gi va khong bao loi: script chua nap. Loi co ly do (sap, thieu ABI...) khong tinh."""
+    """Script chua nap vi Frida im lang hoac treo luc gan vao app. Loi co ly do khac (sap, thieu ABI...) khong tinh."""
     frida = report.get('frida')
     return (report.get('status') == 'hooks_failed' and isinstance(frida, dict)
-            and frida.get('state') == 'UNKNOWN' and frida.get('last') is None and not frida.get('error'))
+            and frida.get('last') is None
+            and (frida.get('state') == 'UNKNOWN' and not frida.get('error')
+                 or str(frida.get('error')).startswith(ATTACH_LOST)))
 
 
 def hook_retry(base, apk, sha256, duration, driver, report, auto_cfg):

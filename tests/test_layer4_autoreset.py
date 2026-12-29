@@ -351,8 +351,10 @@ class ConnectorAutoResetTests(unittest.TestCase):
 
     def test_silent_frida_is_retried_once(self):
         ok = self.report(reset={"status": "awaiting_external"})
-        for second, status in ((ok, "completed"), (self.hung(), "hooks_failed")):
-            _, rep, log, _, _ = self.call([self.hung(), second], [gate("verified"), gate("verified")])
+        lost = self.hung(state="TOOL_ERROR", error="Failed to handle spawn: unable to find process with pid 3543")
+        for first, second, status in ((self.hung(), ok, "completed"), (self.hung(), self.hung(), "hooks_failed"),
+                                      (lost, ok, "completed")):
+            _, rep, log, _, _ = self.call([first, second], [gate("verified"), gate("verified")])
             self.assertEqual(self.steps(log), ["hybrid", "verify-reset", "hybrid", "verify-reset"])
             self.assertEqual((rep["status"], rep["reset"]["status"]), (status, "auto_verified"))
             self.assertEqual(rep["hook_retry"]["first_status"], "hooks_failed")

@@ -148,6 +148,10 @@ EARLY_GONE_SHARE = 0.5
 LAUNCH_WAIT_S, LAUNCH_WAIT_MAX_S = 15, 20
 # frida prints this once spawn gating is on. Seen 8-22 s after start; an app opened earlier is missed.
 GATE_LINE, GATE_WAIT_MAX_S = 'Waiting for spawn', 30
+# The first process held after gating is sometimes never reported and stays frozen, so a system
+# provider (no window) is started first, until frida reports it.
+PRIME_PKG, PRIME_URI = 'com.android.providers.calendar', 'content://com.android.calendar/calendars'
+PRIME_TRIES, PRIME_TIMEOUT_S = 3, 8
 LAUNCH_POLL_S = 1
 SETTLE_S = 5                         # after the start: gone within this time = ended early
 LAUNCH_TAGS = ('ActivityManager:I', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F')
@@ -667,6 +671,18 @@ def wait_gating(fr, raw_path):
         if fr.poll() is not None:
             return None
         time.sleep(0.5)
+    return None
+
+
+def prime_gating(raw_path):
+    """Start PRIME_PKG until frida reports it. Tries used, None if frida never did."""
+    for n in range(1, PRIME_TRIES + 1):
+        adb('shell', 'am', 'force-stop', PRIME_PKG)
+        adb('shell', 'content', 'query', '--uri', PRIME_URI, timeout=PRIME_TIMEOUT_S)
+        time.sleep(0.5)
+        with open(raw_path, errors='replace') as f:
+            if "identifier='%s'" % PRIME_PKG in f.read():
+                return n
     return None
 
 
@@ -1486,7 +1502,8 @@ def main(argv=None):
 
     raw_path = os.path.join(out_dir, 'frida_raw.log')
     env = dict(os.environ, PYTHONUNBUFFERED='1')
-    frida_t = a.duration + GATE_WAIT_MAX_S + LAUNCH_WAIT_MAX_S + (15 if a.driver == 'monkey' else AGENT_FRIDA_MARGIN_S)
+    frida_t = (a.duration + GATE_WAIT_MAX_S + PRIME_TRIES * PRIME_TIMEOUT_S + LAUNCH_WAIT_MAX_S
+               + (15 if a.driver == 'monkey' else AGENT_FRIDA_MARGIN_S))
     report['frida_timeout_s'] = frida_t if frida_on else None
     fr = None
     uid = app_uid(pkg)
@@ -1510,6 +1527,8 @@ def main(argv=None):
             time.sleep(6)
             if fr is not None:
                 report['frida_gate_wait_s'] = wait_gating(fr, raw_path)
+                if report['frida_gate_wait_s'] is not None:
+                    report['frida_prime_tries'] = prime_gating(raw_path)
         if not launch['state']:
             rc, out = adb('shell', 'date', '+%s')
             launch['request'] = {'device_s': int(out.strip()) if out.strip().isdigit() else None,
