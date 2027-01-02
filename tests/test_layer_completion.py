@@ -226,6 +226,20 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(report['counts']['other_archives'], 1)
         self.assertEqual(report['embedded_payloads'], [])
 
+    def test_preflight_rejects_bloated_manifest_fast(self):
+        """Manifest phinh (mau doc chong phan tich) bi tu choi ngay, khong cho Tang 1 ket 5 phut."""
+        with zipfile.ZipFile(self.path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("AndroidManifest.xml", b"\0" * (9 * 1024 * 1024))
+            archive.writestr("classes.dex", b"dex\n")
+        with self.assertRaisesRegex(ValueError, "lớn bất thường.*KHÔNG được coi là an toàn"):
+            preflight(self.path)
+
+    def test_preflight_accepts_large_but_normal_manifest(self):
+        with zipfile.ZipFile(self.path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("AndroidManifest.xml", b"\0" * (2 * 1024 * 1024))
+            archive.writestr("classes.dex", b"dex\n")
+        self.assertEqual(preflight(self.path)["status"], "completed")
+
     def test_preflight_rejects_missing_manifest(self):
         self.write_zip({'classes.dex': b'dex'})
         with self.assertRaises(ValueError):

@@ -34,6 +34,9 @@ def unavailable_report(reason, sha256=None):
             "info": {"sha256": sha256, "version_name": "N/A"}}
 
 
+MAX_MANIFEST_BYTES = 8 * 1024 * 1024
+
+
 def preflight(path):
     """Limit expansion before giving a ZIP/APK to Androguard or legacy helpers."""
     if path.stat().st_size > 500 * 1024 * 1024:
@@ -48,6 +51,12 @@ def preflight(path):
             raise ValueError("APK vượt giới hạn tổng 512 MiB giải nén")
         if "AndroidManifest.xml" not in archive.namelist():
             raise ValueError("Thiếu AndroidManifest.xml")
+        manifest_size = archive.getinfo("AndroidManifest.xml").file_size
+        if manifest_size > MAX_MANIFEST_BYTES:
+            # Manifest that khoang vai chuc KB; mau doc co tinh lam phinh de bo phan tich tinh ket (anti-analysis).
+            raise ValueError("AndroidManifest.xml lớn bất thường (%.1f MiB giải nén, giới hạn %d MiB): "
+                             "dấu hiệu làm phình để chống phân tích, KHÔNG được coi là an toàn"
+                             % (manifest_size / 1048576, MAX_MANIFEST_BYTES // 1048576))
         # Count the entire central directory, independent of the bounded file preview.
         groups = {name: {"count": 0, "samples": []} for name in
                   ("dex", "native", "assets", "resources", "manifest", "signatures", "other")}
